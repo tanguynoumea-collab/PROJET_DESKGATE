@@ -48,11 +48,12 @@ def test_entree_illisible(plugin_envs, tmp_path):
 
 
 def test_schema_version_inconnue(ecrire, doc_valide):
-    doc_valide["schema_version"] = 3
+    doc_valide["schema_version"] = 4
     r = ecrire(doc_valide)
     assert r.returncode == 2
     assert r.stdout == ""
     assert "schema_version" in r.stderr
+    assert "1, 2, 3" in r.stderr
 
 
 def test_topics_vide(ecrire, doc_valide):
@@ -146,6 +147,34 @@ def test_v2_snapshot_non_png(ecrire, doc_v2, tmp_path):
 def test_v2_snapshot_trop_gros(ecrire, doc_v2, tmp_path, png):
     (tmp_path / "snapshots" / "s1-1.png").write_bytes(png() + b"\x00" * 2_097_153)
     r = ecrire(doc_v2)
+    assert r.returncode == 2
+    assert r.stdout == ""
+    assert "trop gros" in r.stderr
+
+
+def test_v3_succes(ecrire, doc_v3):
+    r = ecrire(doc_v3)
+    assert r.returncode == 0
+    assert r.stdout == ""
+
+
+def test_v3_context_guids_refuse(ecrire, doc_v3):
+    doc_v3["topics"][0]["context_guids"] = ["0123456789ABCDEFabcdef"]
+    r = ecrire(doc_v3)
+    assert r.returncode == 2
+    assert "bcf-write-v3" in r.stderr
+
+
+def test_v3_couleur_context_refusee(ecrire, doc_v3):
+    doc_v3["colors"]["context"] = "40B0B0B0"
+    r = ecrire(doc_v3)
+    assert r.returncode == 2
+    assert "bcf-write-v3" in r.stderr
+
+
+def test_v3_snapshot_trop_gros(ecrire, doc_v3, tmp_path, png):
+    (tmp_path / "snapshots" / "s1-1.png").write_bytes(png() + b"\x00" * 2_097_153)
+    r = ecrire(doc_v3)
     assert r.returncode == 2
     assert r.stdout == ""
     assert "trop gros" in r.stderr

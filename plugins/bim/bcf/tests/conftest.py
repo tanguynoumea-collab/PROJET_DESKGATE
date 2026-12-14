@@ -111,6 +111,17 @@ def doc_v2(doc_valide: dict[str, Any], tmp_path: Path) -> dict[str, Any]:
 
 
 @pytest.fixture
+def doc_v3(doc_v2: dict[str, Any]) -> dict[str, Any]:
+    doc = copy.deepcopy(doc_v2)
+    doc["schema_version"] = 3
+    doc["colors"] = {"a": "FFE53935", "b": "FF1E88E5"}
+    for t in doc["topics"]:
+        t.pop("context_guids", None)
+    doc["topics"][0]["snapshots"] = {"only": "snapshots/s1-1.png"}
+    return doc
+
+
+@pytest.fixture
 def ecrire(
     plugin_envs: dict[str, Path], tmp_path: Path
 ) -> Callable[..., subprocess.CompletedProcess[str]]:

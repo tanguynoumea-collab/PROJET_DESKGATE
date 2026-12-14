@@ -14,7 +14,7 @@ from pathlib import Path
 
 import jsonschema
 
-SUPPORTED = {1: "bcf-write-v1.json", 2: "bcf-write-v2.json"}
+SUPPORTED = {1: "bcf-write-v1.json", 2: "bcf-write-v2.json", 3: "bcf-write-v3.json"}
 MAX_SNAPSHOT = 2_097_152
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -47,7 +47,7 @@ def _check_snapshots(doc: dict, base: Path) -> list[str]:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="deskgate-bcf", description="Écriture BCF 2.1 pour Deskgate.")
     sub = p.add_subparsers(dest="command", required=True)
-    w = sub.add_parser("write", help="écrit un BCF depuis un JSON bcf-write-v1 ou v2")
+    w = sub.add_parser("write", help="écrit un BCF depuis un JSON bcf-write-v1, v2 ou v3")
     w.add_argument("--input", required=True, help="JSON d'entrée")
     w.add_argument("--output", required=True, help="fichier .bcf à écrire")
     return p
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     version = doc.get("schema_version") if isinstance(doc, dict) else None
     if isinstance(version, bool) or not isinstance(version, int) or version not in SUPPORTED:
-        _err("schema_version inconnue : versions acceptées 1, 2.")
+        _err("schema_version inconnue : versions acceptées 1, 2, 3.")
         return 2
     schema_text = (resources.files("deskgate_bcf") / "schemas" / SUPPORTED[version]).read_text(
         encoding="utf-8"
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         _err(*lines)
         return 2
     base = src.resolve().parent
-    if version == 2:
+    if version >= 2:
         refus = _check_snapshots(doc, base)
         if refus:
             _err(*refus[:10])

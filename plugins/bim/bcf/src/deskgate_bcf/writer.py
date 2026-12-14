@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Écriture d'un BCF 2.1 à deux points de vue par sujet (seul module qui importe `bcf`).
+"""Écriture d'un BCF 2.1 (seul module qui importe `bcf`).
 
+Versions 1 et 2 : deux points de vue par sujet.
 Vue 1 « only » : tout masqué, exceptions = objets du conflit, colorés A et B.
 Vue 2 « context » : tout masqué sauf objets du conflit et contexte, contexte coloré gris
 transparent, objets du conflit colorés.
+Version 3 : un seul point de vue « only », sans contexte.
 Aucune sélection n'est enregistrée (D-08). Les GUID sont déterministes.
 """
 
@@ -128,7 +130,8 @@ def _context(t: dict[str, Any], c: dict[str, str]) -> mdl.Components:
 
 
 def _build(doc: dict[str, Any], target: Path, base: Path | None = None) -> None:
-    v2 = doc["schema_version"] == 2
+    version = doc["schema_version"]
+    world = version >= 2
     created = XmlDateTime.from_datetime(datetime.datetime.fromisoformat(doc["created_at"]))
     bcf = BcfXml.create_new(doc["project"])
     bcf.project_info.project.project_id = str(
@@ -147,7 +150,7 @@ def _build(doc: dict[str, Any], target: Path, base: Path | None = None) -> None:
         th.topic.creation_date = created
         th._topic_dir = Path(t["guid"])
         bcf.topics[t["guid"]] = th
-        if v2 and doc.get("header_files"):
+        if world and doc.get("header_files"):
             th.markup.header = mdl.Header(
                 file=[
                     mdl.HeaderFile(
@@ -156,17 +159,18 @@ def _build(doc: dict[str, Any], target: Path, base: Path | None = None) -> None:
                     for h in doc["header_files"]
                 ]
             )
-        for i, (make, label) in enumerate(((_only, "only"), (_context, "context")), 1):
+        views = ((_only, "only"),) if version >= 3 else ((_only, "only"), (_context, "context"))
+        for i, (make, label) in enumerate(views, 1):
             g = str(uuid.uuid5(uuid.UUID(t["guid"]), f"viewpoint-{i}-{label}"))
-            cam = _camera_v2(t["camera"]) if v2 else _camera(t["camera"])
+            cam = _camera_v2(t["camera"]) if world else _camera(t["camera"])
             octets: bytes | None = None
-            if v2 and t.get("snapshots") and base is not None:
+            if world and t.get("snapshots") and base is not None:
                 octets = (base / t["snapshots"][label]).read_bytes()
             vh = VisualizationInfoHandler(
                 mdl.VisualizationInfo(guid=g, components=make(t, doc["colors"]), **cam),
                 snapshot=octets,
             )
-            if not v2:
+            if not world:
                 th.add_visinfo_handler(vh)
                 continue
             nom = ("snapshot.png" if i == 1 else f"{g}.png") if octets is not None else None
