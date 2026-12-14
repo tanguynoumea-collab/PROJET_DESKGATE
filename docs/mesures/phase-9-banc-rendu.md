@@ -4,17 +4,17 @@
 
 | N | statut | temps (s) | ms par image | pic du Job (Mio) |
 |---|---|---|---|---|
-| 1 | ok | 941.2 | 102.6 | 229 |
-| 2 | ok | 682.2 | 74.4 | 454 |
-| 4 | ok | 485.9 | 53 | 840 |
-| 8 | ok | 461.7 | 50.3 | 1575 |
-| 12 | ok | 461.1 | 50.3 | 2301 |
+| 1 | ok | 512.7 | 55.9 | 207 |
+| 2 | ok | 384.9 | 42 | 386 |
+| 4 | ok | 204.3 | 22.3 | 685 |
+| 8 | ok | 132.2 | 14.4 | 1263 |
+| 12 | ok | 120.1 | 13.1 | 1847 |
 
 Octets identiques pour N = 1, 2, 4, 8, 12 : oui
 
-Défaut de render_workers : 4 (plus petit nombre de processus à 10 % du meilleur temps).
+Défaut de render_workers : 12 (plus petit nombre de processus à 10 % du meilleur temps).
 
-Écart à H5 : tous les cœurs moins un donneraient 23 processus ; défaut mesuré 4.
+Écart à H5 : tous les cœurs moins un donneraient 23 processus ; défaut mesuré 12.
 
 ## Exactitude contre l'oracle
 
