@@ -82,7 +82,7 @@ Plans:
 - [x] 07-04-PLAN.md — Image unique : document v3, rendu d'une image par sujet, suppression du contexte gris
 - [x] 07-05-PLAN.md — Proxy BIMcollab Zoom : bcf_check pour un point de vue par sujet
 - [x] 07-06-PLAN.md — Garde-fous branchés : erreurs d'image non fatales, budget, plafond, summary.snapshots
-- [ ] 07-07-PLAN.md — Libération précoce (release_detection, release_ifc) prouvée par weakref, documentation
+- [x] 07-07-PLAN.md — Libération précoce (release_detection, release_ifc) prouvée par weakref, documentation
 - [ ] 07-08-PLAN.md — Mesure intermédiaire séries A et B, comparatif contre v0.1.0, décisions des phases 8 et 9
 
 ### Phase 8: Triangulation unique et magasin de maillages
