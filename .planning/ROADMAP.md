@@ -50,8 +50,17 @@ reportés attendent dans le backlog ci-dessous.
   1. Le résumé d'un job `ifc.clash` terminé liste la durée de chaque étape : ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF.
   2. Le même résumé donne, pour chaque étape, le pic mémoire atteint ; les champs de mesure sont ajoutés sans retirer ni renommer un champ existant.
   3. Un banc rejoue le seul post-traitement depuis `clashes.json` et les IFC, sans détection ni n8n, et le coût d'écriture du BCF par sujet est mesuré.
-  4. Une mesure de référence est prise avec le code v0.1.0 et un plafond relevé (mémoire et délai), de sorte que toutes les paires du jeu aient des chiffres par étape.
-**Plans:** TBD
+  4. Une mesure de référence est prise sur le code de la phase 6, prouvé équivalent à v0.1.0 (sorties identiques octet à octet), avec un plafond relevé (mémoire et délai), sur toutes les paires du jeu de référence rejouables sur ce PC ; les autres sont consignées « à mesurer chez le testeur ».
+**Plans:** 7 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — Enregistreur d'étapes `stages.py` (durée, CPU, mémoire engagée, pic exact ou minorant, stages.jsonl)
+- [ ] 06-02-PLAN.md — Pilote de banc en Job Object à plafond relevé, échantillonneur de Job, run.json anonyme
+- [ ] 06-03-PLAN.md — Banc du coût d'écriture BCF par sujet (tailles, médiane, ajustement, profil)
+- [ ] 06-04-PLAN.md — ifc.clash mesuré étape par étape (summary.timings), postprocess extrait, sous-compteurs
+- [ ] 06-05-PLAN.md — Banc de rejeu du post-traitement et preuve d'équivalence avec v0.1.0
+- [ ] 06-06-PLAN.md — Campagne de référence (inventaire, mesure, bancs) et rapport anonymisé
+- [ ] 06-07-PLAN.md — Mesure de référence sur les paires rejouables, rapport dans docs/mesures
 
 ### Phase 7: BCF allégé, images jamais fatales et garde-fous
 **Goal:** Chaque sujet du BCF porte une seule image centrée sur le conflit, sans contexte gris ; aucune erreur d'image ne fait échouer le job, le temps et le nombre d'images sont bornés, et la mémoire est rendue dès qu'elle ne sert plus.
@@ -122,7 +131,7 @@ reportés attendent dans le backlog ci-dessous.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 6. Mesure par étape | 0/? | Not started | - |
+| 6. Mesure par étape | 0/7 | Planned | - |
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Not started | - |
 | 8. Triangulation unique et magasin de maillages | 0/? | Not started | - |
 | 9. Rendu rapide | 0/? | Not started | - |
