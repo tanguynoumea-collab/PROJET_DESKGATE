@@ -1,0 +1,158 @@
+{
+ "comparaisons": [
+  {
+   "essai": "serie-d",
+   "identique": true,
+   "paires_comparees": 4,
+   "pairs": [
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-01",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1114,
+      "differents": 0,
+      "essai": 1114,
+      "identiques": 1114,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 1114
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-02",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 2742,
+      "differents": 0,
+      "essai": 2742,
+      "identiques": 2742,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 2742
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-03",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 3690,
+      "differents": 0,
+      "essai": 3690,
+      "identiques": 3690,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 3690
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-04",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1627,
+      "differents": 0,
+      "essai": 1627,
+      "identiques": 1627,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 1627
+     }
+    }
+   ],
+   "temoin": "serie-c"
+  },
+  {
+   "essai": "serie-d",
+   "identique": false,
+   "paires_comparees": 4,
+   "pairs": [
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-01",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1114,
+      "differents": 317,
+      "essai": 1114,
+      "identiques": 797,
+      "pixels_max": 136927,
+      "pixels_total": 8754209,
+      "temoin": 1114
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-02",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 2742,
+      "differents": 410,
+      "essai": 2742,
+      "identiques": 2332,
+      "pixels_max": 210156,
+      "pixels_total": 10315667,
+      "temoin": 2742
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-03",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 3690,
+      "differents": 446,
+      "essai": 3690,
+      "identiques": 3244,
+      "pixels_max": 9425,
+      "pixels_total": 771090,
+      "temoin": 3690
+     }
+    },
+    {
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-04",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1627,
+      "differents": 93,
+      "essai": 1627,
+      "identiques": 1534,
+      "pixels_max": 210156,
+      "pixels_total": 1561458,
+      "temoin": 1627
+     }
+    }
+   ],
+   "temoin": "serie-b"
+  }
+ ],
+ "schema": 1,
+ "titre": "Sorties de la phase 8"
+}
