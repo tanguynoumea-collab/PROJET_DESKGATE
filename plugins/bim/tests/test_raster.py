@@ -13,12 +13,20 @@ from _support.plugin_envs import run_json
 pytestmark = [pytest.mark.bim]
 
 PROBE = Path(__file__).resolve().parent / "envside" / "raster_probe.py"
+OUTLINE_PROBE = Path(__file__).resolve().parent / "envside" / "outline_probe.py"
 SCENES_ELIMINATION = {"hors_champ", "plan_proche", "derriere", "boites"}
 
 
 @pytest.fixture(scope="module")
 def probe(plugin_envs: dict[str, Any]) -> dict[str, Any]:
     out = run_json(plugin_envs["bim"], PROBE, timeout=300)
+    assert isinstance(out, dict)
+    return out
+
+
+@pytest.fixture(scope="module")
+def outline_probe(plugin_envs: dict[str, Any]) -> dict[str, Any]:
+    out = run_json(plugin_envs["bim"], OUTLINE_PROBE, timeout=300)
     assert isinstance(out, dict)
     return out
 
@@ -83,3 +91,23 @@ def test_palette_et_contour(probe: dict[str, Any]) -> None:
     expected_2 = [0, 0, 0, 129, 129, 5, 5, 129, 129, 129, 129, 0, 0, 0]
     assert contour["largeur_2"] == expected_2
     assert contour["vertical_2"] == expected_2
+
+
+def test_contour_equivalent_ancienne_regle(outline_probe: dict[str, Any]) -> None:
+    eq = outline_probe["equivalence"]
+    assert eq["cas"] >= 300
+    assert eq["identiques"] is True, eq["premier_ecart"]
+    assert eq["pixels_marques"] > 0
+
+
+def test_cotes_table(outline_probe: dict[str, Any]) -> None:
+    assert outline_probe["cotes"] == {"identiques": True, "dtype": "uint8"}
+
+
+def test_contour_chrono_synthetique(outline_probe: dict[str, Any], record_property: Any) -> None:
+    chrono = outline_probe["chrono"]
+    assert chrono["identiques"] is True
+    assert chrono["ancien_ms"] > 0 and chrono["nouveau_ms"] > 0
+    record_property("contour_ancien_ms", chrono["ancien_ms"])
+    record_property("contour_nouveau_ms", chrono["nouveau_ms"])
+    print(f"contour 3840x2160 : ancien {chrono['ancien_ms']} ms, nouveau {chrono['nouveau_ms']} ms")
