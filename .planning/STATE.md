@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 09-03-PLAN.md
-last_updated: "2026-12-14T20:46:10.296Z"
+stopped_at: Completed 09-04-PLAN.md
+last_updated: "2026-12-14T20:54:56.016Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 3
   total_plans: 31
-  completed_plans: 25
+  completed_plans: 26
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 9 (Rendu rapide) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-12-14
 
@@ -142,6 +142,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 09 P01 | 40min | 2 tasks | 5 files |
 | Phase 09 P02 | 15min | 2 tasks | 2 files |
 | Phase 09 P03 | 20min | 2 tasks | 3 files |
+| Phase 09 P04 | 25min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -225,6 +226,7 @@ Recent decisions affecting current work:
 - [Phase 08]: Défaut detection_process = "child" (frontière retenue : 4 critères tenus)
 - [Phase 09]: Z-buffer sans quantification de profondeur : A gagne les faces coplanaires (indice le plus bas)
 - [Phase 09]: Règle du moteur fixée avant mesure : exactitude, temps images <= 50 %, pic <= témoin + 1 024 Mio
+- [Phase 09]: 09-04 : après un bris de pool, tous les lots non consommés sont rejoués dans un seul nouveau pool (consommation strictement ordonnée)
 
 ### Roadmap Evolution
 
@@ -253,6 +255,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T20:46:10.291Z
-Stopped at: Completed 09-03-PLAN.md
+Last session: 2026-12-14T20:54:56.010Z
+Stopped at: Completed 09-04-PLAN.md
 Resume file: None
