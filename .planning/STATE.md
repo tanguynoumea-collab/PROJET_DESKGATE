@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 08-07-PLAN.md
-last_updated: "2026-12-14T20:30:32.142Z"
-last_activity: 2026-12-14 -- Phase 9 execution started
+stopped_at: Completed 09-01-PLAN.md
+last_updated: "2026-12-14T20:37:30.422Z"
+last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 3
   total_plans: 31
-  completed_plans: 22
+  completed_plans: 23
   percent: 0
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 9 (Rendu rapide) — EXECUTING
-Plan: 1 of 9
-Status: Executing Phase 9
-Last activity: 2026-12-14 -- Phase 9 execution started
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-12-14
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -139,6 +139,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 08 P05 | 40min | 2 tasks | 4 files |
 | Phase 08 P06 | 1h | 3 tasks | 9 files |
 | Phase 08 P07 | 25min | 2 tasks | 3 files |
+| Phase 09 P01 | 40min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -220,6 +221,7 @@ Recent decisions affecting current work:
 - [Phase 08]: detection_process reste inline par défaut jusqu'à la mesure (08-07)
 - [Phase 08]: Frontière de processus retenue (4 critères tenus) — règle fixe de comparer.py
 - [Phase 08]: Défaut detection_process = "child" (frontière retenue : 4 critères tenus)
+- [Phase 09]: Z-buffer sans quantification de profondeur : A gagne les faces coplanaires (indice le plus bas)
 
 ### Roadmap Evolution
 
@@ -248,6 +250,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:25:25.768Z
-Stopped at: Completed 08-07-PLAN.md
+Last session: 2026-12-14T20:37:30.417Z
+Stopped at: Completed 09-01-PLAN.md
 Resume file: None
