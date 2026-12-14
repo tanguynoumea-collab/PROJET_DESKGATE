@@ -160,3 +160,11 @@ def test_magasin_numpy_et_stdlib() -> None:
     py = BIM_SRC / "deskgate_bim" / "meshstore.py"
     racines = set(_imports(py))
     assert racines <= set(sys.stdlib_module_names) | {"__future__", "numpy"}
+
+
+@pytest.mark.parametrize("nom", ["raster.py", "oracle.py"])
+def test_rastre_et_oracle_numpy_et_stdlib(nom: str) -> None:
+    """Le rastériseur et l'oracle n'importent que numpy et la bibliothèque standard."""
+    py = BIM_SRC / "deskgate_bim" / nom
+    racines = set(_imports(py))
+    assert racines <= set(sys.stdlib_module_names) | {"__future__", "numpy"}
