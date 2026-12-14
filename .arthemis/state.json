@@ -21,7 +21,7 @@
     "roadmap_projet": "docs/passation/04-FEUILLE-DE-ROUTE.md"
   },
   "route": "full",
-  "phase": "COUNCIL_APPROCHE",
+  "phase": "IMPLEMENTATION",
   "phase_status": "en_cours",
   "cycle": {
     "numero": 2,
@@ -188,6 +188,12 @@
       "motif": "cycle sans impact UI",
       "le": "2026-10-20",
       "cycle": 1
+    },
+    {
+      "phase": "UX_DESIGN",
+      "motif": "cycle sans impact UI",
+      "le": "2026-12-14",
+      "cycle": 2
     }
   ],
   "horizon": null,
@@ -234,6 +240,6 @@
   },
   "maj": {
     "le": "2026-12-14",
-    "commit": "4825ad6"
+    "commit": "6fdd22b"
   }
 }
