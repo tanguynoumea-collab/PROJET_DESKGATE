@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: MIT
+"""Mesure par étape d'ifc.clash : summary.timings, stages.jsonl, sorties inchangées."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from _support.clash_env import ClashEnv
+
+pytestmark = [pytest.mark.bim, pytest.mark.proc]
+
+BASE: dict[str, Any] = {
+    "selector_a": "IfcWall",
+    "selector_b": "IfcDuctSegment",
+    "mode": "hard",
+    "tolerance": 0.002,
+    "bcf": True,
+    "created_at": "2026-10-21T10:00:00Z",
+}
+ORDRE = [
+    "open",
+    "tree_init",
+    "select_a",
+    "triangulate_a",
+    "select_b",
+    "triangulate_b",
+    "detect",
+    "prepare",
+    "write_clashes",
+    "context",
+    "titles",
+    "bcf_doc",
+    "triangulate_conflicts",
+    "images",
+    "bcf_write",
+    "finalize",
+]
+POST = ["context", "titles", "bcf_doc", "triangulate_conflicts", "images", "bcf_write"]
+V010_SUMMARY_KEYS = {
+    "clashes",
+    "groups",
+    "truncated",
+    "pairs_omitted",
+    "groups_omitted",
+    "openings_excluded",
+    "warnings",
+    "warning_details",
+    "mode",
+    "unit",
+    "ifcopenshell",
+    "bcf",
+    "bcf_topics",
+    "tolerance",
+}
+V010_DATA_KEYS = {
+    "unit",
+    "mode",
+    "threshold",
+    "counts",
+    "truncated",
+    "pairs_omitted",
+    "groups_omitted",
+    "groups",
+}
+
+
+@pytest.fixture
+def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
+    return {"bcf_executable": str(plugin_envs["bcf_exe"])}
+
+
+def names(timings: dict[str, Any]) -> list[str]:
+    return [s["name"] for s in timings["stages"]]
+
+
+def jsonl(env: ClashEnv) -> list[dict[str, Any]]:
+    text = (env.work_dir / "stages.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def test_etapes_dans_l_ordre(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    t = res["summary"]["timings"]
+    assert names(t) == ORDRE
+    assert t["schema"] == 1 and t["job_scope"] == "immediate"
+    assert all(s["seconds"] >= 0 for s in t["stages"])
+    assert sum(s["seconds"] for s in t["stages"]) <= t["total_s"] + 0.05
+    assert all(s["peak_mb"] is None or isinstance(s["peak_mb"], int) for s in t["stages"])
+    assert any(s["peak_exact"] is True for s in t["stages"])
+    lines = jsonl(clash_env)
+    begins = [x["stage"] for x in lines if x["ev"] == "begin"]
+    ends = [x["stage"] for x in lines if x["ev"] == "end"]
+    assert begins == ends and len(begins) >= len(ORDRE)
+    assert lines[-1]["ev"] == "close"
+    assert all(x["ev"] != "close" for x in lines[:-1])
+
+
+@pytest.mark.parametrize(
+    ("scene", "extra", "absent", "present"),
+    [
+        ("mur_gaine.ifc", {"bcf": False}, POST, []),
+        (
+            "mur_gaine.ifc",
+            {"snapshots": False},
+            ["triangulate_conflicts", "images"],
+            ["bcf_write"],
+        ),
+        (
+            "poutre_tuyau.ifc",
+            {"selector_a": "IfcBeam", "selector_b": "IfcPipeSegment"},
+            POST,
+            ["open", "tree_init", "detect", "prepare", "write_clashes", "finalize"],
+        ),
+    ],
+)
+def test_etapes_absentes(
+    clash_env: ClashEnv,
+    settings: dict[str, Any],
+    scene: str,
+    extra: dict[str, Any],
+    absent: list[str],
+    present: list[str],
+) -> None:
+    clash_env.place(scene)
+    row, res = clash_env.run({**BASE, **extra, "ifc_a": f"/data/depot/{scene}"}, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    noms = names(res["summary"]["timings"])
+    assert not set(absent) & set(noms)
+    assert set(present) <= set(noms)
+
+
+def test_echec_garde_stages_jsonl(clash_env: ClashEnv) -> None:
+    clash_env.place("mur_gaine.ifc")
+    bad = {"bcf_executable": "C:/inexistant/deskgate-bcf.exe"}
+    row, _ = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=bad)
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("bcf_unavailable")
+    fin = [x for x in jsonl(clash_env) if x["ev"] == "end" and x["stage"] == "bcf_write"]
+    assert fin and fin[0]["error"] is True and fin[0]["error_type"] == "ClashError"
+    log = (clash_env.work_dir / "job.log").read_text(encoding="utf-8", errors="replace")
+    assert "timings: {" in log
+
+
+def test_compat_v010(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    summary, data = res["summary"], res["data"]
+    assert set(summary) >= V010_SUMMARY_KEYS
+    assert set(summary) - V010_SUMMARY_KEYS == {"timings"}
+    assert set(data) == V010_DATA_KEYS
+    clashes = json.loads((clash_env.work_dir / "clashes.json").read_text(encoding="utf-8"))
+    assert "timings" not in clashes and "timings" not in data
+    assert clashes == data
+    timings = summary["timings"]
+    assert len(json.dumps(timings)) < 16384
+    json.dumps(timings, allow_nan=False)
+
+
+def test_compteurs(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    t = res["summary"]["timings"]
+    c = t["counters"]
+    assert c["images"] == 2 and c["bcf_topics"] == 1 and c["meshes"] >= 2
+    for k in (
+        "images_project_s",
+        "images_draw_s",
+        "images_png_s",
+        "bcf_serialize_s",
+        "bcf_subprocess_s",
+    ):
+        assert c[k] >= 0
+    assert t["derived"]["image_ms"] > 0
+    assert t["derived"]["bcf_ms_per_topic"] > 0
+
+
+def test_deterministe_hors_timings(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    p = {**BASE, "ifc_a": "/data/depot/cinq_gaines.ifc", "group_radius": 3.0}
+    row, r1 = clash_env.run(p, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    c1 = (clash_env.work_dir / "clashes.json").read_bytes()
+    b1 = (clash_env.work_dir / "bcf-input.json").read_bytes()
+    row, r2 = clash_env.run(p, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    assert r1["data"] == r2["data"]
+    assert c1 == (clash_env.work_dir / "clashes.json").read_bytes()
+    assert b1 == (clash_env.work_dir / "bcf-input.json").read_bytes()
+    assert "timings" in r1["summary"] and "timings" in r2["summary"]
