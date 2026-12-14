@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
@@ -20,7 +21,7 @@ import ifcopenshell.util.selector as sel
 from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
-from . import render
+from . import render, snapshots
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
@@ -31,6 +32,7 @@ from .stages import Recorder
 
 MEMORY_MESSAGE = "Mémoire insuffisante : réduisez la sélection ou augmentez memory_mb."
 DATA_MAX_BYTES = 900_000
+SNAPSHOT_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
 STAGES_FILE = "stages.jsonl"
 DEFAULT_SAMPLER_HZ = 10.0
 MAX_SAMPLER_HZ = 50.0
@@ -199,6 +201,123 @@ def resolve_threads(p: ClashParams, settings: dict[str, Any]) -> int:
     return p.threads or int(settings.get("threads", 0)) or min(4, os.cpu_count() or 1)
 
 
+def _head(guids: Any) -> str:
+    return ", ".join(sorted(guids)[: snapshots.LIST_HEAD])
+
+
+def _render_snapshots(
+    p: ClashParams,
+    ctx: Any,
+    opened: dict[str, Any],
+    threads: int,
+    doc: dict[str, Any],
+    groups: list[dict[str, Any]],
+    warn: Callable[[str, str], None],
+    progress: Callable[..., None],
+    rec: Recorder,
+) -> dict[str, int]:
+    """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
+    topics = doc["topics"]
+    requested = len(topics)
+    by_guid = {t["guid"]: t for t in topics}
+    capped: list[str] = []
+    got = snapshots.Harvest()
+    out = snapshots.Outcome()
+    try:
+        order = snapshots.priority(groups, p.mode, p.threshold)
+        chosen, capped = snapshots.select(order, p.max_snapshots)
+        elements = {t["guid"]: [*t["guids_a"], *t["guids_b"]] for t in topics}
+        deadline = None if p.snapshot_budget_s is None else time.monotonic() + p.snapshot_budget_s
+        with rec.stage("triangulate_conflicts"):
+            files = list(opened.values())
+            got = snapshots.harvest_ordered(
+                chosen,
+                elements,
+                lambda gs: render.harvest(files, gs, threads, stats=rec),
+                deadline=deadline,
+            )
+        # release_ifc (07-07)
+        over = set(got.over_budget)
+        ready: list[str] = []
+        for g in chosen:
+            if g in got.failed or g in over:
+                continue
+            bad = next((e for e in elements[g] if e in got.failed_elements), None)
+            if bad is not None:
+                got.failed[g] = got.failed_elements[bad]
+                continue
+            have = [e in got.meshes for e in [*by_guid[g]["guids_a"], *by_guid[g]["guids_b"]]]
+            if any(have) and not all(have):
+                got.failed[g] = snapshots.REASON_INCOMPLETE
+                continue
+            ready.append(g)
+        size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
+        out_dir = Path(ctx.work_dir) / "snapshots"
+        with rec.stage("images"):
+            out = snapshots.render_all(
+                ready,
+                lambda g: render.render_topic(
+                    by_guid[g], got.meshes, out_dir, colors=doc["colors"], size=size, stats=rec
+                ),
+                deadline=deadline,
+                progress=lambda i, n: progress(93 + 2.9 * i / max(n, 1), "rendu des images"),
+            )
+        for g, rel in out.rendered.items():
+            by_guid[g]["snapshots"] = {"only": rel}
+        got.meshes.clear()
+        gc.collect()
+        counts = snapshots.counts(requested, capped, got, out)
+        failed = {**got.failed, **out.failed}
+        if out.no_geometry or failed:
+            reason = snapshots.dominant_reason(failed) or "aucune"
+            warn(
+                "snapshots_unavailable",
+                f"{len(out.no_geometry) + len(failed)} sujet(s) sans image : "
+                f"{len(out.no_geometry)} sans géométrie, {len(failed)} en erreur "
+                f"(raison principale : {reason}). "
+                f"Premiers : {_head([*out.no_geometry, *failed])}",
+            )
+        if capped:
+            warn(
+                "snapshots_capped",
+                f"{len(capped)} sujet(s) sans image : plafond max_snapshots = "
+                f"{p.max_snapshots} atteint (sujets imagés par pénétration décroissante "
+                "puis GUID). Liste complète : snapshots-skipped.json.",
+            )
+        late = [*got.over_budget, *out.over_budget]
+        if late:
+            warn(
+                "snapshots_budget_exceeded",
+                f"Budget d'images de {p.snapshot_budget_s:g} s atteint : {len(late)} sujet(s) "
+                f"sans image. Premiers : {_head(late)}. Liste complète : snapshots-skipped.json.",
+            )
+        if capped or late or failed or out.no_geometry:
+            skipped = snapshots.skipped_report(capped, got, out)
+            path = Path(ctx.work_dir) / "snapshots-skipped.json"
+            path.write_text(
+                json.dumps(skipped, ensure_ascii=False, sort_keys=True, indent=1),
+                encoding="utf-8",
+            )
+            ctx.artifact(str(path), "snapshots_skipped")
+        return counts
+    except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
+        got.meshes.clear()
+        gc.collect()
+        done = sum(1 for t in topics if "snapshots" in t)
+        warn(
+            "snapshots_unavailable",
+            f"Images des points de vue indisponibles : {type(exc).__name__}",
+        )
+        return {
+            "requested": requested,
+            "rendered": done,
+            "no_geometry": 0,
+            "failed": requested - done - len(capped),
+            "capped": len(capped),
+            "over_budget": 0,
+        }
+
+
 def postprocess(
     p: ClashParams,
     ctx: Any,
@@ -209,6 +328,8 @@ def postprocess(
     details: list[dict[str, Any]],
     progress: Callable[..., None],
     rec: Recorder,
+    *,
+    report: dict[str, Any] | None = None,
 ) -> int:
     """Post-traitement après clashes.json : titres, document, maillages, image, BCF.
 
@@ -254,42 +375,12 @@ def postprocess(
             titles=titles,
             header_files=refs or None,
         )
+    snap = dict.fromkeys(SNAPSHOT_KEYS, 0)
     if p.snapshots:
         progress(93, "rendu des images", force=True)
-        try:
-            with rec.stage("triangulate_conflicts"):
-                need = {g for t in doc["topics"] for g in (*t["guids_a"], *t["guids_b"])}
-                meshes = render.harvest(list(opened.values()), need, threads, stats=rec)
-            with rec.stage("images"):
-                size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
-                n = len(doc["topics"])
-                no_geom: list[str] = []
-                for i, t in enumerate(doc["topics"]):
-                    rel = render.render_topic(
-                        t,
-                        meshes,
-                        Path(ctx.work_dir) / "snapshots",
-                        colors=doc["colors"],
-                        size=size,
-                        stats=rec,
-                    )
-                    if rel:
-                        t["snapshots"] = {"only": rel}
-                    else:
-                        no_geom.append(t["guid"])
-                    progress(93 + 2.9 * (i + 1) / max(n, 1), "rendu des images")
-                no_geom.sort()
-                if no_geom:
-                    warn(
-                        "snapshots_unavailable",
-                        f"{len(no_geom)} sujet(s) sans géométrie : pas d'image. "
-                        f"Premiers : {', '.join(no_geom[:20])}",
-                    )
-            del meshes
-        except MemoryError:
-            raise
-        except Exception as exc:  # le rendu ne doit jamais arrêter le job
-            warn("snapshots_unavailable", f"Images des points de vue indisponibles : {exc}")
+        snap = _render_snapshots(p, ctx, opened, threads, doc, groups, warn, progress, rec)
+    if report is not None:
+        report["snapshots"] = snap
     progress(96, "écriture du BCF", force=True)
     with rec.stage("bcf_write"):
         dst = write_bcf(ctx.settings, doc, ctx.work_dir, stats=rec)
@@ -385,6 +476,7 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
         )
         ctx.artifact(str(out), "clashes")
     bcf_topics = 0
+    snap: dict[str, Any] = {}
     if p.bcf:
         if not groups:
             warnings.append("bcf_skipped_no_clash")
@@ -402,6 +494,7 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
                 details,
                 progress,
                 rec,
+                report=snap,
             )
     with rec.stage("finalize"):
         limit = int(ctx.settings.get("data_max_bytes", DATA_MAX_BYTES))
@@ -456,6 +549,7 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
             "bcf": bcf_topics > 0,
             "bcf_topics": bcf_topics,
         }
+    summary["snapshots"] = snap.get("snapshots") or dict.fromkeys(SNAPSHOT_KEYS, 0)
     summary["tolerance" if p.mode == "hard" else "clearance"] = p.threshold
     return {"summary": summary, "data": data}
 
