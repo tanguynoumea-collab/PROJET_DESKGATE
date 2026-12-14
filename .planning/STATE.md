@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 09-07-PLAN.md
-last_updated: "2026-12-14T22:18:25.431Z"
+stopped_at: Completed 09-08-PLAN.md
+last_updated: "2026-12-14T23:52:16.140Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 3
   total_plans: 31
-  completed_plans: 29
+  completed_plans: 30
   percent: 0
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 9 (Rendu rapide) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
-Last activity: 2026-12-14 - Completed quick task 261214-wex: contour d'image 4 fois plus rapide
+Last activity: 2026-12-14
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -146,6 +146,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 09 P05 | 20min | 3 tasks | 5 files |
 | Phase 09 P06 | 30min | 2 tasks | 4 files |
 | Phase 09 P07 | 75min | 3 tasks | 6 files |
+| Phase 09 P08 | 40min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -231,6 +232,7 @@ Recent decisions affecting current work:
 - [Phase 09]: Règle du moteur fixée avant mesure : exactitude, temps images <= 50 %, pic <= témoin + 1 024 Mio
 - [Phase 09]: 09-04 : après un bris de pool, tous les lots non consommés sont rejoués dans un seul nouveau pool (consommation strictement ordonnée)
 - [Phase 09]: Défaut de render_workers : 4 (plus petit nombre de processus à 10 % du meilleur temps).
+- [Phase 09]: Moteur de rendu z-buffer retenu (3 critères tenus) — règle fixe de comparer.py, docs/mesures/phase-9-vs-phase-8.md
 
 ### Roadmap Evolution
 
@@ -260,6 +262,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T22:18:25.426Z
-Stopped at: Completed 09-07-PLAN.md
+Last session: 2026-12-14T23:52:16.135Z
+Stopped at: Completed 09-08-PLAN.md
 Resume file: None
