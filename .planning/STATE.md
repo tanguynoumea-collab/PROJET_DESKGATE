@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: Prêt à planifier
-stopped_at: Completed 05.4-09-PLAN.md
-last_updated: "2026-12-14T09:11:35.928Z"
-last_activity: 2026-12-14 — Roadmap v0.2 créée (phases 6 à 12, 29/29 exigences couvertes)
+status: executing
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-12-14T10:20:38.163Z"
+last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 7
+  completed_plans: 1
   percent: 0
 ---
 
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** n8n délègue une tâche longue au PC Windows et reprend fiablement quand elle se termine, quel que soit le résultat (succès, échec, délai dépassé, annulation, redémarrage du runner).
-**Current focus:** Milestone v0.2 : optimisation du post-traitement ifc.clash
+**Current focus:** Phase 6 — Mesure par étape
 
 ## Current Position
 
-Phase: 6 sur 12 (Mesure par étape)
-Plan: —
-Status: Prêt à planifier
-Last activity: 2026-12-14 — Roadmap v0.2 créée (phases 6 à 12, 29/29 exigences couvertes)
+Phase: 6 (Mesure par étape) — EXECUTING
+Plan: 2 of 7
+Status: Ready to execute
+Last activity: 2026-12-14
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -118,6 +118,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 05.4 P07 | 40min | 3 tasks | 2 files |
 | Phase 05.4 P08 | 15min | 2 tasks | 5 files |
 | Phase 05.4 P09 | 30min | 3 tasks | 4 files |
+| Phase 06 P01 | 25min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -195,6 +196,7 @@ Recent decisions affecting current work:
 - [Phase 6]: Cadrage cycle 2 valide le 2026-12-14 : optimisation au maximum du post-traitement, un sujet par conflit, une image par sujet sans contexte gris, images jamais fatales ; defauts 1 200 s d'images et 5 000 images par job, revisables apres mesure — Run reel 001-BAJ : 7 paires sur 18 en echec apres detection (memoire du contexte, delai des images)
 - [Phase 6]: Jeu de reference : CVC du projet BaJ deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
 - [Phase 7]: Apres le conseil d'approche (2026-12-14) : phases reagencees (garde-fous et liberation precoce en phase 7, mesure intermediaire en fin de 7, preuve finale apres les jobs paralleles) ; pas de plafond d'images par defaut ; PERF-03 reformule pour ne perdre aucun triangle visible — .arthemis/reports/llm-council-2.md, choix de l'auteur
+- [Phase 06]: stages.py: pic d'étape exact seulement si PeakJobMemoryUsed monte pendant l'étape, sinon minorant
 
 ### Roadmap Evolution
 
@@ -223,6 +225,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-10-25T17:23:28.501Z
-Stopped at: Completed 05.4-09-PLAN.md
+Last session: 2026-12-14T10:20:38.151Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None

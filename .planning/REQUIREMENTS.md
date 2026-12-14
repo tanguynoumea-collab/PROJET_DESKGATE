@@ -10,8 +10,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### Mesure
 
-- [ ] **MES-01**: Le résumé d'un job `ifc.clash` donne la durée de chaque étape (ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF)
-- [ ] **MES-02**: Le résumé d'un job `ifc.clash` donne le pic mémoire de chaque étape
+- [x] **MES-01**: Le résumé d'un job `ifc.clash` donne la durée de chaque étape (ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF)
+- [x] **MES-02**: Le résumé d'un job `ifc.clash` donne le pic mémoire de chaque étape
 - [ ] **MES-03**: Une mesure de référence (avant optimisation) et une mesure finale sur un jeu lourd réel (CVC d'exécution de l'ordre de 25 000 éléments) sont consignées dans un rapport comparatif par étape
 
 ### BCF allégé
@@ -82,8 +82,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MES-01 | Phase 6 | Pending |
-| MES-02 | Phase 6 | Pending |
+| MES-01 | Phase 6 | Complete |
+| MES-02 | Phase 6 | Complete |
 | MES-03 | Phase 11 | Pending |
 | BCF-01 | Phase 7 | Pending |
 | BCF-02 | Phase 7 | Pending |
