@@ -59,7 +59,7 @@ Plans:
 - [x] 06-03-PLAN.md — Banc du coût d'écriture BCF par sujet (tailles, médiane, ajustement, profil)
 - [x] 06-04-PLAN.md — ifc.clash mesuré étape par étape (summary.timings), postprocess extrait, sous-compteurs
 - [ ] 06-05-PLAN.md — Banc de rejeu du post-traitement et preuve d'équivalence avec v0.1.0
-- [ ] 06-06-PLAN.md — Campagne de référence (inventaire, mesure, bancs) et rapport anonymisé
+- [x] 06-06-PLAN.md — Campagne de référence (inventaire, mesure, bancs) et rapport anonymisé
 - [ ] 06-07-PLAN.md — Mesure de référence sur les paires rejouables, rapport dans docs/mesures
 
 ### Phase 7: BCF allégé, images jamais fatales et garde-fous
