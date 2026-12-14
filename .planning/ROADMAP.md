@@ -32,7 +32,7 @@ reportés attendent dans le backlog ci-dessous.
 
 ### 🚧 v0.2 Optimisation du post-traitement ifc.clash (Phases 6 à 12)
 
-- [ ] **Phase 6: Mesure par étape** - Durée et pic mémoire de chaque étape, banc de rejeu du post-traitement, mesure de référence sous v0.1.0
+- [x] **Phase 6: Mesure par étape** - Durée et pic mémoire de chaque étape, banc de rejeu du post-traitement, mesure de référence sous v0.1.0 (completed 2026-12-14)
 - [ ] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire
 - [ ] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap
 - [ ] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible
@@ -51,7 +51,7 @@ reportés attendent dans le backlog ci-dessous.
   2. Le même résumé donne, pour chaque étape, le pic mémoire atteint ; les champs de mesure sont ajoutés sans retirer ni renommer un champ existant.
   3. Un banc rejoue le seul post-traitement depuis `clashes.json` et les IFC, sans détection ni n8n, et le coût d'écriture du BCF par sujet est mesuré.
   4. Une mesure de référence est prise sur le code de la phase 6, prouvé équivalent à v0.1.0 (sorties identiques octet à octet), avec un plafond relevé (mémoire et délai), sur toutes les paires du jeu de référence rejouables sur ce PC ; les autres sont consignées « à mesurer chez le testeur ».
-**Plans:** 7 plans
+**Plans:** 7/7 plans complete
 
 Plans:
 - [x] 06-01-PLAN.md — Enregistreur d'étapes `stages.py` (durée, CPU, mémoire engagée, pic exact ou minorant, stages.jsonl)
@@ -131,7 +131,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 6. Mesure par étape | 0/7 | Planned | - |
+| 6. Mesure par étape | 0/7 | Complete    | 2026-12-14 |
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Not started | - |
 | 8. Triangulation unique et magasin de maillages | 0/? | Not started | - |
 | 9. Rendu rapide | 0/? | Not started | - |
