@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import io
 import math
+import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -20,7 +21,15 @@ LIGHT = np.array([-0.4, 0.3, 0.85]) / np.linalg.norm([-0.4, 0.3, 0.85])
 DEFAULT_SIZE = (800, 450)
 
 
-def harvest(ifc_files: list[Any], guids: set[str], threads: int) -> dict[str, Mesh]:
+class _Stats(Protocol):
+    def add(self, counter: str, seconds: float) -> None: ...
+
+    def count(self, counter: str, n: int = 1) -> None: ...
+
+
+def harvest(
+    ifc_files: list[Any], guids: set[str], threads: int, *, stats: _Stats | None = None
+) -> dict[str, Mesh]:
     """Maillages en coordonnées monde des éléments demandés, premier fichier gagnant."""
     import ifcopenshell.geom
 
@@ -52,6 +61,8 @@ def harvest(ifc_files: list[Any], guids: set[str], threads: int) -> dict[str, Me
             )
             if not it.next():
                 break
+    if stats is not None:
+        stats.count("meshes", len(store))
     return store
 
 
@@ -143,13 +154,19 @@ def _layer(
     basis: tuple[np.ndarray, np.ndarray, np.ndarray],
     f: float,
     size: tuple[int, int],
+    *,
+    stats: _Stats | None = None,
 ) -> Any:
     from PIL import Image, ImageDraw
 
     layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    t0 = time.perf_counter()
     polys, depth, shade, colors = _project(meshes, pos, basis, f, size)
+    if stats is not None:
+        stats.add("images_project_s", time.perf_counter() - t0)
     if not polys:
         return layer
+    t0 = time.perf_counter()
     order = np.lexsort((np.arange(len(depth)), -depth))  # plus loin d'abord, départage par indice
     draw = ImageDraw.Draw(layer)
     a = 255 if alpha is None else alpha
@@ -158,6 +175,8 @@ def _layer(
         draw.polygon(
             [tuple(p) for p in polys[i].tolist()], fill=(int(c[0]), int(c[1]), int(c[2]), a)
         )
+    if stats is not None:
+        stats.add("images_draw_s", time.perf_counter() - t0)
     return layer
 
 
@@ -167,6 +186,8 @@ def render_view(
     context: list[Mesh] | None = None,
     context_rgba: RGBA = (176, 176, 176, 64),
     size: tuple[int, int] = DEFAULT_SIZE,
+    *,
+    stats: _Stats | None = None,
 ) -> bytes:
     """PNG d'un point de vue : contexte gris transparent puis objets opaques par-dessus."""
     from PIL import Image
@@ -184,13 +205,26 @@ def render_view(
     basis = (r, u, d)
     img = Image.new("RGBA", (w, h), (255, 255, 255, 255))
     if context:
-        layer = _layer([(context_rgba, m) for m in context], context_rgba[3], pos, basis, f, (w, h))
+        layer = _layer(
+            [(context_rgba, m) for m in context],
+            context_rgba[3],
+            pos,
+            basis,
+            f,
+            (w, h),
+            stats=stats,
+        )
         img = Image.alpha_composite(img, layer)
     if opaque:
-        img = Image.alpha_composite(img, _layer(opaque, None, pos, basis, f, (w, h)))
+        img = Image.alpha_composite(img, _layer(opaque, None, pos, basis, f, (w, h), stats=stats))
+    t0 = time.perf_counter()
     buf = io.BytesIO()
     img.convert("RGB").save(buf, format="PNG", compress_level=6, optimize=False)
-    return buf.getvalue()
+    data = buf.getvalue()
+    if stats is not None:
+        stats.add("images_png_s", time.perf_counter() - t0)
+        stats.count("images")
+    return data
 
 
 def render_topics(
@@ -199,6 +233,8 @@ def render_topics(
     out_dir: Path,
     size: tuple[int, int] = DEFAULT_SIZE,
     progress: Callable[[int, int], None] | None = None,
+    *,
+    stats: _Stats | None = None,
 ) -> tuple[dict[str, dict[str, str]], list[str]]:
     """Écrit deux PNG par sujet ; renvoie les chemins relatifs et les sujets sans géométrie."""
     colors = doc["colors"]
@@ -218,8 +254,8 @@ def render_topics(
         else:
             ctx = [meshes[g] for g in t["context_guids"] if g in meshes]
             cam = t["camera"]
-            only = render_view(cam, opaque, None, rgba_ctx, size)
-            both = render_view(cam, opaque, ctx, rgba_ctx, size)
+            only = render_view(cam, opaque, None, rgba_ctx, size, stats=stats)
+            both = render_view(cam, opaque, ctx, rgba_ctx, size, stats=stats)
             (out_dir / f"{t['guid']}-1.png").write_bytes(only)
             (out_dir / f"{t['guid']}-2.png").write_bytes(both)
             result[t["guid"]] = {
