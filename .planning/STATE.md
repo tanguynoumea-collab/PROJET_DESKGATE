@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 Phase: 9 (Rendu rapide) — EXECUTING
 Plan: 8 of 9
 Status: Ready to execute
-Last activity: 2026-12-14
+Last activity: 2026-12-14 - Completed quick task 261214-wex: contour d'image 4 fois plus rapide
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -255,6 +255,7 @@ Recent decisions affecting current work:
 | # | Description | Date | Commit | Status | Directory |
 |---|-------------|------|--------|--------|-----------|
 | 261021-e6p | Épingler astral-sh/setup-uv@v10.3.0 dans la CI | 2026-10-21 | cbe3e56 | Verified | [261021-e6p-pingler-astral-sh-setup-uv-v10-3-0-dans-](./quick/261021-e6p-pingler-astral-sh-setup-uv-v10-3-0-dans-/) |
+| 261214-wex | Contour d'image 4 fois plus rapide, octets identiques | 2026-12-14 | 90975ea | Verified | [261214-wex-contour-d-image-4-fois-plus-rapide-octet](./quick/261214-wex-contour-d-image-4-fois-plus-rapide-octet/) |
 | 261022-iea | Attendre tout l'arbre dans kill_tree des tests e2e | 2026-10-22 | b233760 | Verified | [261022-iea-attendre-tout-l-arbre-dans-kill-tree-des](./quick/261022-iea-attendre-tout-l-arbre-dans-kill-tree-des/) |
 
 ## Session Continuity
