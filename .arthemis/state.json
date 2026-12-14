@@ -21,13 +21,28 @@
     "roadmap_projet": "docs/passation/04-FEUILLE-DE-ROUTE.md"
   },
   "route": "full",
-  "phase": "IDLE",
+  "phase": "ROADMAP",
   "phase_status": "terminee",
-  "cycle": null,
+  "cycle": {
+    "numero": 2,
+    "demarre_le": "2026-12-14",
+    "version_cible": "0.2.0",
+    "impact_ui": null,
+    "mode_design": null,
+    "branche": "cycle/optimisation-post-traitement"
+  },
   "gsd": {
     "planning_dir": ".planning",
-    "milestone": null,
-    "phases": [],
+    "milestone": "v0.2",
+    "phases": [
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12"
+    ],
     "quick_ids": [
       "261021-e6p",
       "261022-iea"
@@ -207,6 +222,6 @@
   },
   "maj": {
     "le": "2026-12-14",
-    "commit": "7e0d64a"
+    "commit": "dd9a554"
   }
 }

@@ -95,3 +95,4 @@
 {"ts":"2026-10-27T15:30","type":"checkpoint","ref":"roadmap","commit":"15329d0","note":"checkpoint roadmap differe par Tanguy ; liste consignee (item roadmap-cycle-1)"}
 {"ts":"2026-10-27T16:00","type":"cycle_clos","ref":"cycle 1","commit":"e3d1465","note":"cycle 1 clos : v0.1.0 publiee, milestone v0.1 archive ; restent ouverts roadmap-cycle-1, sqlite-verrou-repos, uv-pythons, odm-backlog ; collecte 11b due"}
 {"ts":"2026-12-14T09:30","type":"rapport","ref":"11b collecte","commit":"7e0d64a","note":"collecte 11b : run reel 001-BAJ (rapport terrain du 10/12), 5 todos area exploitation ; collecte_due false"}
+{"ts":"2026-12-14T10:30","type":"cycle_ouvert","ref":"cycle 2","commit":"dd9a554","note":"cycle 2 ouvert : milestone GSD v0.2 (phases 6 a 12), version cible 0.2.0, route full, branche cycle/optimisation-post-traitement"}
