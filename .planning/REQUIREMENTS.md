@@ -24,7 +24,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 - [ ] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
 - [ ] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
-- [ ] **PERF-03**: Le rendu écarte les triangles hors du cadre ou plus petits qu'un pixel avant de dessiner
+- [ ] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
 - [ ] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
 - [ ] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
 - [ ] **PERF-06**: Sur le jeu de référence, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s
@@ -32,8 +32,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 ### Garde-fous
 
 - [ ] **GARD-01**: Une erreur pendant la préparation ou le rendu d'une image (manque de mémoire compris) donne un sujet sans image et un avertissement, jamais un job en échec ; `clashes.json` et le BCF sont livrés
-- [ ] **GARD-02**: Un budget de temps des images, réglable : au-delà, les sujets restants partent sans image et un avertissement donne leur nombre
-- [ ] **GARD-03**: Un plafond d'images par job, réglable, avec avertissement quand il est atteint
+- [ ] **GARD-02**: Un budget de temps des images, réglable (défaut 1 200 s par job), sert de fusible : au-delà, les sujets restants partent sans image et l'avertissement les liste ; le déterminisme des images est garanti sous le budget
+- [ ] **GARD-03**: Un plafond d'images par job, réglable, sans plafond par défaut ; quand il est fixé, les sujets imagés sont choisis dans un ordre stable (pénétration la plus forte d'abord, puis GUID) et un avertissement donne le nombre de sujets sans image
 
 ### Exécution
 
@@ -84,22 +84,22 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 |-------------|-------|--------|
 | MES-01 | Phase 6 | Pending |
 | MES-02 | Phase 6 | Pending |
-| MES-03 | Phase 10 | Pending |
+| MES-03 | Phase 11 | Pending |
 | BCF-01 | Phase 7 | Pending |
 | BCF-02 | Phase 7 | Pending |
 | BCF-03 | Phase 7 | Pending |
 | PERF-01 | Phase 8 | Pending |
-| PERF-02 | Phase 8 | Pending |
+| PERF-02 | Phase 7 | Pending |
 | PERF-03 | Phase 9 | Pending |
 | PERF-04 | Phase 9 | Pending |
-| PERF-05 | Phase 10 | Pending |
-| PERF-06 | Phase 10 | Pending |
+| PERF-05 | Phase 11 | Pending |
+| PERF-06 | Phase 11 | Pending |
 | GARD-01 | Phase 7 | Pending |
-| GARD-02 | Phase 9 | Pending |
-| GARD-03 | Phase 9 | Pending |
-| EXE-01 | Phase 11 | Pending |
-| EXE-02 | Phase 11 | Pending |
-| COMP-01 | Phase 10 | Pending |
+| GARD-02 | Phase 7 | Pending |
+| GARD-03 | Phase 7 | Pending |
+| EXE-01 | Phase 10 | Pending |
+| EXE-02 | Phase 10 | Pending |
+| COMP-01 | Phase 11 | Pending |
 | SOC-01 | Phase 12 | Pending |
 | SOC-02 | Phase 12 | Pending |
 | SOC-03 | Phase 12 | Pending |

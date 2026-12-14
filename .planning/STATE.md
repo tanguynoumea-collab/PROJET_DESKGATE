@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: Prêt à planifier
 stopped_at: Completed 05.4-09-PLAN.md
-last_updated: "2026-12-14T08:47:25.908Z"
+last_updated: "2026-12-14T09:11:35.928Z"
 last_activity: 2026-12-14 — Roadmap v0.2 créée (phases 6 à 12, 29/29 exigences couvertes)
 progress:
   total_phases: 17
@@ -194,10 +194,11 @@ Recent decisions affecting current work:
 - [Clôture v0.1]: 05-D1 (démarrage du runner à l'ouverture de session) reporté : publié avec file ouverte, vérifié avec la 11a après le tag v0.1.0
 - [Phase 6]: Cadrage cycle 2 valide le 2026-12-14 : optimisation au maximum du post-traitement, un sujet par conflit, une image par sujet sans contexte gris, images jamais fatales ; defauts 1 200 s d'images et 5 000 images par job, revisables apres mesure — Run reel 001-BAJ : 7 paires sur 18 en echec apres detection (memoire du contexte, delai des images)
 - [Phase 6]: Jeu de reference : CVC du projet BaJ deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
+- [Phase 7]: Apres le conseil d'approche (2026-12-14) : phases reagencees (garde-fous et liberation precoce en phase 7, mesure intermediaire en fin de 7, preuve finale apres les jobs paralleles) ; pas de plafond d'images par defaut ; PERF-03 reformule pour ne perdre aucun triangle visible — .arthemis/reports/llm-council-2.md, choix de l'auteur
 
 ### Roadmap Evolution
 
-- Milestone v0.2 : phases 6 à 12, ordre fixé par l'auteur (mesure d'abord, filet de sécurité BCF/garde-fous, triangulation unique, rendu rapide, preuve à l'échelle, parallélisme en dernier) ; phase 11 scindée en exécution parallèle (11) et clôture gate/audits/publication (12)
+- Milestone v0.2 : phases 6 à 12, ordre fixé par l'auteur (mesure d'abord, filet de sécurité BCF/garde-fous, triangulation unique, rendu rapide, preuve à l'échelle, parallélisme en dernier) ; révisé après le conseil d'approche (llm-council-2) : 7 garde-fous et libération mémoire, 8 magasin de maillages, 9 rendu, 10 parallélisme, 11 preuve à l'échelle, 12 clôture
 
 - Phase 05.1 inserted after Phase 5: BCF exploitable dans BIMcollab et nommage des sujets (URGENT)
 - Phase 05.2 inserted after Phase 5: corrections audit council 1 : reprise du runner, chemins MCP, installation MSIX (URGENT)
