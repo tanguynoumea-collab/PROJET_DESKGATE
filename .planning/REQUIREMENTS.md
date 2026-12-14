@@ -16,14 +16,14 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### BCF allégé
 
-- [ ] **BCF-01**: Chaque sujet du BCF porte une seule image, montrant les seuls objets du conflit (couleurs A et B), cadrée sur le conflit
-- [ ] **BCF-02**: Aucun contexte gris n'est calculé et le BCF ne porte plus de point de vue « contexte » ; il reste lisible dans BIMcollab Zoom (point de vue, sélection et coloration des deux objets)
-- [ ] **BCF-03**: Par défaut, un sujet par conflit (`group_radius = 0`) ; un regroupement n'a lieu que si l'appelant fixe `group_radius > 0`
+- [x] **BCF-01**: Chaque sujet du BCF porte une seule image, montrant les seuls objets du conflit (couleurs A et B), cadrée sur le conflit
+- [x] **BCF-02**: Aucun contexte gris n'est calculé et le BCF ne porte plus de point de vue « contexte » ; il reste lisible dans BIMcollab Zoom (point de vue, sélection et coloration des deux objets)
+- [x] **BCF-03**: Par défaut, un sujet par conflit (`group_radius = 0`) ; un regroupement n'a lieu que si l'appelant fixe `group_radius > 0`
 
 ### Performance
 
 - [ ] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
-- [ ] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
+- [x] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
 - [ ] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
 - [ ] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
 - [ ] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
@@ -31,9 +31,9 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### Garde-fous
 
-- [ ] **GARD-01**: Une erreur pendant la préparation ou le rendu d'une image (manque de mémoire compris) donne un sujet sans image et un avertissement, jamais un job en échec ; `clashes.json` et le BCF sont livrés
-- [ ] **GARD-02**: Un budget de temps des images, réglable (défaut 1 200 s par job), sert de fusible : au-delà, les sujets restants partent sans image et l'avertissement les liste ; le déterminisme des images est garanti sous le budget
-- [ ] **GARD-03**: Un plafond d'images par job, réglable, sans plafond par défaut ; quand il est fixé, les sujets imagés sont choisis dans un ordre stable (pénétration la plus forte d'abord, puis GUID) et un avertissement donne le nombre de sujets sans image
+- [x] **GARD-01**: Une erreur pendant la préparation ou le rendu d'une image (manque de mémoire compris) donne un sujet sans image et un avertissement, jamais un job en échec ; `clashes.json` et le BCF sont livrés
+- [x] **GARD-02**: Un budget de temps des images, réglable (défaut 1 200 s par job), sert de fusible : au-delà, les sujets restants partent sans image et l'avertissement les liste ; le déterminisme des images est garanti sous le budget
+- [x] **GARD-03**: Un plafond d'images par job, réglable, sans plafond par défaut ; quand il est fixé, les sujets imagés sont choisis dans un ordre stable (pénétration la plus forte d'abord, puis GUID) et un avertissement donne le nombre de sujets sans image
 
 ### Exécution
 
@@ -85,18 +85,18 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 | MES-01 | Phase 6 | Complete |
 | MES-02 | Phase 6 | Complete |
 | MES-03 | Phase 11 | Pending |
-| BCF-01 | Phase 7 | Pending |
-| BCF-02 | Phase 7 | Pending |
-| BCF-03 | Phase 7 | Pending |
+| BCF-01 | Phase 7 | Complete |
+| BCF-02 | Phase 7 | Complete |
+| BCF-03 | Phase 7 | Complete |
 | PERF-01 | Phase 8 | Pending |
-| PERF-02 | Phase 7 | Pending |
+| PERF-02 | Phase 7 | Complete |
 | PERF-03 | Phase 9 | Pending |
 | PERF-04 | Phase 9 | Pending |
 | PERF-05 | Phase 11 | Pending |
 | PERF-06 | Phase 11 | Pending |
-| GARD-01 | Phase 7 | Pending |
-| GARD-02 | Phase 7 | Pending |
-| GARD-03 | Phase 7 | Pending |
+| GARD-01 | Phase 7 | Complete |
+| GARD-02 | Phase 7 | Complete |
+| GARD-03 | Phase 7 | Complete |
 | EXE-01 | Phase 10 | Pending |
 | EXE-02 | Phase 10 | Pending |
 | COMP-01 | Phase 11 | Pending |
