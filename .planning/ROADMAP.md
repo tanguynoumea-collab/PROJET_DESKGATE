@@ -117,7 +117,7 @@ Plans:
 Plans:
 - [x] 09-01-PLAN.md — Z-buffer numpy par segments (raster.py), élimination sans perte, règle des segments, oracle par rayons
 - [x] 09-02-PLAN.md — Règle fixe du moteur dans comparer.py (oracle, temps, mémoire), avant la mesure
-- [ ] 09-03-PLAN.md — render.py sur raster : z-buffer ou peintre, PNG en palette, contour, compteurs d'élimination
+- [x] 09-03-PLAN.md — render.py sur raster : z-buffer ou peintre, PNG en palette, contour, compteurs d'élimination
 - [ ] 09-04-PLAN.md — renderpool.py : rendu par lots en processus spawn, échéance, disjoncteur, pool cassé non fatal
 - [ ] 09-05-PLAN.md — Branchement dans le job, réglages render_workers/render_engine/png_mode, tests de bout en bout, README
 - [ ] 09-06-PLAN.md — Banc de rendu seul et sujets de référence, rapport du banc et règle du défaut de render_workers
