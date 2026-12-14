@@ -97,3 +97,4 @@
 {"ts":"2026-12-14T09:30","type":"rapport","ref":"11b collecte","commit":"7e0d64a","note":"collecte 11b : run reel 001-BAJ (rapport terrain du 10/12), 5 todos area exploitation ; collecte_due false"}
 {"ts":"2026-12-14T10:30","type":"cycle_ouvert","ref":"cycle 2","commit":"dd9a554","note":"cycle 2 ouvert : milestone GSD v0.2 (phases 6 a 12), version cible 0.2.0, route full, branche cycle/optimisation-post-traitement"}
 {"ts":"2026-12-14T11:00","type":"rapport","ref":".arthemis/reports/cadrage-2.md","commit":"8f58068","note":"note de cadrage cycle 2 ; impact_ui false ; attente validation cadrage"}
+{"ts":"2026-12-14T11:20","type":"checkpoint","ref":"cadrage","commit":"4825ad6","note":"cadrage cycle 2 valide par Tanguy ; jeu de reference CVC locale + SAN SPK ELE du testeur ; passage COUNCIL_APPROCHE"}

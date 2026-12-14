@@ -21,8 +21,8 @@
     "roadmap_projet": "docs/passation/04-FEUILLE-DE-ROUTE.md"
   },
   "route": "full",
-  "phase": "CADRAGE",
-  "phase_status": "attente_humaine",
+  "phase": "COUNCIL_APPROCHE",
+  "phase_status": "en_cours",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
@@ -62,10 +62,10 @@
   },
   "checkpoints": {
     "cadrage": {
-      "valide": false,
-      "le": null,
-      "commit": null,
-      "preuve": null,
+      "valide": true,
+      "le": "2026-12-14",
+      "commit": "4825ad6",
+      "preuve": ".arthemis/reports/cadrage-2.md",
       "differe": false
     },
     "plan_design": {
@@ -145,6 +145,18 @@
       "source": ".planning/ROADMAP.md section Backlog",
       "ref": "docs/passation/04-FEUILLE-DE-ROUTE.md",
       "condition_levee": "liste confirmee puis ecrite par roadmap-integration"
+    },
+    {
+      "id": "maquettes-san-spk-ele",
+      "type": "action_humaine",
+      "titre": "Obtenir du testeur les maquettes SAN, SPK et ELE du projet 001-BAJ pour la mesure finale (SAN x SAN)",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "humain",
+      "ouvert_le": "2026-12-14",
+      "source": "cadrage cycle 2",
+      "ref": ".arthemis/reports/cadrage-2.md",
+      "condition_levee": "fichiers deposes dans C:\\BIM\\depot avant la phase 10"
     }
   ],
   "livraisons": [
@@ -222,6 +234,6 @@
   },
   "maj": {
     "le": "2026-12-14",
-    "commit": "dd9a554"
+    "commit": "4825ad6"
   }
 }
