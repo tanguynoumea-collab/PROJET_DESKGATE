@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Document bcf-write-v2 (bcfdoc.py) : chargé par chemin, validé contre le contrat JSON."""
+"""Document bcf-write-v3 (bcfdoc.py) : chargé par chemin, validé contre le contrat JSON."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from jsonschema import Draft202012Validator
 pytestmark = pytest.mark.unit
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "deskgate_bim" / "bcfdoc.py"
-SCHEMA = Path(__file__).resolve().parents[3] / "docs" / "contrats" / "bcf-write-v2.json"
+SCHEMA = Path(__file__).resolve().parents[3] / "docs" / "contrats" / "bcf-write-v3.json"
 GUID_A = "0AAAAAAAAAAAAAAAAAAAAA"
 GUID_B = "0BBBBBBBBBBBBBBBBBBBBB"
 GUID_C = "0CCCCCCCCCCCCCCCCCCCCC"
@@ -62,7 +62,6 @@ def doc(groups: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
         "project": "P",
         "author": "deskgate",
         "created_at": "2026-10-21T10:00:00Z",
-        "context": {},
         "mode": "hard",
         "threshold": 0.002,
     }
@@ -72,9 +71,10 @@ def doc(groups: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
 
 def test_document_valide_contre_le_contrat() -> None:
     g = group([pair(GUID_A, GUID_B, [0, 0, 0], [0, 0.2, 0])], [0, 0.1, 0])
-    d = doc([g], context={GROUP_ID: [GUID_C]})
+    d = doc([g])
     assert list(VALIDATOR.iter_errors(d)) == []
-    assert d["schema_version"] == 2 and d["colors"] == m.DEFAULT_COLORS
+    assert d["schema_version"] == 3
+    assert d["colors"] == {"a": "FFE53935", "b": "FF1E88E5"} == m.DEFAULT_COLORS
 
 
 def test_un_sujet_par_groupe_et_champs_du_sujet() -> None:
@@ -139,12 +139,30 @@ def test_header_files() -> None:
     assert "header_files" not in doc([g])
 
 
-def test_contexte_ne_contient_pas_le_conflit() -> None:
+def test_aucun_contexte() -> None:
     g = group([pair(GUID_A, GUID_B, [0, 0, 0], [0, 0, 0])], [0, 0, 0])
-    t = doc([g], context={GROUP_ID: [GUID_C, GUID_D]})["topics"][0]
-    assert t["context_guids"] == [GUID_C, GUID_D]
-    assert not set(t["context_guids"]) & (set(t["guids_a"]) | set(t["guids_b"]))
-    assert doc([g])["topics"][0]["context_guids"] == []
+    d = doc([g])
+    assert all("context_guids" not in t for t in d["topics"])
+    assert "context" not in d["colors"]
+
+
+def test_contrat_v3_refuse_le_contexte() -> None:
+    g = group([pair(GUID_A, GUID_B, [0, 0, 0], [0, 0, 0])], [0, 0, 0])
+    d = doc([g])
+    d["topics"][0]["context_guids"] = [GUID_C]
+    assert list(VALIDATOR.iter_errors(d))
+    d = doc([g])
+    d["colors"]["context"] = "40B0B0B0"
+    assert list(VALIDATOR.iter_errors(d))
+
+
+def test_sujet_avec_image_valide() -> None:
+    g = group([pair(GUID_A, GUID_B, [0, 0, 0], [0, 0, 0])], [0, 0, 0])
+    d = doc([g])
+    d["topics"][0]["snapshots"] = {"only": "snapshots/x.png"}
+    assert list(VALIDATOR.iter_errors(d)) == []
+    d["topics"][0]["snapshots"] = {"only": "snapshots/x.png", "context": "snapshots/y.png"}
+    assert list(VALIDATOR.iter_errors(d))
 
 
 def test_determinisme() -> None:

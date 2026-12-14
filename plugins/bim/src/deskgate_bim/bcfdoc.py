@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Document du contrat bcf-write-v2 construit depuis les groupes de conflits (stdlib seule)."""
+"""Document du contrat bcf-write-v3 construit depuis les groupes de conflits (stdlib seule)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-DEFAULT_COLORS: dict[str, str] = {"a": "FFE53935", "b": "FF1E88E5", "context": "40B0B0B0"}
+DEFAULT_COLORS: dict[str, str] = {"a": "FFE53935", "b": "FF1E88E5"}
 TITLE_MAX = 512
 DESCRIPTION_MAX = 4000
 
@@ -83,7 +83,6 @@ def build_doc(
     project: str,
     author: str,
     created_at: str,
-    context: dict[str, list[str]],
     mode: str,
     threshold: float,
     colors: dict[str, str] | None = None,
@@ -103,13 +102,12 @@ def build_doc(
                 "status": "Open",
                 "guids_a": sorted({c["a_global_id"] for c in pairs}),
                 "guids_b": sorted({c["b_global_id"] for c in pairs}),
-                "context_guids": list(context.get(g["id"], [])),
                 "camera": camera_pose(g["centre"], _radius(g)),
             }
         )
     topics.sort(key=lambda t: (t["title"], t["guid"]))
     doc: dict[str, Any] = {
-        "schema_version": 2,
+        "schema_version": 3,
         "project": project,
         "author": author,
         "created_at": created_at,
