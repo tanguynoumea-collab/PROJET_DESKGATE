@@ -21,13 +21,13 @@
     "roadmap_projet": "docs/passation/04-FEUILLE-DE-ROUTE.md"
   },
   "route": "full",
-  "phase": "ROADMAP",
-  "phase_status": "terminee",
+  "phase": "CADRAGE",
+  "phase_status": "attente_humaine",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
     "version_cible": "0.2.0",
-    "impact_ui": null,
+    "impact_ui": false,
     "mode_design": null,
     "branche": "cycle/optimisation-post-traitement"
   },
@@ -163,7 +163,7 @@
       }
     }
   ],
-  "dod": ".arthemis/dod/cycle-1.md",
+  "dod": ".arthemis/dod/cycle-2.md",
   "phases_sautees": [
     {
       "phase": "ROADMAP",
@@ -187,8 +187,8 @@
         "authentification": "jetons Bearer par client, haches, droits par plugin (D9)",
         "donnees_personnelles": "aucune collectee ; chemins et parametres de taches dans l'audit local",
         "facturation": "sans objet (open source)",
-        "stade": "nouveau projet, aucun utilisateur",
-        "source": "docs/passation/02-DECISIONS.md"
+        "stade": "v0.1.0 publiee ; deux utilisateurs (auteur et un collegue) sur projets reels",
+        "source": ".arthemis/reports/cadrage-2.md"
       },
       "impact_donnees": {
         "migration": false,
