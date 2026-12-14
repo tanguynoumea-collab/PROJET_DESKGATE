@@ -100,7 +100,7 @@ Plans:
 - [x] 08-02-PLAN.md — Outillage de mesure : comparaison des sorties, règle fixe de la frontière, --setting, compteurs du rapport
 - [x] 08-03-PLAN.md — Triangulation unique par lots croissants vers le magasin, rendu depuis le magasin, keep_meshes
 - [x] 08-04-PLAN.md — Frontière de processus de détection derrière detection_process (enfant, absorption des étapes)
-- [ ] 08-05-PLAN.md — Pannes de l'enfant, arrêt de l'arbre au délai, README du plugin
+- [x] 08-05-PLAN.md — Pannes de l'enfant, arrêt de l'arbre au délai, README du plugin
 - [ ] 08-06-PLAN.md — Mesure séries C et D, sorties comparées, comparatif et décision de la frontière
 - [ ] 08-07-PLAN.md — Défaut de detection_process fixé par la mesure, verrou par test, gate complet
 
