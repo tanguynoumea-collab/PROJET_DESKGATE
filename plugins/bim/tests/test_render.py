@@ -31,9 +31,18 @@ def test_vue_objets_rouge_et_bleu(probe: dict[str, Any]) -> None:
     assert probe["red"] > 0 and probe["blue"] > 0
 
 
-def test_vue_contexte_gris_transparent(probe: dict[str, Any]) -> None:
-    assert probe["grey"] > 0
-    assert probe["red2"] > 0 and probe["blue2"] > 0
+def test_render_topic_un_png(probe: dict[str, Any]) -> None:
+    assert probe["topic_rel"] == "snaps/T1.png"
+    assert probe["topic_same_bytes"] is True
+
+
+def test_render_topic_sans_geometrie(probe: dict[str, Any]) -> None:
+    assert probe["topic_none"] is True
+
+
+def test_render_topic_trop_gros(probe: dict[str, Any]) -> None:
+    assert probe["topic_too_large_raised"] is True
+    assert probe["topic_too_large_file"] is False
 
 
 def test_plancher_decoupe_au_plan_proche(probe: dict[str, Any]) -> None:

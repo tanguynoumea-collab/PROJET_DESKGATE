@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: MIT
-"""Rendu logiciel hors écran des points de vue BCF (Pillow + numpy, sans GPU), déterministe."""
+"""Rendu logiciel hors écran, une image par sujet (objets du conflit seuls), déterministe."""
 
 from __future__ import annotations
 
 import io
 import math
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
+
+from . import snapshots
 
 # Sommets float64 monde (n, 3), faces int32 (m, 3). Jamais de simple précision (0,25 m perdus).
 Mesh = tuple[np.ndarray, np.ndarray]
@@ -149,7 +150,6 @@ def _project(
 
 def _layer(
     meshes: list[tuple[RGBA, Mesh]],
-    alpha: int | None,
     pos: np.ndarray,
     basis: tuple[np.ndarray, np.ndarray, np.ndarray],
     f: float,
@@ -169,11 +169,10 @@ def _layer(
     t0 = time.perf_counter()
     order = np.lexsort((np.arange(len(depth)), -depth))  # plus loin d'abord, départage par indice
     draw = ImageDraw.Draw(layer)
-    a = 255 if alpha is None else alpha
     for i in order:
         c = (colors[i] * shade[i]).astype(int)
         draw.polygon(
-            [tuple(p) for p in polys[i].tolist()], fill=(int(c[0]), int(c[1]), int(c[2]), a)
+            [tuple(p) for p in polys[i].tolist()], fill=(int(c[0]), int(c[1]), int(c[2]), 255)
         )
     if stats is not None:
         stats.add("images_draw_s", time.perf_counter() - t0)
@@ -183,13 +182,11 @@ def _layer(
 def render_view(
     camera: dict[str, Any],
     opaque: list[tuple[RGBA, Mesh]],
-    context: list[Mesh] | None = None,
-    context_rgba: RGBA = (176, 176, 176, 64),
     size: tuple[int, int] = DEFAULT_SIZE,
     *,
     stats: _Stats | None = None,
 ) -> bytes:
-    """PNG d'un point de vue : contexte gris transparent puis objets opaques par-dessus."""
+    """PNG d'un point de vue : objets opaques du conflit sur fond blanc."""
     from PIL import Image
 
     w, h = int(size[0]), int(size[1])
@@ -204,19 +201,8 @@ def render_view(
     f = 1.0 / math.tan(math.radians(float(camera.get("field_of_view", 60.0))) / 2)
     basis = (r, u, d)
     img = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-    if context:
-        layer = _layer(
-            [(context_rgba, m) for m in context],
-            context_rgba[3],
-            pos,
-            basis,
-            f,
-            (w, h),
-            stats=stats,
-        )
-        img = Image.alpha_composite(img, layer)
     if opaque:
-        img = Image.alpha_composite(img, _layer(opaque, None, pos, basis, f, (w, h), stats=stats))
+        img = Image.alpha_composite(img, _layer(opaque, pos, basis, f, (w, h), stats=stats))
     t0 = time.perf_counter()
     buf = io.BytesIO()
     img.convert("RGB").save(buf, format="PNG", compress_level=6, optimize=False)
@@ -227,41 +213,24 @@ def render_view(
     return data
 
 
-def render_topics(
-    doc: dict[str, Any],
+def render_topic(
+    topic: dict[str, Any],
     meshes: dict[str, Mesh],
     out_dir: Path,
-    size: tuple[int, int] = DEFAULT_SIZE,
-    progress: Callable[[int, int], None] | None = None,
     *,
+    colors: dict[str, str],
+    size: tuple[int, int] = DEFAULT_SIZE,
     stats: _Stats | None = None,
-) -> tuple[dict[str, dict[str, str]], list[str]]:
-    """Écrit deux PNG par sujet ; renvoie les chemins relatifs et les sujets sans géométrie."""
-    colors = doc["colors"]
+) -> str | None:
+    """Écrit le PNG du sujet ; chemin relatif, ou None si aucun maillage A ni B."""
     rgba_a, rgba_b = argb_to_rgba(colors["a"]), argb_to_rgba(colors["b"])
-    rgba_ctx = argb_to_rgba(colors["context"])
+    opaque = [(rgba_a, meshes[g]) for g in topic["guids_a"] if g in meshes] + [
+        (rgba_b, meshes[g]) for g in topic["guids_b"] if g in meshes
+    ]
+    if not opaque:
+        return None
+    data = snapshots.check_png(render_view(topic["camera"], opaque, size, stats=stats))
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    result: dict[str, dict[str, str]] = {}
-    missing: list[str] = []
-    topics = doc["topics"]
-    for i, t in enumerate(topics):
-        opaque = [(rgba_a, meshes[g]) for g in t["guids_a"] if g in meshes] + [
-            (rgba_b, meshes[g]) for g in t["guids_b"] if g in meshes
-        ]
-        if not opaque:
-            missing.append(t["guid"])
-        else:
-            ctx = [meshes[g] for g in t["context_guids"] if g in meshes]
-            cam = t["camera"]
-            only = render_view(cam, opaque, None, rgba_ctx, size, stats=stats)
-            both = render_view(cam, opaque, ctx, rgba_ctx, size, stats=stats)
-            (out_dir / f"{t['guid']}-1.png").write_bytes(only)
-            (out_dir / f"{t['guid']}-2.png").write_bytes(both)
-            result[t["guid"]] = {
-                "only": f"{out_dir.name}/{t['guid']}-1.png",
-                "context": f"{out_dir.name}/{t['guid']}-2.png",
-            }
-        if progress:
-            progress(i + 1, len(topics))
-    return result, sorted(missing)
+    (out_dir / f"{topic['guid']}.png").write_bytes(data)
+    return f"{out_dir.name}/{topic['guid']}.png"
