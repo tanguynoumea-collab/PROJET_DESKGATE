@@ -100,6 +100,10 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 |---|---|---|---|
 | `detection_process` | `"inline"` ou `"child"` | `"child"` (décision mesurée de la phase 8, `docs/mesures/phase-8-vs-v0.1.0.md`) | Détection et préparation dans un sous-processus qui meurt avant le rendu |
 | `keep_meshes` | booléen | `false` | Garde le magasin `meshes/` du dossier de tâche, pour les bancs |
+| `render_engine` | `"zbuffer"` ou `"painter"` | `"zbuffer"` (cible, confirmée par la mesure de la phase 9) | Moteur de rendu : z-buffer exact, peintre en repli |
+| `render_workers` | entier de 1 à 64 | `8` (provisoire, fixé par le banc de la phase 9) | Processus de rendu des images ; borné par cœurs − 1 ; en série sous 2 × N sujets |
+| `png_mode` | `"palette"` ou `"rgb"` | `"palette"` | Images en palette (8 bits) ; `"rgb"` en repli si un lecteur BCF refuse la palette |
+| `render_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (render_workers ≥ 2) |
 | `detection_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (mode `child` seulement) |
 | `threads` | entier | min(4, CPU) | Threads de calcul de la géométrie, si le paramètre `threads` est absent |
 | `snapshot_size` | `[largeur, hauteur]` | `[800, 450]` | Taille des images |
@@ -136,7 +140,10 @@ Un réglage invalide donne l'erreur `invalid_settings`.
   être celui du lanceur du venv). `counters` : `images`, `meshes`, `images_project_s`, `images_draw_s`,
   `images_png_s`, `bcf_topics`, `bcf_serialize_s`, `bcf_subprocess_s`, `conflict_elements`,
   `mesh_duplicates`, `triangulate_iterators`, `mesh_vertices`, `mesh_triangles`, `mesh_store_bytes`,
-  `detection_process_s`, `detection_overhead_s`, `detection_start_commit_mb`, `detection_peak_commit_mb` ; `derived` : `image_ms`,
+  `detection_process_s`, `detection_overhead_s`, `detection_start_commit_mb`, `detection_peak_commit_mb`,
+  `images_triangles`, `images_triangles_culled`, `images_triangles_thin`, `images_objects_culled`,
+  `images_workers`, `images_batches`, `images_pool_broken` (avec plusieurs processus, `images_project_s`,
+  `images_draw_s` et `images_png_s` sont des sommes sur les processus) ; `derived` : `image_ms`,
   `bcf_ms_per_topic`. Les valeurs ne sont pas déterministes. En mode `child`, `peak_job_mb` lu par le plugin est un maximum
   par processus (Job du lanceur du venv) : le pic du Job qui fait foi est celui du runner ou du pilote de banc.
 - `stages.jsonl` (dossier de la tâche, non déclaré comme artefact) : lignes `begin`, `end` et `close`
@@ -155,7 +162,8 @@ préparation ou de rendu, manque de mémoire compris » : aucune erreur d'image 
 Les objets en conflit sont triangulés une seule fois, puis écrits dans le dossier `meshes/` de la tâche
 (format `docs/contrats/deskgate-meshes-v1.md`). Le magasin n'est jamais un artefact : il est effacé en fin
 de job, sauf avec `keep_meshes`. Le mode `child` laisse aussi des fichiers de travail `detect-*.json` (non
-déclarés).
+déclarés). Le rendu par lots écrit aussi `render-subjects.json` (fichier de travail non déclaré, effacé en
+fin d'étape).
 
 ## Déterminisme et limites
 
@@ -165,10 +173,15 @@ plantage natif pendant la détection donne `detection_failed` ; après le point 
 le BCF sont livrés et les sujets partent sans image ; ses étapes manquent alors dans `summary.timings` (son
 résumé n'est jamais écrit), seules les lignes déjà écrites dans `stages.jsonl` en gardent la trace. En mode
 `inline`, un plantage natif reste fatal. Les images sont rendues depuis le magasin (float32 relatif) : elles
-peuvent différer de celles de la phase 7 ; deux exécutions donnent les mêmes octets. Les plus grands écarts de
-pixels mesurés (jusqu'à environ 210 000 pixels en 3840x2160) viennent de l'ombrage des faces latérales
-minces (la tranche d'une dalle dessinée avec l'ombrage de la face du dessus), non du cadrage ni d'objets
-absents ; à examiner en phase 9 (moteur de rendu) et par l'élément manuel 08-D1.
+peuvent différer de celles de la phase 7 ; les images sont identiques à l'octet quel que soit
+`render_workers` (réduction `minimum` commutative), même binaire, même machine, sous le budget ; au-delà du
+budget, l'ensemble des sujets imagés dépend aussi du nombre de processus. Faces coplanaires de A et de B,
+A gagne (indice de triangle le plus bas). Les triangles qui ne couvrent aucun centre de pixel sont tracés en
+segment d'un pixel (un réseau fin vu de loin reste visible). Un contour gris foncé de `max(1, round(W / 1920))`
+pixels sépare A et B et entoure les objets. Les images diffèrent de celles des phases 7 et 8 (moteur, palette,
+ombrage quantifié en 64 niveaux) ; l'écart de 210 000 pixels de la phase 8 venait d'une égalité du peintre que
+le z-buffer supprime. Un processus de rendu qui meurt donne des sujets sans image (« processus de rendu »),
+jamais un job en échec.
 
 ## Conventions BCF
 
@@ -181,7 +194,7 @@ Contrat d'écriture `bcf-write-v3` : un PNG (`snapshot.png`) et un commentaire p
 s'écrit `viewpoint.bcfv` (nom conventionnel lu par BIMcollab Zoom). Chaque `markup.bcf` porte un `Header`
 avec un `File` par maquette distincte : `Filename` = nom du fichier IFC (jamais le chemin), `IfcProject` =
 GlobalId de son `IfcProject`. Les caméras sont en coordonnées monde IFC. Les images sont rendues par logiciel
-(Pillow et numpy) ; leur taille se règle par `settings.snapshot_size` de la capacité (défaut `[800, 450]`).
+(numpy, z-buffer, PNG en palette par Pillow) ; leur taille se règle par `settings.snapshot_size` de la capacité (défaut `[800, 450]`).
 
 ## Erreurs classées
 
