@@ -389,9 +389,9 @@ La bibliothèque BCF de l'écosystème, `bcf-client`, est sous **GPL-3**. On l'u
 Le runner (`deskgate`) et les autres plugins restent MIT. L'export BCF intégré d'`ifcclash` (qui
 importe `bcf-client`) n'est utilisé que depuis `deskgate-bcf`.
 
-Conventions héritées du projet d'origine, appliquées par défaut par `ifc.clash` : deux points de vue
-par sujet, (1) objets du conflit seuls, (2) contexte gris transparent ; pas de sélection
-enregistrée ; couleurs ARGB.
+Conventions appliquées par `ifc.clash` depuis v0.2 : un point de vue par sujet (objets du conflit seuls,
+A et B colorés), sans contexte gris ; pas de sélection enregistrée ; couleurs ARGB ; un sujet par conflit
+par défaut.
 
 ## 12. Structure du dépôt
 

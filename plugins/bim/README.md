@@ -22,10 +22,12 @@ refusé (`invalid_params`).
 | `mode` | `hard` ou `clearance` | obligatoire | Interférence ou distance minimale |
 | `tolerance` | nombre (m, 0 à 1) | obligatoire en `hard` | Pénétration ignorée en dessous |
 | `clearance` | nombre (m, > 0 à 10) | obligatoire en `clearance` | Distance minimale exigée |
-| `group_radius` | nombre (m) | 2.0 | Rayon de regroupement des conflits voisins (0 : aucun regroupement) |
+| `group_radius` | nombre (m) | 0 | Un sujet par conflit ; > 0 regroupe les conflits voisins ; un appelant qui fixe `group_radius` garde son comportement |
 | `max_clashes` | entier | aucun (illimité) | Plafond optionnel de paires conservées ; s'il est atteint, `truncated` vaut vrai |
 | `include_openings` | booléen | `false` | `false` : les réservations `IfcOpeningElement` sont exclues des deux sélections |
-| `snapshots` | booléen | `true` | Génère une image PNG par point de vue du BCF |
+| `snapshots` | booléen | `true` | Génère une image PNG par sujet |
+| `max_snapshots` | entier | aucun | Nombre maximal d'images ; au-delà, sujets sans image choisis par pénétration décroissante puis GUID ; en `clearance`, plus grande violation `seuil − distance` d'abord |
+| `snapshot_budget_s` | nombre | `1200` | Budget de temps de la préparation et du rendu des images (`null` = sans fusible) ; au-delà, les sujets restants partent sans image |
 | `title_template` | texte | `{type_a} x {type_b}` | Gabarit du titre des sujets (voir « Titre des sujets ») |
 | `mappings` | objet | vide | Tables de correspondance `building`, `storey`, `trade`, `type` |
 | `threads` | entier | settings, sinon min(4, CPU) | Threads de calcul de la géométrie |
@@ -33,8 +35,8 @@ refusé (`invalid_params`).
 | `bcf_author` | texte | `deskgate` | Auteur des sujets BCF |
 | `bcf_project` | texte | `ifc.clash` + noms de fichiers | Nom du projet BCF |
 | `created_at` | ISO 8601 | maintenant (UTC) | Horodatage des sujets ; l'injecter rend le BCF reproductible |
-| `context_radius` | nombre (m) | 5.0 | Rayon du contexte gris autour du conflit |
-| `max_context` | entier | 500 | Éléments de contexte au plus par sujet (0 : aucun contexte) |
+| `context_radius` | nombre (m) | obsolète | Accepté et ignoré (avertissement `params_obsolete`) |
+| `max_context` | entier | obsolète | Accepté et ignoré (avertissement `params_obsolete`) |
 
 En `hard`, `distance` est la profondeur de pénétration. En `clearance`, un contact est une distance 0.
 
@@ -94,17 +96,20 @@ géométrie n'est pas une erreur : un avertissement `selection_a_empty` ou `sele
 
 - `summary` : `clashes`, `groups`, `truncated` (vrai seulement si le plafond `max_clashes` est atteint),
   `pairs_omitted`, `groups_omitted`, `warnings`, `warning_details`, `mode`, `unit`, seuil
-  (`tolerance` ou `clearance`), `ifcopenshell`, `bcf` (booléen) et `bcf_topics` (entier).
+  (`tolerance` ou `clearance`), `ifcopenshell`, `bcf` (booléen), `bcf_topics` (entier) et `snapshots`
+  (`requested`, `rendered`, `no_geometry`, `failed`, `capped`, `over_budget`). Avec un sujet par conflit,
+  `data_pairs_omitted` apparaît vite : lire `clashes.json`, toujours complet.
 - `data` : `counts`, `truncated`, puis `groups` (`id`, `centre`, `count`, `clashes` = paires). L'`id`
   d'un groupe est un UUID v5 déterministe. Si le résultat dépasse la taille du rappel, les paires sont
   omises (`pairs_omitted`, puis `groups_omitted` si les groupes eux-mêmes sont retirés) et l'artefact
   porte tout. `counts.openings_excluded` compte les réservations exclues.
 - Artefacts : `clashes.json` (`kind: clashes`, toujours) et `conflits.bcf` (`kind: bcf`, si `bcf: true`
-  et au moins un conflit). Sans conflit, l'avertissement `bcf_skipped_no_clash` est ajouté.
+  et au moins un conflit) et `snapshots-skipped.json` (`kind: snapshots_skipped`, seulement si des sujets
+  sont sans image). Sans conflit, l'avertissement `bcf_skipped_no_clash` est ajouté.
 - `summary.timings` (schéma 1) : mesure par étape, ajoutée au résumé ; jamais dans `data` ni dans
   `clashes.json`. `stages` liste dans l'ordre réel les étapes exécutées (`open`, `tree_init`, `select_a`,
-  `triangulate_a`, `select_b`, `triangulate_b`, `detect`, `prepare`, `write_clashes`, `context`, `titles`,
-  `bcf_doc`, `triangulate_conflicts`, `images`, `bcf_write`, `finalize`) ; une étape absente n'a pas
+  `triangulate_a`, `select_b`, `triangulate_b`, `detect`, `release_detection`, `prepare`, `write_clashes`,
+  `titles`, `bcf_doc`, `triangulate_conflicts`, `release_ifc`, `images`, `bcf_write`, `finalize`) ; une étape absente n'a pas
   tourné. Champs d'étape : `seconds`, `cpu_s` (GetProcessTimes), `job_cpu_s`, `commit_start_mb`,
   `commit_end_mb`, `job_peak_mb`, `peak_mb`, `peak_exact`, `samples`, `sample_gap_max_s`,
   `sampler_blind`, `error`. La mémoire est la mémoire **engagée** en Mio (jamais le working set) ;
@@ -119,28 +124,28 @@ géométrie n'est pas une erreur : un avertissement `selection_a_empty` ou `sele
 
 Avertissements possibles : `clashes_truncated`, `data_pairs_omitted`, `data_groups_omitted`,
 `mapping_missing`, `naming_incomplete`, `naming_unavailable`, `snapshots_unavailable`,
-`selection_a_empty`, `selection_b_empty`, `context_unavailable`, `bcf_skipped_no_clash`.
+`selection_a_empty`, `selection_b_empty`, `snapshots_capped`, `snapshots_budget_exceeded`,
+`params_obsolete`, `bcf_skipped_no_clash`. `snapshots_unavailable` couvre « sans géométrie » et « erreur de
+préparation ou de rendu, manque de mémoire compris » : aucune erreur d'image ne fait échouer le job.
+
+## Déterminisme et limites
+
+Mêmes entrées, même binaire, même machine : mêmes images tant que le budget `snapshot_budget_s` n'est pas
+atteint ; au-delà, l'ensemble des sujets imagés dépend de la vitesse de la machine. Limite : un plantage
+natif d'IfcOpenShell pendant la préparation reste fatal (isolation en processus prévue en phase 9).
 
 ## Conventions BCF
 
-Un sujet par groupe de conflits (son GUID est celui du groupe), de type `Clash`, statut `Open`, caméra
-en perspective cadrée sur le centre du groupe. Chaque sujet a deux points de vue, sans sélection :
+Un sujet par groupe de conflits (un seul conflit par défaut ; son GUID est celui du groupe), de type `Clash`,
+statut `Open`, caméra en perspective cadrée sur le centre du groupe. Chaque sujet a un seul point de vue,
+sans sélection : les objets du conflit seuls, A en rouge (`FFE53935`), B en bleu (`FF1E88E5`), visibilité
+par défaut fausse. Le contexte gris du v0.1 est retiré en v0.2. Les couleurs sont au format ARGB.
 
-1. les deux objets du conflit seuls visibles : A en rouge (`FFE53935`), B en bleu (`FF1E88E5`) ;
-2. seuls les objets du conflit et le contexte proche sont visibles (visibilité par défaut fausse,
-   le reste de la maquette est masqué) : contexte gris transparent `40B0B0B0`, objets du conflit
-   colorés comme dans la vue 1. Aucun élément visible n'est laissé sans couleur.
-
-Les couleurs sont au format ARGB. Le contexte est calculé par un arbre géométrique et `select_box`
-autour des éléments du conflit (`context_radius`) ; s'il échoue, l'avertissement `context_unavailable`
-est ajouté et la vue 2 ne montre que le conflit.
-
-Contrat d'écriture v2 : un PNG et un commentaire par point de vue ; le premier point de vue s'écrit
-`viewpoint.bcfv` / `snapshot.png` (noms conventionnels lus par BIMcollab Zoom), les suivants
-`<guid>.bcfv` / `<guid>.png`. Chaque `markup.bcf` porte un `Header` avec un `File` par maquette
-distincte : `Filename` = nom du fichier IFC (jamais le chemin), `IfcProject` = GlobalId de son
-`IfcProject`. Les caméras sont en coordonnées monde IFC. Les images sont rendues par logiciel (Pillow
-et numpy) ; leur taille se règle par `settings.snapshot_size` de la capacité (défaut `[800, 450]`).
+Contrat d'écriture `bcf-write-v3` : un PNG (`snapshot.png`) et un commentaire par sujet ; le point de vue
+s'écrit `viewpoint.bcfv` (nom conventionnel lu par BIMcollab Zoom). Chaque `markup.bcf` porte un `Header`
+avec un `File` par maquette distincte : `Filename` = nom du fichier IFC (jamais le chemin), `IfcProject` =
+GlobalId de son `IfcProject`. Les caméras sont en coordonnées monde IFC. Les images sont rendues par logiciel
+(Pillow et numpy) ; leur taille se règle par `settings.snapshot_size` de la capacité (défaut `[800, 450]`).
 
 ## Erreurs classées
 
