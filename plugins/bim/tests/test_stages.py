@@ -137,7 +137,7 @@ def test_pic_exact_si_montee() -> None:
 
 @pytest.mark.unit
 def test_pic_minorant_sinon() -> None:
-    rec = make(peak=seq([300 * MIB, 300 * MIB]), commit=seq([50 * MIB, 40 * MIB]))
+    rec = make(peak=seq([300 * MIB, 300 * MIB]), commit=seq([50 * MIB, 50 * MIB, 40 * MIB]))
     with rec.stage("small"):
         pass
     st = rec.summary()["stages"][0]
