@@ -60,7 +60,7 @@ Plans:
 - [x] 06-04-PLAN.md — ifc.clash mesuré étape par étape (summary.timings), postprocess extrait, sous-compteurs
 - [x] 06-05-PLAN.md — Banc de rejeu du post-traitement et preuve d'équivalence avec v0.1.0
 - [x] 06-06-PLAN.md — Campagne de référence (inventaire, mesure, bancs) et rapport anonymisé
-- [ ] 06-07-PLAN.md — Mesure de référence sur les paires rejouables, rapport dans docs/mesures
+- [x] 06-07-PLAN.md — Mesure de référence sur les paires rejouables, rapport dans docs/mesures
 
 ### Phase 7: BCF allégé, images jamais fatales et garde-fous
 **Goal:** Chaque sujet du BCF porte une seule image centrée sur le conflit, sans contexte gris ; aucune erreur d'image ne fait échouer le job, le temps et le nombre d'images sont bornés, et la mémoire est rendue dès qu'elle ne sert plus.
