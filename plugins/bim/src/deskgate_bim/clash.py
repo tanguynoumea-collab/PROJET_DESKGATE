@@ -42,8 +42,8 @@ MAX_SAMPLER_HZ = 50.0
 DETECTION_PROCESSES = ("child", "inline")
 DETECTION_FAULTS = ("exit_before_result", "exit_after_result", "hang")
 REASON_INTERRUPTED = "préparation : processus interrompu"
-# Défaut "inline" jusqu'à la décision mesurée (plan 08-07, règle fixe de bench/comparer.py).
-DEFAULT_DETECTION_PROCESS = "inline"
+# Frontière retenue par la règle fixe de comparer.py (docs/mesures/phase-8-vs-v0.1.0.md).
+DEFAULT_DETECTION_PROCESS = "child"
 
 
 class _Progress:

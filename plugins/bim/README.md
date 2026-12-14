@@ -98,7 +98,7 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 
 | Réglage | Type | Défaut | Rôle |
 |---|---|---|---|
-| `detection_process` | `"inline"` ou `"child"` | `"inline"` | Détection et préparation dans un sous-processus qui meurt avant le rendu ; décision mesurée en phase 8 |
+| `detection_process` | `"inline"` ou `"child"` | `"child"` (décision mesurée de la phase 8, `docs/mesures/phase-8-vs-v0.1.0.md`) | Détection et préparation dans un sous-processus qui meurt avant le rendu |
 | `keep_meshes` | booléen | `false` | Garde le magasin `meshes/` du dossier de tâche, pour les bancs |
 | `detection_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (mode `child` seulement) |
 | `threads` | entier | min(4, CPU) | Threads de calcul de la géométrie, si le paramètre `threads` est absent |
@@ -165,7 +165,10 @@ plantage natif pendant la détection donne `detection_failed` ; après le point 
 le BCF sont livrés et les sujets partent sans image ; ses étapes manquent alors dans `summary.timings` (son
 résumé n'est jamais écrit), seules les lignes déjà écrites dans `stages.jsonl` en gardent la trace. En mode
 `inline`, un plantage natif reste fatal. Les images sont rendues depuis le magasin (float32 relatif) : elles
-peuvent différer d'un pixel de celles de la phase 7 ; deux exécutions donnent les mêmes octets.
+peuvent différer de celles de la phase 7 ; deux exécutions donnent les mêmes octets. Les plus grands écarts de
+pixels mesurés (jusqu'à environ 210 000 pixels en 3840x2160) viennent de l'ombrage des faces latérales
+minces (la tranche d'une dalle dessinée avec l'ombrage de la face du dessus), non du cadrage ni d'objets
+absents ; à examiner en phase 9 (moteur de rendu) et par l'élément manuel 08-D1.
 
 ## Conventions BCF
 
