@@ -100,7 +100,7 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 |---|---|---|---|
 | `detection_process` | `"inline"` ou `"child"` | `"child"` (décision mesurée de la phase 8, `docs/mesures/phase-8-vs-v0.1.0.md`) | Détection et préparation dans un sous-processus qui meurt avant le rendu |
 | `keep_meshes` | booléen | `false` | Garde le magasin `meshes/` du dossier de tâche, pour les bancs |
-| `render_engine` | `"zbuffer"` ou `"painter"` | `"zbuffer"` (cible, confirmée par la mesure de la phase 9) | Moteur de rendu : z-buffer exact, peintre en repli |
+| `render_engine` | `"zbuffer"` ou `"painter"` | `"zbuffer"` (règle fixe de la phase 9, `docs/mesures/phase-9-vs-phase-8.md`) | Moteur de rendu : z-buffer exact, peintre en repli |
 | `render_workers` | entier de 1 à 64 | `12` (banc de la phase 9, `docs/mesures/phase-9-banc-rendu.md`) | Processus de rendu des images ; borné par cœurs − 1 ; en série sous 2 × N sujets |
 | `png_mode` | `"palette"` ou `"rgb"` | `"palette"` | Images en palette (8 bits) ; `"rgb"` en repli si un lecteur BCF refuse la palette |
 | `render_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (render_workers ≥ 2) |

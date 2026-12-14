@@ -23,6 +23,7 @@ Mesh = tuple[np.ndarray, np.ndarray]
 RGBA = tuple[int, int, int, int]
 
 ENGINES = ("zbuffer", "painter")
+# Fixé par la règle fixe du moteur (docs/mesures/phase-9-vs-phase-8.md).
 DEFAULT_RENDER_ENGINE = "zbuffer"
 PNG_MODES = ("palette", "rgb")
 DEFAULT_PNG_MODE = "palette"
