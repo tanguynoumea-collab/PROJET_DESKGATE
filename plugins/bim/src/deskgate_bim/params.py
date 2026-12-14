@@ -67,8 +67,9 @@ class ClashParams(BaseModel):
     bcf_author: str = Field(default="deskgate", min_length=1, max_length=256)
     bcf_project: str | None = Field(default=None, min_length=1, max_length=256)
     created_at: str | None = Field(default=None, pattern=ISO_8601)
-    context_radius: float = Field(default=5.0, ge=0, le=1000)
-    max_context: int = Field(default=500, ge=0, le=5000)
+    # obsolètes depuis v0.2 (contexte gris retiré) : acceptés, ignorés
+    context_radius: float | None = Field(default=None, ge=0, le=1000)
+    max_context: int | None = Field(default=None, ge=0, le=5000)
     title_template: str | None = Field(default=None, min_length=1, max_length=256)
     mappings: Mappings = Field(default_factory=Mappings)
 
@@ -92,6 +93,10 @@ class ClashParams(BaseModel):
             if self.tolerance is not None:
                 raise ValueError("mode clearance : tolerance non admis")
         return self
+
+    @property
+    def obsolete(self) -> list[str]:
+        return [n for n in ("context_radius", "max_context") if getattr(self, n) is not None]
 
     @property
     def threshold(self) -> float:

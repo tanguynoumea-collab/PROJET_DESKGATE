@@ -119,3 +119,18 @@ def test_budget_hors_bornes_refuse(valeur: float) -> None:
     with pytest.raises(m.ClashError) as exc:
         m.parse_params({**BASE, "snapshot_budget_s": valeur})
     assert exc.value.error_code == "invalid_params"
+
+
+def test_contexte_obsolete_accepte() -> None:
+    p = m.parse_params({**BASE, "context_radius": 5, "max_context": 0})
+    assert p.obsolete == ["context_radius", "max_context"]
+
+
+def test_sans_obsolete() -> None:
+    assert m.parse_params(BASE).obsolete == []
+
+
+def test_contexte_hors_bornes_refuse() -> None:
+    with pytest.raises(m.ClashError) as exc:
+        m.parse_params({**BASE, "max_context": 5001})
+    assert exc.value.error_code == "invalid_params"

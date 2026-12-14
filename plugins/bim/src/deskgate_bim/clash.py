@@ -323,6 +323,11 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
 
     warnings: list[str] = []
     details: list[dict[str, Any]] = []
+    if p.obsolete:
+        msg = f"Paramètre(s) ignoré(s) : {', '.join(p.obsolete)} (contexte gris retiré en v0.2)."
+        warnings.append("params_obsolete")
+        details.append({"code": "params_obsolete", "message": msg})
+        ctx.log(msg)
     checks = [("a", p.selector_a)] + ([("b", p.selector_b or p.selector_a)] if two_sides else [])
     for name, selector in checks:
         if clasher.with_geom.get(name, 0) == 0:
