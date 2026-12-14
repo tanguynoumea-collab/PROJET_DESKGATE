@@ -1,0 +1,167 @@
+{
+ "decisions": {
+  "render_workers": {
+   "defaut": 4,
+   "h5": {
+    "cpu_count": 24,
+    "valeur_h5": 23
+   },
+   "motif": "plus petit nombre de processus à 10 % du meilleur temps",
+   "phrase": "Défaut de render_workers : 4 (plus petit nombre de processus à 10 % du meilleur temps).",
+   "verdict": "fixé"
+  }
+ },
+ "identite": {
+  "divergentes": [],
+  "identiques": true,
+  "n": [
+   1,
+   2,
+   4,
+   8,
+   12
+  ]
+ },
+ "oracle": {
+  "painter": {
+   "echantillons": 20000,
+   "erreurs": 1424,
+   "exclus": 0,
+   "sujets": 10
+  },
+  "zbuffer": {
+   "echantillons": 20000,
+   "erreurs": 0,
+   "exclus": 0,
+   "sujets": 10
+  }
+ },
+ "par_paire": {
+  "paire-01": {
+   "images": 1114,
+   "oracle": {
+    "painter": {
+     "echantillons": 4000,
+     "erreurs": 29,
+     "exclus": 0,
+     "sujets": 2
+    },
+    "zbuffer": {
+     "echantillons": 4000,
+     "erreurs": 0,
+     "exclus": 0,
+     "sujets": 2
+    }
+   },
+   "secondes": {
+    "1": 191.182,
+    "12": 93.728,
+    "2": 130.43,
+    "4": 95.245,
+    "8": 92.83
+   }
+  },
+  "paire-02": {
+   "images": 2742,
+   "oracle": {
+    "painter": {
+     "echantillons": 10000,
+     "erreurs": 714,
+     "exclus": 0,
+     "sujets": 5
+    },
+    "zbuffer": {
+     "echantillons": 10000,
+     "erreurs": 0,
+     "exclus": 0,
+     "sujets": 5
+    }
+   },
+   "secondes": {
+    "1": 457.108,
+    "12": 223.903,
+    "2": 332.555,
+    "4": 238.085,
+    "8": 225.602
+   }
+  },
+  "paire-03": {
+   "images": 3690,
+   "secondes": {
+    "1": 22.836,
+    "12": 6.017,
+    "2": 17.577,
+    "4": 9.84,
+    "8": 6.543
+   }
+  },
+  "paire-04": {
+   "images": 1627,
+   "oracle": {
+    "painter": {
+     "echantillons": 6000,
+     "erreurs": 681,
+     "exclus": 0,
+     "sujets": 3
+    },
+    "zbuffer": {
+     "echantillons": 6000,
+     "erreurs": 0,
+     "exclus": 0,
+     "sujets": 3
+    }
+   },
+   "secondes": {
+    "1": 270.088,
+    "12": 137.401,
+    "2": 201.624,
+    "4": 142.686,
+    "8": 136.715
+   }
+  }
+ },
+ "schema": 1,
+ "titre": "Banc de rendu de la phase 9 (magasins de la série D)",
+ "workers": [
+  {
+   "images": 9173,
+   "ms_par_image": 102.61,
+   "n": 1,
+   "pic_job_mb": 229.0,
+   "statut": "ok",
+   "total_s": 941.213
+  },
+  {
+   "images": 9173,
+   "ms_par_image": 74.37,
+   "n": 2,
+   "pic_job_mb": 454.0,
+   "statut": "ok",
+   "total_s": 682.186
+  },
+  {
+   "images": 9173,
+   "ms_par_image": 52.97,
+   "n": 4,
+   "pic_job_mb": 840.0,
+   "statut": "ok",
+   "total_s": 485.855
+  },
+  {
+   "images": 9173,
+   "ms_par_image": 50.33,
+   "n": 8,
+   "pic_job_mb": 1575.0,
+   "statut": "ok",
+   "total_s": 461.69
+  },
+  {
+   "images": 9173,
+   "ms_par_image": 50.26,
+   "n": 12,
+   "pic_job_mb": 2301.0,
+   "statut": "ok",
+   "total_s": 461.05
+  }
+ ]
+}
