@@ -65,3 +65,32 @@ def test_chemin_hors_racine(clash_env: ClashEnv) -> None:
     assert row.status == "failed"
     assert row.error_code in {"path_outside_roots", "path_invalid"}
     assert not (clash_env.work_dir / "job.log").exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"render_workers": 0},
+        {"render_workers": 65},
+        {"render_workers": "8"},
+        {"render_workers": True},
+        {"render_engine": "opengl"},
+        {"png_mode": "jpeg"},
+        {"render_test_fault": "autre", "render_workers": 2},
+        {"render_test_fault": "exit_in_worker", "render_workers": 1},
+    ],
+)
+def test_render_reglages_invalides(
+    clash_env: ClashEnv, plugin_envs: dict[str, Any], bad: dict[str, Any]
+) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, _ = clash_env.run(OK, settings={"bcf_executable": str(plugin_envs["bcf_exe"]), **bad})
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("invalid_settings : ")
+
+
+def test_render_reglages_valides(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    good = {"render_workers": 1, "render_engine": "painter", "png_mode": "rgb"}
+    row, _ = clash_env.run(OK, settings={"bcf_executable": str(plugin_envs["bcf_exe"]), **good})
+    assert row.status == "succeeded", row.error_message

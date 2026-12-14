@@ -24,7 +24,7 @@ import ifcopenshell.util.selector as sel
 from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
-from . import bcfjob, meshstore, render, snapshots, triangulate
+from . import bcfjob, meshstore, render, renderpool, snapshots, triangulate
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
@@ -233,7 +233,8 @@ def _head(guids: Any) -> str:
 
 
 def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """Réglages de capacité : `keep_meshes` (garde le magasin), `detection_process` (mode)."""
+    """Réglages de capacité : `keep_meshes`, `detection_process`, et rendu (`render_engine`,
+    `render_workers`, `png_mode`, `render_test_fault`) ; aucun ne porte de chemin ni de commande."""
     keep_meshes = settings.get("keep_meshes", False)
     if not isinstance(keep_meshes, bool):
         raise ClashError(
@@ -251,7 +252,41 @@ def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
             "invalid_settings",
             "Réglage detection_test_fault invalide (réservé aux tests, mode child seulement).",
         )
-    return {"keep_meshes": keep_meshes, "detection_process": mode, "detection_test_fault": fault}
+    engine = settings.get("render_engine", render.DEFAULT_RENDER_ENGINE)
+    if engine not in render.ENGINES:
+        raise ClashError(
+            "invalid_settings",
+            "Réglage render_engine invalide : « zbuffer » ou « painter » attendu.",
+        )
+    workers = settings.get("render_workers", renderpool.DEFAULT_RENDER_WORKERS)
+    if (
+        isinstance(workers, bool)
+        or not isinstance(workers, int)
+        or not 1 <= workers <= renderpool.MAX_RENDER_WORKERS
+    ):
+        raise ClashError(
+            "invalid_settings", "Réglage render_workers invalide : entier de 1 à 64 attendu."
+        )
+    png_mode = settings.get("png_mode", render.DEFAULT_PNG_MODE)
+    if png_mode not in render.PNG_MODES:
+        raise ClashError(
+            "invalid_settings", "Réglage png_mode invalide : « palette » ou « rgb » attendu."
+        )
+    render_fault = settings.get("render_test_fault")
+    if render_fault is not None and (render_fault not in renderpool.RENDER_FAULTS or workers < 2):
+        raise ClashError(
+            "invalid_settings",
+            "Réglage render_test_fault invalide (réservé aux tests, render_workers ≥ 2).",
+        )
+    return {
+        "keep_meshes": keep_meshes,
+        "detection_process": mode,
+        "detection_test_fault": fault,
+        "render_engine": engine,
+        "render_workers": workers,
+        "png_mode": png_mode,
+        "render_test_fault": render_fault,
+    }
 
 
 @dataclass
