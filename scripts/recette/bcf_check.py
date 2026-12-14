@@ -1,7 +1,12 @@
-"""Contrôle automatique d'un BCF réel et de son clashes.json (stdlib seule).
+"""Contrôle automatique d'un BCF v3 réel et de son clashes.json (stdlib seule).
+
+BCF v3 : un point de vue par sujet (objets A et B seuls, A rouge, B bleu, aucune
+sélection), une image `snapshot.png` par sujet ou le sujet listé dans
+`snapshots-skipped.json`. Ce contrôle est le proxy automatique de la lecture
+dans BIMcollab Zoom.
 
 Usage : bcf_check.py --bcf X.bcf --clashes clashes.json --template GABARIT
-        --allowed building=BaJ,BaT --out preuve.json
+        --allowed building=BaJ,BaT --snapshot-size 800x450 [--skip-titles] --out preuve.json
 Code de sortie 0 si le verdict est vrai, 1 sinon.
 """
 
@@ -10,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import struct
 import sys
 import zipfile
 from collections import Counter
@@ -20,8 +26,10 @@ from xml.etree import ElementTree as ET
 PNG = bytes.fromhex("89504e470d0a1a0a")
 FIELDS = ("building", "storey", "trade_a", "trade_b", "type_a", "type_b")
 DEFAULT_TEMPLATE = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
-COLORS_CONFLICT = {"FFE53935", "FF1E88E5"}
+COLOR_A = "FFE53935"
+COLOR_B = "FF1E88E5"
 OPENINGS = {"IfcOpeningElement", "IfcOpeningStandardCase"}
+SKIP_KEYS = ("capped", "over_budget", "no_geometry")
 
 
 def _tag(el: ET.Element) -> str:
@@ -34,6 +42,10 @@ def _kids(el: ET.Element, name: str) -> list[ET.Element]:
 
 def _text(el: ET.Element | None) -> str:
     return (el.text or "").strip() if el is not None else ""
+
+
+def _first(el: ET.Element | None, name: str) -> ET.Element | None:
+    return next(iter(_kids(el, name)), None) if el is not None else None
 
 
 def template_regex(template: str) -> re.Pattern[str]:
@@ -53,95 +65,158 @@ def template_regex(template: str) -> re.Pattern[str]:
     return re.compile(f"^{out}$")
 
 
-def check_view2(z: zipfile.ZipFile, names: set[str], folder: str, view_guid: str) -> list[str]:
-    """Règle D-18 sur la vue 2 : tout élément visible est coloré, contexte transparent."""
-    member = f"{folder}/{view_guid}.bcfv"
-    if member not in names:
-        return []
-    root = ET.fromstring(z.read(member))  # noqa: S314
-    vis = next((e for e in root.iter() if _tag(e) == "Visibility"), None)
-    if vis is None or vis.get("DefaultVisibility", "true").lower() != "false":
-        return ["vue 2 : visibilité par défaut vraie, contrôle impossible"]
-    exceptions = {
-        c.get("IfcGuid", "")
-        for e in vis.iter()
-        if _tag(e) == "Exceptions"
-        for c in _kids(e, "Component")
-    }
-    colored: set[str] = set()
-    out: list[str] = []
-    for col in (e for e in root.iter() if _tag(e) == "Color"):
-        value = (col.get("Color") or "").upper()
-        colored |= {c.get("IfcGuid", "") for c in _kids(col, "Component")}
-        if len(value) == 8 and value.startswith("FF") and value not in COLORS_CONFLICT:
-            out.append("vue 2 : contexte non transparent")
-    missing = sorted(exceptions - colored)
-    if missing:
-        out.append(f"vue 2 : {len(missing)} élément(s) visible(s) non coloré(s) {missing[:5]}")
+def _skipped(clashes: Path) -> set[str]:
+    path = clashes.parent / "snapshots-skipped.json"
+    if not path.is_file():
+        return set()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out: set[str] = set()
+    for key in SKIP_KEYS:
+        out |= {str(g) for g in data.get(key, [])}
+    out |= {str(f.get("guid")) for f in data.get("failed", []) if isinstance(f, dict)}
     return out
 
 
-def _check_topic(z: zipfile.ZipFile, names: set[str], folder: str, fails: list[str]) -> str:
-    markup = ET.fromstring(z.read(f"{folder}/markup.bcf"))  # noqa: S314
-    topic = next(iter(_kids(markup, "Topic")), None)
-    title = _text(next(iter(_kids(topic, "Title")), None)) if topic is not None else ""
+def _png_size(blob: bytes) -> tuple[int, int] | None:
+    if len(blob) < 24 or not blob.startswith(PNG):
+        return None
+    w, h = struct.unpack(">II", blob[16:24])
+    return int(w), int(h)
+
+
+def _check_viewpoint(
+    root: ET.Element, ab: tuple[set[str], set[str]], tag: str, fails: list[str]
+) -> None:
+    a, b = ab
+    vis = next((e for e in root.iter() if _tag(e) == "Visibility"), None)
+    if vis is None or vis.get("DefaultVisibility", "true").lower() != "false":
+        fails.append(f"{tag} visibilité par défaut vraie")
+    exceptions = {
+        c.get("IfcGuid", "")
+        for e in (vis.iter() if vis is not None else [])
+        if _tag(e) == "Exceptions"
+        for c in _kids(e, "Component")
+    }
+    if exceptions != a | b:
+        fails.append(f"{tag} exceptions {sorted(exceptions)[:4]} != objets A et B")
+    colored: dict[str, set[str]] = {}
+    for col in (e for e in root.iter() if _tag(e) == "Color"):
+        value = (col.get("Color") or "").upper()
+        colored.setdefault(value, set()).update(
+            c.get("IfcGuid", "") for c in _kids(col, "Component")
+        )
+    for value in sorted(set(colored) - {COLOR_A, COLOR_B}):
+        fails.append(f"{tag} coloration non admise {value}")
+    if colored.get(COLOR_A, set()) != a:
+        fails.append(f"{tag} couleur A {COLOR_A} != objets A")
+    if colored.get(COLOR_B, set()) != b:
+        fails.append(f"{tag} couleur B {COLOR_B} != objets B")
+    if any(_tag(e) == "Selection" for e in root.iter()):
+        fails.append(f"{tag} sélection enregistrée")
+    if not any(_tag(e) == "PerspectiveCamera" for e in root.iter()):
+        fails.append(f"{tag} caméra absente")
+
+
+def _check_topic(
+    z: zipfile.ZipFile,
+    folder: str,
+    members: set[str],
+    group: dict[str, Any] | None,
+    exempt: bool,
+    size: tuple[int, int],
+    fails: list[str],
+) -> tuple[str, bool]:
+    """Contrôle un sujet ; renvoie (titre, image présente)."""
     tag = f"[{folder[:8]}]"
-    if "(+" in title:
-        fails.append(f"{tag} titre non conforme (suffixe) : {title!r}")
-    for member in ("viewpoint.bcfv", "snapshot.png"):
-        if f"{folder}/{member}" not in names:
-            fails.append(f"{tag} membre absent : {member}")
-    header = next(iter(_kids(markup, "Header")), None)
-    files = _kids(header, "File") if header is not None else []
-    if not any(len(f.get("IfcProject", "")) == 22 for f in files):
-        fails.append(f"{tag} Header/File sans IfcProject de 22 caractères")
-    views = _kids(markup, "Viewpoints")
-    if len(views) != 2:
-        fails.append(f"{tag} {len(views)} points de vue au lieu de 2")
-    guids: set[str] = set()
-    view2 = ""
-    indexes: list[str] = []
-    for v in views:
-        guids.add(v.get("Guid", ""))
-        indexes.append(_text(next(iter(_kids(v, "Index")), None)))
-        if indexes[-1] == "1":
-            view2 = v.get("Guid", "")
-        name = _text(next(iter(_kids(v, "Snapshot")), None))
-        member = f"{folder}/{name}"
-        if not name or member not in names:
-            fails.append(f"{tag} PNG manquant pour le point de vue {v.get('Guid', '')[:8]}")
-        elif not z.read(member).startswith(PNG):
-            fails.append(f"{tag} {name} n'est pas un PNG")
-    if views and sorted(indexes) != ["0", "1"]:
-        fails.append(f"{tag} Index {indexes} au lieu de 0 et 1")
-    if view2:
-        fails.extend(f"{tag} {m}" for m in check_view2(z, names, folder, view2))
-    comments = _kids(markup, "Comment")
-    linked = [
-        c for c in comments if any(_tag(x) == "Viewpoint" and x.get("Guid") in guids for x in c)
-    ]
-    if len(comments) != 2 or len(linked) != 2:
-        fails.append(f"{tag} commentaires : {len(comments)} dont {len(linked)} liés (attendu 2)")
-    return title
+    expected = {"markup.bcf", "viewpoint.bcfv"} | (set() if exempt else {"snapshot.png"})
+    has_png = "snapshot.png" in members
+    if exempt and has_png:
+        fails.append(f"{tag} image présente pour un sujet listé sans image")
+    if not exempt and not has_png:
+        fails.append(f"{tag} PNG manquant")
+    for extra in sorted(members - expected - {"snapshot.png"}):
+        fails.append(f"{tag} membre inattendu : {extra}")
+    for missing in sorted({"markup.bcf", "viewpoint.bcfv"} - members):
+        fails.append(f"{tag} membre absent : {missing}")
+    if has_png:
+        got = _png_size(z.read(f"{folder}/snapshot.png"))
+        if got != size:
+            fails.append(f"{tag} taille de l'image {got} != {size}")
+    title = ""
+    if "markup.bcf" in members:
+        markup_text = z.read(f"{folder}/markup.bcf").decode("utf-8")
+        markup = ET.fromstring(markup_text)  # noqa: S314
+        title = _text(_first(_first(markup, "Topic"), "Title"))
+        if "(+" in title:
+            fails.append(f"{tag} titre non conforme (suffixe) : {title!r}")
+        files = _kids(_first(markup, "Header"), "File") if "<Header" in markup_text else []
+        if not any(len(f.get("IfcProject", "")) == 22 for f in files):
+            fails.append(f"{tag} Header/File sans IfcProject de 22 caractères")
+        views = _kids(markup, "Viewpoints")
+        if len(views) != 1:
+            fails.append(f"{tag} {len(views)} points de vue au lieu de 1")
+        guid = views[0].get("Guid", "") if views else ""
+        for v in views[:1]:
+            if _text(_first(v, "Index")) != "0":
+                fails.append(f"{tag} Index {_text(_first(v, 'Index'))!r} au lieu de 0")
+            if _text(_first(v, "Viewpoint")) != "viewpoint.bcfv":
+                fails.append(f"{tag} Viewpoint != viewpoint.bcfv")
+            snap = _text(_first(v, "Snapshot"))
+            if not exempt and snap != "snapshot.png":
+                fails.append(f"{tag} Snapshot {snap!r} != snapshot.png")
+        comments = _kids(markup, "Comment")
+        linked = [
+            c for c in comments if any(_tag(x) == "Viewpoint" and x.get("Guid") == guid for x in c)
+        ]
+        if len(comments) != 1 or len(linked) != 1:
+            fails.append(
+                f"{tag} commentaires : {len(comments)} dont {len(linked)} liés (attendu 1)"
+            )
+    if "viewpoint.bcfv" in members:
+        pairs = group.get("clashes", []) if group else []
+        ab = (
+            {str(p.get("a_global_id", "")) for p in pairs},
+            {str(p.get("b_global_id", "")) for p in pairs},
+        )
+        root = ET.fromstring(z.read(f"{folder}/viewpoint.bcfv"))  # noqa: S314
+        _check_viewpoint(root, ab, tag, fails)
+    return title, has_png
 
 
 def check(
     bcf: Path,
     clashes: Path,
-    template: str = DEFAULT_TEMPLATE,
+    template: str | None = DEFAULT_TEMPLATE,
     allowed: dict[str, set[str]] | None = None,
+    snapshot_size: tuple[int, int] = (800, 450),
 ) -> dict[str, Any]:
     fails: list[str] = []
     data = json.loads(clashes.read_text(encoding="utf-8"))
     counts = data.get("counts", {})
+    groups = {str(g.get("id")): g for g in data.get("groups", [])}
+    exempt_guids = _skipped(clashes)
     titles: list[str] = []
+    n_png = n_exempt = 0
     with zipfile.ZipFile(bcf) as z:
-        names = set(z.namelist())
-        folders = sorted(n[: -len("/markup.bcf")] for n in names if n.endswith("/markup.bcf"))
-        for folder in folders:
-            titles.append(_check_topic(z, names, folder, fails))
-    if len(folders) != counts.get("groups"):
-        fails.append(f"sujets {len(folders)} != groupes {counts.get('groups')}")
+        by_folder: dict[str, set[str]] = {}
+        for name in z.namelist():
+            folder, _, member = name.partition("/")
+            if member:
+                by_folder.setdefault(folder, set()).add(member)
+        for folder in sorted(by_folder):
+            exempt = folder in exempt_guids
+            title, has_png = _check_topic(
+                z, folder, by_folder[folder], groups.get(folder), exempt, snapshot_size, fails
+            )
+            titles.append(title)
+            n_png += has_png
+            n_exempt += exempt
+    topics = set(by_folder)
+    if topics != set(groups):
+        fails.append(
+            f"sujets {len(topics)} != groupes {len(groups)} : "
+            f"{sorted(topics - set(groups))[:3]} / {sorted(set(groups) - topics)[:3]}"
+        )
     if data.get("truncated") is not False:
         fails.append("clashes.json tronqué")
     if counts.get("clashes") != counts.get("returned"):
@@ -159,7 +234,33 @@ def check(
         warnings = [str(w) for w in summary.get("warnings", [])]
         if "snapshots_unavailable" in warnings:
             fails.append("avertissement snapshots_unavailable dans le résumé")
-    allowed = allowed or {}
+        snaps = summary.get("snapshots")
+        if isinstance(snaps, dict):
+            others = sum(
+                int(snaps.get(k, 0)) for k in ("no_geometry", "failed", "capped", "over_budget")
+            )
+            if snaps.get("rendered") != n_png or snaps.get("requested") != n_png + others:
+                fails.append(f"comptes d'images incohérents : {snaps} pour {n_png} PNG")
+    out: dict[str, Any] = {
+        "verdict": False,
+        "topics": len(topics),
+        "groups": counts.get("groups"),
+        "clashes": counts.get("clashes"),
+        "snapshots": {"png": n_png, "exempt": n_exempt},
+        "template": template,
+        "warnings": warnings,
+    }
+    if template is not None:
+        fails.extend(_check_titles(titles, template, allowed or {}, out))
+    out["verdict"] = not fails
+    out["failures"] = fails[:50]
+    return out
+
+
+def _check_titles(
+    titles: list[str], template: str, allowed: dict[str, set[str]], out: dict[str, Any]
+) -> list[str]:
+    fails: list[str] = []
     regex = template_regex(template)
     for name in allowed:
         if name not in FIELDS:
@@ -186,19 +287,11 @@ def check(
                 counter[groups[name]] += 1
     for (name, value), n in sorted(bad.items()):
         fails.append(f"champ {name} hors valeurs admises : {value!r} ({n})")
-    return {
-        "verdict": not fails,
-        "failures": fails[:50],
-        "topics": len(folders),
-        "groups": counts.get("groups"),
-        "clashes": counts.get("clashes"),
-        "template": template,
-        "titles_matching": len(titles) - len(outside),
-        "titles_allowed": ok_allowed,
-        "warnings": warnings,
-        "sample_titles": sorted(titles)[:10],
-        "values_by_field": {k: dict(sorted(v.items())) for k, v in values.items() if v},
-    }
+    out["titles_matching"] = len(titles) - len(outside)
+    out["titles_allowed"] = ok_allowed
+    out["sample_titles"] = sorted(titles)[:10]
+    out["values_by_field"] = {k: dict(sorted(v.items())) for k, v in values.items() if v}
+    return fails
 
 
 def main() -> int:
@@ -206,6 +299,8 @@ def main() -> int:
     ap.add_argument("--bcf", required=True)
     ap.add_argument("--clashes", required=True)
     ap.add_argument("--template", default=DEFAULT_TEMPLATE)
+    ap.add_argument("--skip-titles", action="store_true")
+    ap.add_argument("--snapshot-size", default="800x450", metavar="LxH")
     ap.add_argument("--allowed", action="append", default=[], metavar="CHAMP=V1,V2")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -213,10 +308,17 @@ def main() -> int:
     for item in a.allowed:
         name, _, vals = item.partition("=")
         allowed.setdefault(name, set()).update(v for v in vals.split(",") if v)
-    res = check(Path(a.bcf), Path(a.clashes), a.template, allowed)
+    w, _, h = a.snapshot_size.lower().partition("x")
+    res = check(
+        Path(a.bcf),
+        Path(a.clashes),
+        None if a.skip_titles else a.template,
+        allowed,
+        (int(w), int(h)),
+    )
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: res[k] for k in ("verdict", "failures", "topics", "groups")}))
+    print(json.dumps({k: res[k] for k in ("verdict", "failures", "topics", "groups", "snapshots")}))
     return 0 if res["verdict"] else 1
 
 
