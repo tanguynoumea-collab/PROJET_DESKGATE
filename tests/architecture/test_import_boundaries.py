@@ -59,7 +59,9 @@ def test_frontiere_gpl() -> None:
 
 def test_aucun_shell_true() -> None:
     offenders = []
-    for py in SRC.rglob("*.py"):
+    repo = SRC.parents[1]
+    racines = [SRC, repo / "scripts" / "bench", repo / "plugins" / "bim" / "bench"]
+    for py in (p for racine in racines if racine.is_dir() for p in racine.rglob("*.py")):
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for n in ast.walk(tree):
             if (
