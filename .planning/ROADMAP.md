@@ -33,7 +33,7 @@ reportés attendent dans le backlog ci-dessous.
 ### 🚧 v0.2 Optimisation du post-traitement ifc.clash (Phases 6 à 12)
 
 - [x] **Phase 6: Mesure par étape** - Durée et pic mémoire de chaque étape, banc de rejeu du post-traitement, mesure de référence sous v0.1.0 (completed 2026-12-14)
-- [ ] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire
+- [x] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire (completed 2026-12-14)
 - [ ] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap
 - [ ] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible
 - [ ] **Phase 10: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée
@@ -73,7 +73,7 @@ Plans:
   4. Le budget de temps des images (réglable, défaut 1 200 s par job) sert de fusible : au-delà, les sujets restants partent sans image et l'avertissement les liste. Le plafond d'images (réglable, sans plafond par défaut), une fois fixé, choisit les sujets imagés dans un ordre stable (pénétration la plus forte d'abord, puis GUID) et l'avertissement donne le nombre de sujets sans image.
   5. L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin ; la mesure par étape le montre.
   6. Une mesure intermédiaire en fin de phase sur le jeu de référence est consignée et décide le contenu des phases 8 et 9.
-**Plans:** 8 plans
+**Plans:** 8/8 plans complete
 
 Plans:
 - [x] 07-01-PLAN.md — Contrat bcf-write-v3 (trois copies) et deskgate-bcf à un seul point de vue
@@ -142,7 +142,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 6. Mesure par étape | 0/7 | Complete    | 2026-12-14 |
-| 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Not started | - |
+| 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 0/? | Not started | - |
 | 9. Rendu rapide | 0/? | Not started | - |
 | 10. Exécution parallèle et géométrie partagée | 0/? | Not started | - |
