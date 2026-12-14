@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: defining_requirements
-stopped_at: Milestone v0.2 ouvert, exigences en cours
+status: ready_to_plan
+stopped_at: Roadmap v0.2 créée (phases 6 à 12), prêt à planifier la phase 6
 last_updated: "2026-10-27T13:06:37.912Z"
 last_activity: 2026-12-14
 progress:
-  total_phases: 19
-  completed_phases: 9
-  total_plans: 72
-  completed_plans: 72
-  percent: 100
+  total_phases: 7
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 6 sur 12 (Mesure par étape)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-14 — Milestone v0.2 started
+Status: Prêt à planifier
+Last activity: 2026-12-14 — Roadmap v0.2 créée (phases 6 à 12, 29/29 exigences couvertes)
 
-Progress: [██████████] 100%
+Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
 ## Performance Metrics
 
@@ -194,6 +194,8 @@ Recent decisions affecting current work:
 - [Clôture v0.1]: 05-D1 (démarrage du runner à l'ouverture de session) reporté : publié avec file ouverte, vérifié avec la 11a après le tag v0.1.0
 
 ### Roadmap Evolution
+
+- Milestone v0.2 : phases 6 à 12, ordre fixé par l'auteur (mesure d'abord, filet de sécurité BCF/garde-fous, triangulation unique, rendu rapide, preuve à l'échelle, parallélisme en dernier) ; phase 11 scindée en exécution parallèle (11) et clôture gate/audits/publication (12)
 
 - Phase 05.1 inserted after Phase 5: BCF exploitable dans BIMcollab et nommage des sujets (URGENT)
 - Phase 05.2 inserted after Phase 5: corrections audit council 1 : reprise du runner, chemins MCP, installation MSIX (URGENT)

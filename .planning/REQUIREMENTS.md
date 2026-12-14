@@ -82,40 +82,40 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MES-01 | — | Pending |
-| MES-02 | — | Pending |
-| MES-03 | — | Pending |
-| BCF-01 | — | Pending |
-| BCF-02 | — | Pending |
-| BCF-03 | — | Pending |
-| PERF-01 | — | Pending |
-| PERF-02 | — | Pending |
-| PERF-03 | — | Pending |
-| PERF-04 | — | Pending |
-| PERF-05 | — | Pending |
-| PERF-06 | — | Pending |
-| GARD-01 | — | Pending |
-| GARD-02 | — | Pending |
-| GARD-03 | — | Pending |
-| EXE-01 | — | Pending |
-| EXE-02 | — | Pending |
-| COMP-01 | — | Pending |
-| SOC-01 | — | Pending |
-| SOC-02 | — | Pending |
-| SOC-03 | — | Pending |
-| AUD-01 | — | Pending |
-| AUD-02 | — | Pending |
-| AUD-03 | — | Pending |
-| PUB-01 | — | Pending |
-| PUB-02 | — | Pending |
-| PUB-03 | — | Pending |
-| PUB-04 | — | Pending |
-| PUB-05 | — | Pending |
+| MES-01 | Phase 6 | Pending |
+| MES-02 | Phase 6 | Pending |
+| MES-03 | Phase 10 | Pending |
+| BCF-01 | Phase 7 | Pending |
+| BCF-02 | Phase 7 | Pending |
+| BCF-03 | Phase 7 | Pending |
+| PERF-01 | Phase 8 | Pending |
+| PERF-02 | Phase 8 | Pending |
+| PERF-03 | Phase 9 | Pending |
+| PERF-04 | Phase 9 | Pending |
+| PERF-05 | Phase 10 | Pending |
+| PERF-06 | Phase 10 | Pending |
+| GARD-01 | Phase 7 | Pending |
+| GARD-02 | Phase 9 | Pending |
+| GARD-03 | Phase 9 | Pending |
+| EXE-01 | Phase 11 | Pending |
+| EXE-02 | Phase 11 | Pending |
+| COMP-01 | Phase 10 | Pending |
+| SOC-01 | Phase 12 | Pending |
+| SOC-02 | Phase 12 | Pending |
+| SOC-03 | Phase 12 | Pending |
+| AUD-01 | Phase 12 | Pending |
+| AUD-02 | Phase 12 | Pending |
+| AUD-03 | Phase 12 | Pending |
+| PUB-01 | Phase 12 | Pending |
+| PUB-02 | Phase 12 | Pending |
+| PUB-03 | Phase 12 | Pending |
+| PUB-04 | Phase 12 | Pending |
+| PUB-05 | Phase 12 | Pending |
 
 **Coverage:**
 - v1 requirements: 29 total
-- Mapped to phases: 0
-- Unmapped: 29 ⚠️
+- Mapped to phases: 29
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-14*

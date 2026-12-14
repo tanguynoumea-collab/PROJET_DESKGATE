@@ -3,12 +3,15 @@
 ## Overview
 
 Le milestone v0.1 (runner minimal) est livré : version produit 0.1.0, détail dans `milestones/v0.1-ROADMAP.md`.
-La feuille de route produit (v0.1 à v0.4) reste dans `ROADMAP.md` à la racine. Les findings reportés attendent le
-prochain milestone dans le backlog ci-dessous.
+Le milestone v0.2 optimise le post-traitement de `ifc.clash` (premier run réel 001-BAJ, 2026-12-09) : mesurer d'abord,
+alléger le BCF et rendre les images non fatales, puis triangulation unique, rendu rapide, preuve sur jeu lourd et
+exécution parallèle. La feuille de route produit (v0.1 à v0.4) reste dans `ROADMAP.md` à la racine. Les findings
+reportés attendent dans le backlog ci-dessous.
 
 ## Milestones
 
 - ✅ **v0.1 Runner minimal** — Phases 1 à 5.4 (shipped 2026-10-27, version produit 0.1.0)
+- 🚧 **v0.2 Optimisation du post-traitement ifc.clash** — Phases 6 à 12 (en cours)
 
 ## Phases
 
@@ -26,6 +29,105 @@ prochain milestone dans le backlog ci-dessous.
 - [x] Phase 5.4: Corrections audit senior 1, contrat data, sender, NaN, rétention, doc (9/9 plans) — completed 2026-10-25
 
 </details>
+
+### 🚧 v0.2 Optimisation du post-traitement ifc.clash (Phases 6 à 12)
+
+- [ ] **Phase 6: Mesure par étape** - Le résumé d'un job `ifc.clash` donne durée et pic mémoire de chaque étape, la mesure de référence devient possible
+- [ ] **Phase 7: BCF allégé et images jamais fatales** - Une seule image par sujet, sans contexte gris, un sujet par conflit ; une erreur d'image ne fait plus échouer le job
+- [ ] **Phase 8: Triangulation unique et mémoire maîtrisée** - Géométrie triangulée une seule fois pour les seuls objets en conflit, arbre et IFC libérés tôt
+- [ ] **Phase 9: Rendu rapide, budget et plafond d'images** - Rendu qui écarte l'inutile, par lots et sur plusieurs cœurs, borné en temps et en nombre
+- [ ] **Phase 10: Chaîne à l'échelle et preuve sur jeu de référence** - Titres, références et BCF tiennent des milliers de sujets ; rapport comparatif avant/après sur le jeu CVC lourd
+- [ ] **Phase 11: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée
+- [ ] **Phase 12: Gate, audits et publication 0.2.0** - Gate vert, council et dev-senior, version 0.2.0 publiée et vérifiée sur la machine cible
+
+## Phase Details
+
+### Phase 6: Mesure par étape
+**Goal:** Chaque job `ifc.clash` dit où partent le temps et la mémoire, étape par étape, pour que toute optimisation suivante soit décidée sur mesure.
+**Depends on:** Nothing (première phase du milestone ; v0.1 livré)
+**Requirements:** MES-01, MES-02
+**Success Criteria** (what must be TRUE):
+  1. Le résumé d'un job `ifc.clash` terminé liste la durée de chaque étape : ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF.
+  2. Le même résumé donne, pour chaque étape, le pic mémoire atteint.
+  3. Un job réel (par exemple 001-BAJ) lancé sans autre changement produit ces mesures, utilisables comme mesure de référence avant toute optimisation.
+  4. Les champs de mesure sont ajoutés au résumé sans retirer ni renommer un champ existant.
+**Plans:** TBD
+
+### Phase 7: BCF allégé et images jamais fatales
+**Goal:** Chaque sujet du BCF porte une seule image centrée sur le conflit, sans contexte gris, et aucune erreur d'image ne fait échouer le job.
+**Depends on:** Phase 6
+**Requirements:** BCF-01, BCF-02, BCF-03, GARD-01
+**Success Criteria** (what must be TRUE):
+  1. Ouvert dans BIMcollab Zoom, chaque sujet montre une seule image, cadrée sur le conflit, avec les deux objets aux couleurs A et B.
+  2. Le BCF ne contient plus de point de vue « contexte » et aucun contexte gris n'est calculé ; le point de vue, la sélection et la coloration des deux objets restent lisibles dans Zoom.
+  3. Sans `group_radius`, le BCF compte un sujet par conflit ; un regroupement n'a lieu que si l'appelant fixe `group_radius > 0`.
+  4. Une erreur (manque de mémoire compris) pendant la préparation ou le rendu d'une image donne un sujet sans image et un avertissement dans le résumé ; `clashes.json` et le BCF sont livrés et le job n'échoue pas.
+**Plans:** TBD
+
+### Phase 8: Triangulation unique et mémoire maîtrisée
+**Goal:** Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, et la mémoire est rendue dès qu'elle ne sert plus.
+**Depends on:** Phase 7
+**Requirements:** PERF-01, PERF-02
+**Success Criteria** (what must be TRUE):
+  1. Sur un job réel, la mesure par étape montre une seule triangulation après la détection, limitée aux objets en conflit dédoublonnés.
+  2. Le pic mémoire des étapes de post-traitement baisse par rapport à la mesure de référence, l'arbre de détection et les fichiers IFC étant libérés dès qu'ils ne servent plus.
+  3. Les conflits, les titres et le BCF produits sont identiques à ceux d'avant pour une même entrée.
+**Plans:** TBD
+
+### Phase 9: Rendu rapide, budget et plafond d'images
+**Goal:** Le rendu des images est rapide, reproductible et borné en temps et en nombre.
+**Depends on:** Phase 8
+**Requirements:** PERF-03, PERF-04, GARD-02, GARD-03
+**Success Criteria** (what must be TRUE):
+  1. L'étape « images » est mesurablement plus courte qu'à la référence, le rendu écartant les triangles hors cadre ou de moins d'un pixel avant de dessiner.
+  2. Le nombre de cœurs du rendu est réglable, et deux exécutions d'une même entrée donnent les mêmes images.
+  3. Quand le budget de temps des images (réglable) est dépassé, les sujets restants partent sans image et un avertissement en donne le nombre.
+  4. Quand le plafond d'images par job (réglable) est atteint, les sujets suivants partent sans image et un avertissement le signale.
+**Plans:** TBD
+
+### Phase 10: Chaîne à l'échelle et preuve sur jeu de référence
+**Goal:** Sur le jeu lourd réel, toute la chaîne de post-traitement tient l'échelle, et le gain est prouvé par un rapport comparatif avant/après sans casser n8n.
+**Depends on:** Phase 9
+**Requirements:** PERF-05, PERF-06, MES-03, COMP-01
+**Success Criteria** (what must be TRUE):
+  1. Un job de plusieurs milliers de sujets voit titres, références spatiales et écriture du BCF terminer sans qu'aucune de ces étapes soit la plus longue du post-traitement (mesuré).
+  2. Sur le jeu CVC d'exécution d'environ 25 000 éléments, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s.
+  3. Un rapport comparatif par étape, mesure de référence (avant optimisation) contre mesure finale sur ce même jeu, est consigné dans le dépôt.
+  4. `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, tout changement documenté.
+**Plans:** TBD
+
+### Phase 11: Exécution parallèle et géométrie partagée
+**Goal:** Plusieurs jobs tournent en parallèle sans dépasser la mémoire allouée, et un même IFC n'est plus triangulé à chaque paire.
+**Depends on:** Phase 10
+**Requirements:** EXE-01, EXE-02
+**Success Criteria** (what must be TRUE):
+  1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
+  2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
+  3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
+**Plans:** TBD
+
+### Phase 12: Gate, audits et publication 0.2.0
+**Goal:** Le cycle est vérifié, audité et publié en version 0.2.0, avec retour arrière prévu et vérification sur la machine cible.
+**Depends on:** Phase 11
+**Requirements:** SOC-01, SOC-02, SOC-03, AUD-01, AUD-02, AUD-03, PUB-01, PUB-02, PUB-03, PUB-04, PUB-05
+**Success Criteria** (what must be TRUE):
+  1. Le gate du profil est vert sur toutes les cibles et les tests sont 100 % verts, sans test retiré ni ignoré sans décision datée.
+  2. Le council et dev-senior ont tourné, aucun finding critique ou bloquant n'est ouvert, les findings reportés sont au backlog.
+  3. La version 0.2.0 est bumpée avec un CHANGELOG issu des SUMMARY, un plan de retour arrière est écrit, le go de publication est daté, et le tag `v0.2.0` est posé et poussé.
+  4. Sur la machine cible, le runner démarré par la tâche planifiée répond sur `/health` et un job `ifc.clash` réel passe de bout en bout depuis n8n (vérification 11a).
+**Plans:** TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 6. Mesure par étape | 0/? | Not started | - |
+| 7. BCF allégé et images jamais fatales | 0/? | Not started | - |
+| 8. Triangulation unique et mémoire maîtrisée | 0/? | Not started | - |
+| 9. Rendu rapide, budget et plafond d'images | 0/? | Not started | - |
+| 10. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
+| 11. Exécution parallèle et géométrie partagée | 0/? | Not started | - |
+| 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
 ## Backlog
 
