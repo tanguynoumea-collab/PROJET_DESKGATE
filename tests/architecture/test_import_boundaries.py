@@ -168,3 +168,21 @@ def test_rastre_et_oracle_numpy_et_stdlib(nom: str) -> None:
     py = BIM_SRC / "deskgate_bim" / nom
     racines = set(_imports(py))
     assert racines <= set(sys.stdlib_module_names) | {"__future__", "numpy"}
+
+
+def test_renderpool_sans_ifcopenshell() -> None:
+    """Les processus de rendu n'importent ni ifcopenshell, ni ifcclash, ni la détection."""
+    py = BIM_SRC / "deskgate_bim" / "renderpool.py"
+    assert not ({"ifcopenshell", "ifcclash"} & set(_imports(py)))
+    tree = ast.parse(py.read_text(encoding="utf-8"))
+    relatifs = {
+        a.name
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ImportFrom) and n.level == 1
+        for a in n.names
+    } | {
+        n.module
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module
+    }
+    assert not ({"clash", "detection", "triangulate"} & relatifs)
