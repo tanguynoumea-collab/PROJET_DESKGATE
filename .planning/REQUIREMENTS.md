@@ -1,0 +1,122 @@
+# Requirements: Deskgate
+
+**Defined:** 2026-12-14
+**Core Value:** n8n délègue une tâche longue au PC Windows et reprend fiablement quand elle se termine, quel que soit le résultat (succès, échec, délai dépassé, annulation, redémarrage du runner).
+
+## v1 Requirements
+
+Milestone v0.2 : optimisation du post-traitement de `ifc.clash`, poussée au maximum, chaque gain prouvé par mesure.
+Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteur du 2026-12-14.
+
+### Mesure
+
+- [ ] **MES-01**: Le résumé d'un job `ifc.clash` donne la durée de chaque étape (ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF)
+- [ ] **MES-02**: Le résumé d'un job `ifc.clash` donne le pic mémoire de chaque étape
+- [ ] **MES-03**: Une mesure de référence (avant optimisation) et une mesure finale sur un jeu lourd réel (CVC d'exécution de l'ordre de 25 000 éléments) sont consignées dans un rapport comparatif par étape
+
+### BCF allégé
+
+- [ ] **BCF-01**: Chaque sujet du BCF porte une seule image, montrant les seuls objets du conflit (couleurs A et B), cadrée sur le conflit
+- [ ] **BCF-02**: Aucun contexte gris n'est calculé et le BCF ne porte plus de point de vue « contexte » ; il reste lisible dans BIMcollab Zoom (point de vue, sélection et coloration des deux objets)
+- [ ] **BCF-03**: Par défaut, un sujet par conflit (`group_radius = 0`) ; un regroupement n'a lieu que si l'appelant fixe `group_radius > 0`
+
+### Performance
+
+- [ ] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
+- [ ] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
+- [ ] **PERF-03**: Le rendu écarte les triangles hors du cadre ou plus petits qu'un pixel avant de dessiner
+- [ ] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
+- [ ] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
+- [ ] **PERF-06**: Sur le jeu de référence, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s
+
+### Garde-fous
+
+- [ ] **GARD-01**: Une erreur pendant la préparation ou le rendu d'une image (manque de mémoire compris) donne un sujet sans image et un avertissement, jamais un job en échec ; `clashes.json` et le BCF sont livrés
+- [ ] **GARD-02**: Un budget de temps des images, réglable : au-delà, les sujets restants partent sans image et un avertissement donne leur nombre
+- [ ] **GARD-03**: Un plafond d'images par job, réglable, avec avertissement quand il est atteint
+
+### Exécution
+
+- [ ] **EXE-01**: Le runner exécute plusieurs jobs en parallèle, nombre maximal réglable dans `runner.toml`, sans dépasser la mémoire allouée ; le cœur reste sans dépendance au BIM
+- [ ] **EXE-02**: Un même fichier IFC n'est plus triangulé une fois par paire (regroupement des paires d'un fichier dans un job, ou cache de géométrie) ; retenu ou écarté sur mesure, l'écart consigné avec son motif
+
+### Compatibilité
+
+- [ ] **COMP-01**: `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, aucun n'est retiré ni renommé sans être documenté
+
+### Socle
+
+- [ ] **SOC-01**: Le gate du profil (`profil.gate[]`) passe vert sur toutes les cibles, journal dans `.arthemis/reports/gate-<date>.log`
+- [ ] **SOC-02**: Les tests sont 100 % verts ; aucun test retiré ni ignoré sans décision datée dans `.arthemis/events.jsonl`
+- [ ] **SOC-03**: Chaque finding critique du cycle est corrigé et re-vérifié ; aucun item `corrige_non_certifie` dans `items_ouverts[]`
+
+### Audit
+
+- [ ] **AUD-01**: Le council du profil a tourné (saas-team-council) ; rapport dans `profil.dir_audits` ; triage daté dans `checkpoints.triage`
+- [ ] **AUD-02**: Les findings reportés sont au backlog GSD (`/gsd:add-backlog`) ou dans `items_ouverts[]` ; aucun finding bloquant ni critique ouvert
+- [ ] **AUD-03**: dev-senior a relu le projet ; rapport dans `.arthemis/reports/dev-senior-<cycle>-<n>.md` ; zéro bloquant
+
+### Publication
+
+- [ ] **PUB-01**: La version est bumpée dans chaque fichier de `profil.fichiers_version[]` ; CHANGELOG généré depuis les SUMMARY du milestone, pas de mémoire
+- [ ] **PUB-02**: Le go publication est daté et commité dans `checkpoints.go_publication` ; aucun item `uat` ou `action_humaine` qui retient la publication n'est ouvert
+- [ ] **PUB-03**: Le tag `v0.2.0` est posé sur le commit livré, poussé, inscrit dans `livraisons[]` et dans la ligne `**Version produit :**` de MILESTONES.md
+- [ ] **PUB-04**: Vérification 11a sur la machine cible : runner démarré par la tâche planifiée, `/health` répond, un job `ifc.clash` réel passe de bout en bout depuis n8n ; `exploitation.verification_11a` renseigné
+- [ ] **PUB-05**: Plan de retour arrière écrit dans `exploitation.plan_retour_arriere` avant le go (réinstallation de v0.1.0, sort de la base et des artefacts)
+
+## Future Requirements
+
+- Regroupement maîtrisé des sujets (par règle, zone ou objet), choisi par l'utilisateur
+- Verrous SQLite au repos (999.11), backlog 999.1 à 999.10
+- Droits par plugin, exécuteur `cli`, manifestes `plugin.yaml` (feuille de route produit)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Image ou point de vue avec contexte gris | Abandonné par l'auteur le 2026-12-14 : cause des `memory_limit`, image non livrée par le pipeline |
+| Rendu par carte graphique | Hors pile actuelle (rendu logiciel Pillow + numpy) ; à reconsidérer seulement si la mesure l'exige |
+| Statut de run partiel, sélecteurs IFC2X3, géoréférencement | Côté pipeline JARVIS (cycle 20), pas dans Deskgate |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| MES-01 | — | Pending |
+| MES-02 | — | Pending |
+| MES-03 | — | Pending |
+| BCF-01 | — | Pending |
+| BCF-02 | — | Pending |
+| BCF-03 | — | Pending |
+| PERF-01 | — | Pending |
+| PERF-02 | — | Pending |
+| PERF-03 | — | Pending |
+| PERF-04 | — | Pending |
+| PERF-05 | — | Pending |
+| PERF-06 | — | Pending |
+| GARD-01 | — | Pending |
+| GARD-02 | — | Pending |
+| GARD-03 | — | Pending |
+| EXE-01 | — | Pending |
+| EXE-02 | — | Pending |
+| COMP-01 | — | Pending |
+| SOC-01 | — | Pending |
+| SOC-02 | — | Pending |
+| SOC-03 | — | Pending |
+| AUD-01 | — | Pending |
+| AUD-02 | — | Pending |
+| AUD-03 | — | Pending |
+| PUB-01 | — | Pending |
+| PUB-02 | — | Pending |
+| PUB-03 | — | Pending |
+| PUB-04 | — | Pending |
+| PUB-05 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 29 total
+- Mapped to phases: 0
+- Unmapped: 29 ⚠️
+
+---
+*Requirements defined: 2026-12-14*
+*Last updated: 2026-12-14 after initial definition*
