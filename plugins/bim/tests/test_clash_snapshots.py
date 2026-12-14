@@ -26,9 +26,9 @@ BASE: dict[str, Any] = {
 COUNTS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
 
 
-@pytest.fixture
-def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
-    return {"bcf_executable": str(plugin_envs["bcf_exe"])}
+@pytest.fixture(params=["inline", "child"])
+def settings(plugin_envs: dict[str, Any], request: pytest.FixtureRequest) -> dict[str, Any]:
+    return {"bcf_executable": str(plugin_envs["bcf_exe"]), "detection_process": request.param}
 
 
 def _members(path: Path) -> dict[str, bytes]:

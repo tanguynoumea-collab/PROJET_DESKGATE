@@ -70,7 +70,7 @@ V010_DATA_KEYS = {
 
 @pytest.fixture
 def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
-    return {"bcf_executable": str(plugin_envs["bcf_exe"])}
+    return {"bcf_executable": str(plugin_envs["bcf_exe"]), "detection_process": "inline"}
 
 
 def names(timings: dict[str, Any]) -> list[str]:
@@ -147,7 +147,7 @@ def test_etapes_absentes(
 
 def test_echec_garde_stages_jsonl(clash_env: ClashEnv) -> None:
     clash_env.place("mur_gaine.ifc")
-    bad = {"bcf_executable": "C:/inexistant/deskgate-bcf.exe"}
+    bad = {"bcf_executable": "C:/inexistant/deskgate-bcf.exe", "detection_process": "inline"}
     row, _ = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=bad)
     assert row.status == "failed"
     assert (row.error_message or "").startswith("bcf_unavailable")

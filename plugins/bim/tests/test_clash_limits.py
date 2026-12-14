@@ -12,6 +12,9 @@ from _support.clash_env import ClashEnv
 
 pytestmark = [pytest.mark.bim, pytest.mark.proc]
 
+# Mode explicite : la bascule du défaut (08-07) ne doit pas changer ces attentes.
+MODE: dict[str, Any] = {"detection_process": "inline"}
+
 CINQ: dict[str, Any] = {
     "ifc_a": "/data/depot/cinq_gaines.ifc",
     "selector_a": "IfcWall",
@@ -24,7 +27,7 @@ CINQ: dict[str, Any] = {
 @pytest.mark.parametrize(("rayon", "tailles"), [(1.0, [1] * 5), (10.0, [5]), (0, [1] * 5)])
 def test_regroupement(clash_env: ClashEnv, rayon: float, tailles: list[int]) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run({**CINQ, "group_radius": rayon})
+    row, res = clash_env.run({**CINQ, "group_radius": rayon}, settings=MODE)
     assert row.status == "succeeded", row.error_message
     assert [g["count"] for g in res["data"]["groups"]] == tailles
     assert res["summary"]["clashes"] == 5
@@ -32,7 +35,7 @@ def test_regroupement(clash_env: ClashEnv, rayon: float, tailles: list[int]) -> 
 
 def test_un_sujet_par_conflit_par_defaut(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run(CINQ)
+    row, res = clash_env.run(CINQ, settings=MODE)
     assert row.status == "succeeded", row.error_message
     assert [g["count"] for g in res["data"]["groups"]] == [1] * 5
     assert res["summary"]["groups"] == 5
@@ -40,7 +43,7 @@ def test_un_sujet_par_conflit_par_defaut(clash_env: ClashEnv) -> None:
 
 def test_max_clashes(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run({**CINQ, "max_clashes": 2})
+    row, res = clash_env.run({**CINQ, "max_clashes": 2}, settings=MODE)
     assert row.status == "succeeded", row.error_message
     assert res["data"]["counts"]["clashes"] == 5
     assert res["data"]["counts"]["returned"] == 2
@@ -50,7 +53,7 @@ def test_max_clashes(clash_env: ClashEnv) -> None:
 
 def test_data_trop_grosse(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run(CINQ, settings={"data_max_bytes": 200})
+    row, res = clash_env.run(CINQ, settings={**MODE, "data_max_bytes": 200})
     assert row.status == "succeeded", row.error_message
     for r in (res["data"], res["summary"]):
         assert r["pairs_omitted"] is True and r["truncated"] is False
@@ -61,7 +64,7 @@ def test_data_trop_grosse(clash_env: ClashEnv) -> None:
 
 def test_groupes_omis(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run({**CINQ, "group_radius": 0}, settings={"data_max_bytes": 1})
+    row, res = clash_env.run({**CINQ, "group_radius": 0}, settings={**MODE, "data_max_bytes": 1})
     assert row.status == "succeeded", row.error_message
     assert res["data"]["groups"] == []
     assert res["data"]["groups_omitted"] is True and res["summary"]["groups_omitted"] is True
@@ -74,7 +77,9 @@ def test_groupes_omis(clash_env: ClashEnv) -> None:
 @pytest.mark.parametrize("limite", [300, 600, 1200])
 def test_taille_bornee(clash_env: ClashEnv, limite: int) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, res = clash_env.run({**CINQ, "group_radius": 0}, settings={"data_max_bytes": limite})
+    row, res = clash_env.run(
+        {**CINQ, "group_radius": 0}, settings={**MODE, "data_max_bytes": limite}
+    )
     assert row.status == "succeeded", row.error_message
     assert len(json.dumps(res["data"], ensure_ascii=False)) <= limite or res["data"]["groups"] == []
 
@@ -91,13 +96,13 @@ MILLE: dict[str, Any] = {
 
 def test_sans_plafond_par_defaut(clash_env: ClashEnv) -> None:
     clash_env.place("mille_conflits.ifc")
-    row, res = clash_env.run(MILLE)
+    row, res = clash_env.run(MILLE, settings=MODE)
     assert row.status == "succeeded", row.error_message
     counts = res["data"]["counts"]
     assert counts["clashes"] == 1024 == counts["returned"]
     assert res["data"]["truncated"] is False and res["summary"]["truncated"] is False
     assert "clashes_truncated" not in res["summary"]["warnings"]
-    row, res = clash_env.run({**MILLE, "max_clashes": 1000})
+    row, res = clash_env.run({**MILLE, "max_clashes": 1000}, settings=MODE)
     assert row.status == "succeeded", row.error_message
     assert res["data"]["truncated"] is True
     assert res["data"]["counts"]["returned"] == 1000
@@ -105,9 +110,9 @@ def test_sans_plafond_par_defaut(clash_env: ClashEnv) -> None:
 
 def test_deterministe(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row1, res1 = clash_env.run({**CINQ, "group_radius": 3.0})
+    row1, res1 = clash_env.run({**CINQ, "group_radius": 3.0}, settings=MODE)
     bytes1 = (clash_env.work_dir / "clashes.json").read_bytes()
-    row2, res2 = clash_env.run({**CINQ, "group_radius": 3.0})
+    row2, res2 = clash_env.run({**CINQ, "group_radius": 3.0}, settings=MODE)
     bytes2 = (clash_env.work_dir / "clashes.json").read_bytes()
     assert row1.status == row2.status == "succeeded"
     assert res1["data"] == res2["data"]
@@ -117,7 +122,7 @@ def test_deterministe(clash_env: ClashEnv) -> None:
 
 def test_progression(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
-    row, _ = clash_env.run(CINQ)
+    row, _ = clash_env.run(CINQ, settings=MODE)
     assert row.status == "succeeded", row.error_message
     lines = (clash_env.work_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
     pcts = [e["pct"] for e in map(json.loads, lines) if e["type"] == "progress"]

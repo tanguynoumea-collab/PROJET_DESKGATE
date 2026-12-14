@@ -32,7 +32,7 @@ PNG = bytes.fromhex("89504e470d0a1a0a")
 
 @pytest.fixture
 def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
-    return {"bcf_executable": str(plugin_envs["bcf_exe"])}
+    return {"bcf_executable": str(plugin_envs["bcf_exe"]), "detection_process": "inline"}
 
 
 def read(plugin_envs: dict[str, Any], env: ClashEnv) -> dict[str, Any]:
@@ -148,10 +148,13 @@ def test_sans_images(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     assert len([n for n in noms if n.endswith(".bcfv")]) == 1
 
 
-def test_rendu_impossible(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+@pytest.mark.parametrize("mode", ["inline", "child"])
+def test_rendu_impossible(clash_env: ClashEnv, settings: dict[str, Any], mode: str) -> None:
     clash_env.place("mur_gaine.ifc")
     p = {**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}
-    row, res = clash_env.run(p, settings={**settings, "snapshot_size": [0, 0]})
+    row, res = clash_env.run(
+        p, settings={**settings, "snapshot_size": [0, 0], "detection_process": mode}
+    )
     assert row.status == "succeeded", row.error_message
     assert "snapshots_unavailable" in res["summary"]["warnings"]
     noms = _members(clash_env.work_dir / "conflits.bcf").keys()
