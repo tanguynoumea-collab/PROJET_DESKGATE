@@ -90,6 +90,7 @@ def _from_jsonl(events: list[dict[str, Any]], t_end: float | None) -> list[dict[
                 "seconds": 0.0,
                 "cpu_s": 0.0,
                 "commit_end_mb": None,
+                "calls": None,
                 "peak_mb": None,
                 "peak_exact": True,
                 "blind": False,
@@ -162,6 +163,7 @@ def stage_rows(run_dir: Path) -> list[dict[str, Any]]:
                 "cpu_s": cpu,
                 "cpu_ratio": round(cpu / seconds, 2) if cpu is not None and seconds else None,
                 "commit_end_mb": st.get("commit_end_mb"),
+                "calls": st.get("calls"),
                 "peak_mb": st.get("peak_mb"),
                 "peak_exact": bool(st.get("peak_exact")),
                 "blind": bool(st.get("sampler_blind")),
@@ -261,6 +263,7 @@ def load_pair(out: Path, pair: dict[str, Any], state: dict[str, Any]) -> dict[st
         "counters": timings.get("counters") or {},
         "derived": timings.get("derived") or {},
         "sampler_hz": timings.get("sampler_hz"),
+        "start_commit_mb": timings.get("start_commit_mb"),
         "stages": rows,
         "run": info,
     }
@@ -403,6 +406,27 @@ def table(headers: list[str], rows: list[list[Any]]) -> str:
     return "\n".join(lines)
 
 
+def _phase8_lines(p: dict[str, Any]) -> list[str]:
+    """Preuve de la triangulation unique et surcoût de la frontière (compteurs de la phase 8)."""
+    c = p.get("counters") or {}
+    out: list[str] = []
+    if "conflict_elements" in c:
+        calls = next(
+            (r.get("calls") for r in p["stages"] if r.get("name") == "triangulate_conflicts"), None
+        )
+        store = num(c.get("mesh_store_bytes"))
+        out.append(
+            f"Triangulation des conflits : {'-' if calls is None else calls} passe, "
+            f"{c.get('meshes')} maillage(s) pour {c.get('conflict_elements')} objet(s) en conflit, "
+            f"{c.get('mesh_duplicates')} doublon(s), "
+            f"{c.get('triangulate_iterators')} itérateur(s), "
+            f"magasin {'-' if store is None else round(store / 1048576)} Mio."
+        )
+    if "detection_overhead_s" in c:
+        out.append(f"Frontière de processus : surcoût {c['detection_overhead_s']} s.")
+    return out
+
+
 def render_pair(p: dict[str, Any]) -> list[str]:
     out = [f"### {p['label']}", "", f"Statut : {p['status']}."]
     snap = p.get("snapshots")
@@ -414,6 +438,7 @@ def render_pair(p: dict[str, Any]) -> list[str]:
         )
     if p.get("warnings"):
         out.append(f"Avertissements : {', '.join(p['warnings'])}.")
+    out += _phase8_lines(p)
     if p["fatal_stage"]:
         out.append(f"étape fatale : {p['fatal_stage']}")
     if not p["stages"]:

@@ -350,3 +350,53 @@ def test_images_et_avertissements_par_paire(camp: Path, tmp_path: Path) -> None:
     pair = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["pairs"][0]
     assert pair["snapshots"]["over_budget"] == 2
     assert pair["warnings"] == ["snapshots_budget_exceeded"]
+
+
+def _compteurs_phase_8(camp: Path) -> None:
+    run_dir = camp / "runs" / "paire-01" / "pass-1"
+    res = json.loads((run_dir / "work" / "result.json").read_text(encoding="utf-8"))
+    timings = res["summary"]["timings"]
+    timings["counters"].update(
+        {
+            "conflict_elements": 120,
+            "meshes": 118,
+            "mesh_duplicates": 0,
+            "triangulate_iterators": 6,
+            "mesh_store_bytes": 3145728,
+            "detection_overhead_s": 0.9,
+        }
+    )
+    timings["stages"].append(
+        {"name": "triangulate_conflicts", "calls": 1, "seconds": 2.0, "commit_end_mb": 6000}
+    )
+    _write(run_dir / "work" / "result.json", res)
+
+
+def test_rapport_triangulation_unique(camp: Path, tmp_path: Path) -> None:
+    _compteurs_phase_8(camp)
+    dest = tmp_path / "rapport"
+    assert _rapport(camp, dest).returncode == 0
+    md = _md(dest)
+    assert (
+        "Triangulation des conflits : 1 passe, 118 maillage(s) pour 120 objet(s) en conflit, "
+        "0 doublon(s), 6 itérateur(s), magasin 3 Mio." in md
+    )
+    assert "Frontière de processus : surcoût 0.9 s." in md
+
+
+def test_rapport_sans_compteurs_phase_8(camp: Path, tmp_path: Path) -> None:
+    dest = tmp_path / "rapport"
+    assert _rapport(camp, dest).returncode == 0
+    md = _md(dest)
+    assert "Triangulation des conflits" not in md
+    assert "Frontière de processus" not in md
+
+
+def test_vocabulaire_couvre_les_lignes_phase_8(camp: Path) -> None:
+    _compteurs_phase_8(camp)
+    mod = _module("rapport")
+    anonymat = _module("anonymat")
+    md = mod.render_md(mod.build(camp, "Mesure de référence"))
+    md = re.sub(r"paire-\d+", "", md)
+    words = {w.lower() for w in WORD.findall(md)}
+    assert words - set(anonymat.VOCABULAIRE_RAPPORT) == set()

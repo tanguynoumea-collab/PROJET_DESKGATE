@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -277,11 +278,11 @@ def run_driver(cmd: list[str], limit_s: float) -> None:
 # --------------------------------------------------------------------------------------- mesurer
 
 
-def parse_param(item: str) -> tuple[str, Any]:
+def parse_param(item: str, option: str = "--param") -> tuple[str, Any]:
     """`CLE=VALEUR` : la valeur est du JSON, sinon le texte brut."""
     key, sep, raw = item.partition("=")
     if not sep or not key.strip():
-        raise ValueError("--param attend CLE=VALEUR")
+        raise ValueError(f"{option} attend CLE=VALEUR")
     try:
         value: Any = json.loads(raw)
     except json.JSONDecodeError:
@@ -296,9 +297,14 @@ def apply_overrides(params: dict[str, Any], items: list[tuple[str, Any]]) -> dic
     return out
 
 
-def run_settings(settings: dict[str, Any], bcf_exe: str | None) -> dict[str, Any]:
-    """Copie des réglages, avec l'exécutable `deskgate-bcf` remplacé si demandé."""
+def run_settings(
+    settings: dict[str, Any],
+    bcf_exe: str | None,
+    overrides: Sequence[tuple[str, Any]] = (),
+) -> dict[str, Any]:
+    """Copie des réglages avec les valeurs imposées, puis `deskgate-bcf` remplacé si demandé."""
     out = dict(settings)
+    out.update(overrides)
     if bcf_exe:
         out["bcf_executable"] = bcf_exe
     return out
@@ -308,6 +314,7 @@ def mesurer(args: argparse.Namespace) -> int:
     out = Path(args.out)
     try:
         overrides = [parse_param(x) for x in args.param]
+        settings_overrides = [parse_param(x, "--setting") for x in args.setting]
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -318,6 +325,7 @@ def mesurer(args: argparse.Namespace) -> int:
     budget = Budget(out / "campagne-etat.json", "t_debut", args.budget_h)
     state = budget.state
     state["params_imposes"] = dict(overrides)
+    state["reglages_imposes"] = dict(settings_overrides)
     runs = [(p, n) for p in jeu["paires"] for n in range(1, args.passes + 1)]
     ids = [f"{p['label']}/pass-{n}" for p, n in runs]
     state["fait"] = [i for i in ids if (out / "runs" / i / "run.json").is_file()]
@@ -336,7 +344,9 @@ def mesurer(args: argparse.Namespace) -> int:
         timeout = min(float(args.timeout_s), left)
         base = out / "runs" / pair["label"]
         write_json(base / "params.json", apply_overrides(pair["params"], overrides))
-        write_json(base / "settings.json", run_settings(pair["settings"], args.bcf_exe))
+        write_json(
+            base / "settings.json", run_settings(pair["settings"], args.bcf_exe, settings_overrides)
+        )
         if run_dir.exists():
             shutil.rmtree(run_dir)
         cmd = [
@@ -573,6 +583,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="CLE=VALEUR",
         help="paramètre imposé à toutes les paires (valeur JSON)",
+    )
+    mes.add_argument(
+        "--setting",
+        action="append",
+        default=[],
+        metavar="CLE=VALEUR",
+        help="réglage de capacité imposé à chaque run, valeur JSON sinon texte ; "
+        "n'écrit jamais dans runner.toml",
     )
     mes.add_argument("--bcf-exe")
     ban = sub.add_parser("banc", help="rejeu du post-traitement et coût d'écriture du BCF")

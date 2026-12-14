@@ -176,6 +176,14 @@ VOCABULAIRE_RAPPORT = frozenset(
         "écriture",
         "étape",
         "étapes",
+        "doublon",
+        "frontière",
+        "itérateur",
+        "magasin",
+        "maillage",
+        "objet",
+        "passe",
+        "surcoût",
         "être",
     }
 )

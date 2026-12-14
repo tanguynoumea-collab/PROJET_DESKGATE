@@ -220,3 +220,55 @@ def test_mesurer_param_cli(monde: dict[str, Path]) -> None:
     assert bon.returncode == 0
     etat = json.loads((monde["out"] / "campagne-etat.json").read_text(encoding="utf-8"))
     assert etat["params_imposes"] == {"group_radius": 0}
+
+
+def test_setting_cle_valeur() -> None:
+    mod = _campagne()
+    assert mod.parse_param("keep_meshes=true", option="--setting") == ("keep_meshes", True)
+    assert mod.parse_param("detection_process=child", option="--setting") == (
+        "detection_process",
+        "child",
+    )
+    with pytest.raises(ValueError, match="--setting attend CLE=VALEUR"):
+        mod.parse_param("sans_egal", option="--setting")
+
+
+def test_run_settings_overrides() -> None:
+    mod = _campagne()
+    base = {"threads": 4, "bcf_executable": "a"}
+    out = mod.run_settings(base, "b", [("detection_process", "child"), ("bcf_executable", "z")])
+    assert out == {"threads": 4, "bcf_executable": "b", "detection_process": "child"}
+    assert base == {"threads": 4, "bcf_executable": "a"}
+    assert mod.run_settings({"threads": 4}, None, [("detection_process", "child")]) == {
+        "threads": 4,
+        "detection_process": "child",
+    }
+
+
+def test_mesurer_setting_cli(monde: dict[str, Path]) -> None:
+    _inventaire(monde)
+    cmd = [sys.executable, str(CAMPAGNE), "mesurer", "--out", str(monde["out"]), "--python", "x"]
+    mauvais = subprocess.run(
+        [*cmd, "--budget-h", "0", "--setting", "sans_egal"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert mauvais.returncode == 2
+    bon = subprocess.run(
+        [
+            *cmd,
+            "--budget-h",
+            "0",
+            "--setting",
+            "detection_process=child",
+            "--setting",
+            "keep_meshes=true",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bon.returncode == 0
+    etat = json.loads((monde["out"] / "campagne-etat.json").read_text(encoding="utf-8"))
+    assert etat["reglages_imposes"] == {"detection_process": "child", "keep_meshes": True}
