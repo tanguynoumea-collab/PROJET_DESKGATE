@@ -30,7 +30,6 @@ ORDRE = [
     "detect",
     "prepare",
     "write_clashes",
-    "context",
     "titles",
     "bcf_doc",
     "triangulate_conflicts",
@@ -38,7 +37,7 @@ ORDRE = [
     "bcf_write",
     "finalize",
 ]
-POST = ["context", "titles", "bcf_doc", "triangulate_conflicts", "images", "bcf_write"]
+POST = ["titles", "bcf_doc", "triangulate_conflicts", "images", "bcf_write"]
 V010_SUMMARY_KEYS = {
     "clashes",
     "groups",
@@ -168,7 +167,7 @@ def test_compteurs(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     assert row.status == "succeeded", row.error_message
     t = res["summary"]["timings"]
     c = t["counters"]
-    assert c["images"] == 2 and c["bcf_topics"] == 1 and c["meshes"] >= 2
+    assert c["images"] == 1 and c["bcf_topics"] == 1 and c["meshes"] >= 2
     for k in (
         "images_project_s",
         "images_draw_s",

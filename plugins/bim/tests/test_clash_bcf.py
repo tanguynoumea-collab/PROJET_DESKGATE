@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-import uuid
+import json
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -41,12 +41,9 @@ def read(plugin_envs: dict[str, Any], env: ClashEnv) -> dict[str, Any]:
     return out
 
 
-def views(topic: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    g2 = str(uuid.uuid5(uuid.UUID(topic["guid"]), "viewpoint-2-context"))
-    objets = [v for v in topic["viewpoints"] if v["guid"] != g2]
-    contexte = [v for v in topic["viewpoints"] if v["guid"] == g2]
-    assert len(objets) == 1 and len(contexte) == 1
-    return objets[0], contexte[0]
+def view(topic: dict[str, Any]) -> dict[str, Any]:
+    assert len(topic["viewpoints"]) == 1
+    return topic["viewpoints"][0]
 
 
 def colored(view: dict[str, Any], color: str) -> list[str]:
@@ -69,19 +66,24 @@ def test_bcf_mur_gaine_de_bout_en_bout(
     assert bcf["version"] == "2.1"
     (topic,) = bcf["topics"]
     assert topic["guid"] == res["data"]["groups"][0]["id"]
-    assert len(topic["viewpoints"]) == 2
-    objets, contexte = views(topic)
+    objets = view(topic)
     assert objets["exceptions"] == sorted([g["Mur1"], g["Gaine1"]])
-    assert objets["has_selection"] is False and contexte["has_selection"] is False
+    assert objets["has_selection"] is False
     assert colored(objets, "FFE53935") == [g["Mur1"]]
     assert colored(objets, "FF1E88E5") == [g["Gaine1"]]
     membres = _members(clash_env.work_dir / "conflits.bcf")
-    g2 = str(uuid.uuid5(uuid.UUID(topic["guid"]), "viewpoint-2-context"))
-    for nom in (f"{topic['guid']}/viewpoint.bcfv", f"{topic['guid']}/snapshot.png"):
-        assert nom in membres
+    dossier = {
+        n.split("/", 1)[1]
+        for n in membres
+        if n.startswith(f"{topic['guid']}/") and not n.endswith("/")
+    }
+    assert dossier == {"markup.bcf", "viewpoint.bcfv", "snapshot.png"}
     assert membres[f"{topic['guid']}/snapshot.png"].startswith(PNG)
-    assert membres[f"{topic['guid']}/{g2}.png"].startswith(PNG)
-    assert membres[f"{topic['guid']}/markup.bcf"].count(b"<Comment ") == 2
+    assert membres[f"{topic['guid']}/markup.bcf"].count(b"<Comment ") == 1
+    assert CONTEXT_COLOR.encode() not in membres[f"{topic['guid']}/viewpoint.bcfv"]
+    entree = json.loads((clash_env.work_dir / "bcf-input.json").read_text(encoding="utf-8"))
+    assert entree["schema_version"] == 3
+    assert all("context_guids" not in t for t in entree["topics"])
     assert "snapshots_unavailable" not in res["summary"]["warnings"]
 
 
@@ -97,35 +99,25 @@ def test_cinq_gaines_rayon_1_puis_10(
     row, res = clash_env.run({**p, "group_radius": 10.0}, settings=settings)
     assert row.status == "succeeded", row.error_message
     (topic,) = read(plugin_envs, clash_env)["topics"]
-    objets, _ = views(topic)
+    objets = view(topic)
     gaines = [v for k, v in clash_env.guids["cinq_gaines.ifc"].items() if k.startswith("Gaine")]
     assert set(gaines) <= set(objets["exceptions"])
 
 
-def test_contexte_gris_voisins_seulement(
+def test_aucun_contexte_calcule(
     clash_env: ClashEnv, settings: dict[str, Any], plugin_envs: dict[str, Any]
 ) -> None:
     clash_env.place("contexte.ifc")
     p = {**BASE, "ifc_a": "/data/depot/contexte.ifc"}
-    row, _ = clash_env.run(p, settings=settings)
+    row, res = clash_env.run(p, settings=settings)
     assert row.status == "succeeded", row.error_message
     g = clash_env.guids["contexte.ifc"]
     (topic,) = read(plugin_envs, clash_env)["topics"]
-    _, contexte = views(topic)
-    gris = colored(contexte, CONTEXT_COLOR)
-    assert g["Dalle_proche"] in gris
-    assert g["Poteau_loin"] not in gris and g["Mur1"] not in gris and g["Gaine1"] not in gris
-    assert colored(contexte, "FFE53935") == [g["Mur1"]]
-    # D-18 : la vue 2 ne montre que conflit + contexte coloré (rien sans couleur)
-    assert contexte["default_visibility"] is False
-    visibles = set(colored(contexte, CONTEXT_COLOR)) | set(colored(contexte, "FFE53935"))
-    visibles |= set(colored(contexte, "FF1E88E5"))
-    assert set(contexte["exceptions"]) == visibles
-    row, _ = clash_env.run({**p, "max_context": 0}, settings=settings)
-    assert row.status == "succeeded", row.error_message
-    (topic,) = read(plugin_envs, clash_env)["topics"]
-    _, contexte = views(topic)
-    assert colored(contexte, CONTEXT_COLOR) == []
+    vue = view(topic)
+    assert set(vue["exceptions"]) == {g["Mur1"], g["Gaine1"]}
+    assert g["Dalle_proche"] not in vue["exceptions"]
+    assert colored(vue, CONTEXT_COLOR) == []
+    assert "context" not in [x["name"] for x in res["summary"]["timings"]["stages"]]
 
 
 def _members(path: Path) -> dict[str, bytes]:
@@ -153,7 +145,7 @@ def test_sans_images(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     assert row.status == "succeeded", row.error_message
     noms = _members(clash_env.work_dir / "conflits.bcf").keys()
     assert not [n for n in noms if n.endswith(".png")]
-    assert len([n for n in noms if n.endswith(".bcfv")]) == 2
+    assert len([n for n in noms if n.endswith(".bcfv")]) == 1
 
 
 def test_rendu_impossible(clash_env: ClashEnv, settings: dict[str, Any]) -> None:

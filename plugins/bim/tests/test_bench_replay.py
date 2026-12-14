@@ -27,7 +27,6 @@ BASE: dict[str, Any] = {
 ETAPES = [
     "open",
     "regroup",
-    "context",
     "titles",
     "bcf_doc",
     "triangulate_conflicts",

@@ -23,7 +23,6 @@ from lark.exceptions import LarkError
 from . import render
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
-from .context import context_guids
 from .grouping import build_groups, prepare
 from .naming import DEFAULT_TEMPLATE, incomplete_message, missing_message
 from .params import ClashError, ClashParams, parse_params
@@ -211,26 +210,17 @@ def postprocess(
     progress: Callable[..., None],
     rec: Recorder,
 ) -> int:
-    """Post-traitement après clashes.json : contexte, titres, document, maillages, images, BCF.
+    """Post-traitement après clashes.json : titres, document, maillages, image, BCF.
 
     Partagé avec le banc de rejeu.
     """
-    progress(92, "contexte", force=True)
+    progress(92, "titres", force=True)
 
     def warn(code: str, message: str) -> None:
         warnings.append(code)
         details.append({"code": code, "message": message})
         ctx.log(message)
 
-    with rec.stage("context"):
-        context = context_guids(
-            list(opened.values()),
-            groups,
-            radius=p.context_radius,
-            max_context=p.max_context,
-            threads=threads,
-            warn=warn,
-        )
     with rec.stage("titles"):
         titles: dict[str, str] = {}
         try:
@@ -259,7 +249,6 @@ def postprocess(
             project=p.bcf_project or " ".join(["ifc.clash", *names]),
             author=p.bcf_author,
             created_at=p.created_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            context=context,
             mode=p.mode,
             threshold=p.threshold,
             titles=titles,
@@ -269,25 +258,27 @@ def postprocess(
         progress(93, "rendu des images", force=True)
         try:
             with rec.stage("triangulate_conflicts"):
-                need = {
-                    g
-                    for t in doc["topics"]
-                    for g in (*t["guids_a"], *t["guids_b"], *t["context_guids"])
-                }
+                need = {g for t in doc["topics"] for g in (*t["guids_a"], *t["guids_b"])}
                 meshes = render.harvest(list(opened.values()), need, threads, stats=rec)
             with rec.stage("images"):
                 size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
-                paths, no_geom = render.render_topics(
-                    doc,
-                    meshes,
-                    Path(ctx.work_dir) / "snapshots",
-                    size=size,
-                    progress=lambda i, n: progress(93 + 2.9 * i / max(n, 1), "rendu des images"),
-                    stats=rec,
-                )
-                for t in doc["topics"]:
-                    if t["guid"] in paths:
-                        t["snapshots"] = paths[t["guid"]]
+                n = len(doc["topics"])
+                no_geom: list[str] = []
+                for i, t in enumerate(doc["topics"]):
+                    rel = render.render_topic(
+                        t,
+                        meshes,
+                        Path(ctx.work_dir) / "snapshots",
+                        colors=doc["colors"],
+                        size=size,
+                        stats=rec,
+                    )
+                    if rel:
+                        t["snapshots"] = {"only": rel}
+                    else:
+                        no_geom.append(t["guid"])
+                    progress(93 + 2.9 * (i + 1) / max(n, 1), "rendu des images")
+                no_geom.sort()
                 if no_geom:
                     warn(
                         "snapshots_unavailable",
