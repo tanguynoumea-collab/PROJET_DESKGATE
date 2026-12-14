@@ -20,6 +20,27 @@ runner lancé par la tâche planifiée à l'ouverture de session, `ifc.clash` et
 2.42.5, rappel garanti. Milestone GSD v0.1 « Runner minimal » archivé (`milestones/v0.1-ROADMAP.md`).
 Point ouvert : verrous SQLite au repos (backlog 999.11).
 
+Premier usage réel le 2026-12-09 par un collègue (projet 001-BAJ, 8 IFC d'exécution, CVC de 25 926 éléments) :
+18 paires en 4 h 34, 7 en échec après une détection réussie (6 `memory_limit` à l'étape « contexte » sous 8 Go,
+1 timeout pendant le rendu des images).
+
+## Current Milestone: v0.2 Optimisation du post-traitement ifc.clash
+
+**Goal:** Réduire au maximum le temps et la mémoire d'un job `ifc.clash` après la détection, sans jamais perdre
+une détection réussie.
+
+**Target features:**
+- Durée et pic mémoire de chaque étape d'un job, dans son résumé ; mesure de référence sur un run réel
+- Une seule image par sujet, objets du conflit seuls ; plus de contexte gris ni de point de vue « contexte »
+- Un sujet (Topic BCF) par conflit par défaut
+- Une seule triangulation, limitée aux objets en conflit ; mémoire de détection libérée au plus tôt
+- Rendu rapide des images (triangles hors champ écartés, traitement par lots, plusieurs cœurs)
+- Garde-fous : une image n'échoue jamais un job, budget de temps et plafond d'images
+- Jobs en parallèle et géométrie partagée entre les paires d'un même fichier, retenus sur mesure
+
+**Source :** rapport terrain 001-BAJ du 2026-12-10 et analyse JARVIS
+`.arthemis/reports/retour-001-BAJ-analyse-2026-12-14.md` ; todos `area: exploitation` du 2026-12-14.
+
 ## Requirements
 
 ### Validated
@@ -35,9 +56,10 @@ Point ouvert : verrous SQLite au repos (backlog 999.11).
 
 ### Active
 
-- [ ] Objectifs du prochain milestone à définir par `/gsd:new-milestone` ; candidats : verrous SQLite au
-  repos (999.11), backlog 999.1 à 999.10, v0.2 de la feuille de route produit (droits par plugin, exécuteur
-  `cli`, manifestes).
+- [ ] Optimisation du post-traitement de `ifc.clash` (milestone v0.2) : exigences dans `REQUIREMENTS.md`.
+  Remplace le BCF à deux points de vue de la phase 5.1 (contexte gris abandonné, décision du 2026-12-14).
+- Restent hors de ce milestone : verrous SQLite au repos (999.11), backlog 999.1 à 999.10, droits par plugin,
+  exécuteur `cli`, manifestes (feuille de route produit).
 
 ### Out of Scope
 
@@ -107,6 +129,8 @@ Point ouvert : verrous SQLite au repos (backlog 999.11).
 | Licence MIT | Cohérence avec l'écosystème de l'auteur | ✓ Good |
 | `data` du plugin exposé à n8n (≤ 1 Mio, repli fichier) | Le résultat de `mcp.call` n'atteignait pas n8n (DS-ARCH-1) | ✓ Good (v0.1) |
 | ACC-01 jugé sur un calcul réel complet, pas sur la durée | Décision de l'auteur du 2026-10-21 : la coordination la plus fiable | ✓ Good |
+| Une image par sujet, sans contexte gris ; un sujet par conflit | Décision de l'auteur du 2026-12-14 après 001-BAJ : le contexte faisait tomber les jobs, le regroupement n'était pas maîtrisé | — Pending |
+| Optimisation poussée au maximum, chaque gain prouvé par mesure | Décision de l'auteur du 2026-12-14 : un timeout dû aux images est inacceptable | — Pending |
 
 ## Evolution
 
@@ -126,4 +150,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-27 after v0.1 milestone*
+*Last updated: 2026-12-14 at milestone v0.2 start*

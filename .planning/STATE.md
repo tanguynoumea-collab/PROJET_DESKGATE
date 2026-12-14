@@ -1,11 +1,11 @@
 ---
 gsd_state_version: 1.0
-milestone: v0.1
-milestone_name: Runner minimal
-status: milestone_complete
-stopped_at: Milestone v0.1 archivé, version produit 0.1.0
+milestone: v0.2
+milestone_name: Optimisation du post-traitement ifc.clash
+status: defining_requirements
+stopped_at: Milestone v0.2 ouvert, exigences en cours
 last_updated: "2026-10-27T13:06:37.912Z"
-last_activity: 2026-10-27
+last_activity: 2026-12-14
 progress:
   total_phases: 19
   completed_phases: 9
@@ -18,17 +18,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-27)
+See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** n8n délègue une tâche longue au PC Windows et reprend fiablement quand elle se termine, quel que soit le résultat (succès, échec, délai dépassé, annulation, redémarrage du runner).
-**Current focus:** Planification du prochain milestone (v0.1 livré, 0.1.0)
+**Current focus:** Milestone v0.2 : optimisation du post-traitement ifc.clash
 
 ## Current Position
 
-Phase: aucune (milestone v0.1 terminé)
+Phase: Not started (defining requirements)
 Plan: —
-Status: Milestone v0.1 archivé ; prochain : /gsd:new-milestone
-Last activity: 2026-10-27
+Status: Defining requirements
+Last activity: 2026-12-14 — Milestone v0.2 started
 
 Progress: [██████████] 100%
 
