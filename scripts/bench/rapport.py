@@ -253,6 +253,10 @@ def load_pair(out: Path, pair: dict[str, Any], state: dict[str, Any]) -> dict[st
         "clashes": counts.get("clashes"),
         "groups": counts.get("groups"),
         "bcf_topics": summary.get("bcf_topics"),
+        "snapshots": summary.get("snapshots")
+        if isinstance(summary.get("snapshots"), dict)
+        else None,
+        "warnings": sorted({str(w) for w in summary.get("warnings") or []}),
         "ifcopenshell": summary.get("ifcopenshell"),
         "counters": timings.get("counters") or {},
         "derived": timings.get("derived") or {},
@@ -401,6 +405,15 @@ def table(headers: list[str], rows: list[list[Any]]) -> str:
 
 def render_pair(p: dict[str, Any]) -> list[str]:
     out = [f"### {p['label']}", "", f"Statut : {p['status']}."]
+    snap = p.get("snapshots")
+    if snap:
+        out.append(
+            f"Images : demandées {snap.get('requested')}, rendues {snap.get('rendered')}, "
+            f"sans géométrie {snap.get('no_geometry')}, en erreur {snap.get('failed')}, "
+            f"plafond {snap.get('capped')}, budget {snap.get('over_budget')}."
+        )
+    if p.get("warnings"):
+        out.append(f"Avertissements : {', '.join(p['warnings'])}.")
     if p["fatal_stage"]:
         out.append(f"étape fatale : {p['fatal_stage']}")
     if not p["stages"]:

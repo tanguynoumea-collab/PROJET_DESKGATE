@@ -34,7 +34,15 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEFAULT_MEMORY_MB = 24576
 DEFAULT_TIMEOUT_S = 10800
-POST_STAGES = ("context", "titles", "bcf_doc", "triangulate_conflicts", "images", "bcf_write")
+POST_STAGES = (
+    "context",
+    "titles",
+    "bcf_doc",
+    "triangulate_conflicts",
+    "release_ifc",
+    "images",
+    "bcf_write",
+)
 REPLAY_MAX_S = 1200.0
 SEPARATORS = re.compile(r"[^A-Za-z0-9À-ÿ]+")
 
@@ -269,14 +277,47 @@ def run_driver(cmd: list[str], limit_s: float) -> None:
 # --------------------------------------------------------------------------------------- mesurer
 
 
+def parse_param(item: str) -> tuple[str, Any]:
+    """`CLE=VALEUR` : la valeur est du JSON, sinon le texte brut."""
+    key, sep, raw = item.partition("=")
+    if not sep or not key.strip():
+        raise ValueError("--param attend CLE=VALEUR")
+    try:
+        value: Any = json.loads(raw)
+    except json.JSONDecodeError:
+        value = raw
+    return key.strip(), value
+
+
+def apply_overrides(params: dict[str, Any], items: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Copie des paramètres avec les valeurs imposées ; l'entrée n'est pas modifiée."""
+    out = dict(params)
+    out.update(items)
+    return out
+
+
+def run_settings(settings: dict[str, Any], bcf_exe: str | None) -> dict[str, Any]:
+    """Copie des réglages, avec l'exécutable `deskgate-bcf` remplacé si demandé."""
+    out = dict(settings)
+    if bcf_exe:
+        out["bcf_executable"] = bcf_exe
+    return out
+
+
 def mesurer(args: argparse.Namespace) -> int:
     out = Path(args.out)
+    try:
+        overrides = [parse_param(x) for x in args.param]
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     jeu = read_json(out / "jeu.json")
     if not isinstance(jeu, dict):
         print("jeu.json absent : lancer d'abord inventaire", file=sys.stderr)
         return 2
     budget = Budget(out / "campagne-etat.json", "t_debut", args.budget_h)
     state = budget.state
+    state["params_imposes"] = dict(overrides)
     runs = [(p, n) for p in jeu["paires"] for n in range(1, args.passes + 1)]
     ids = [f"{p['label']}/pass-{n}" for p, n in runs]
     state["fait"] = [i for i in ids if (out / "runs" / i / "run.json").is_file()]
@@ -294,8 +335,8 @@ def mesurer(args: argparse.Namespace) -> int:
             continue
         timeout = min(float(args.timeout_s), left)
         base = out / "runs" / pair["label"]
-        write_json(base / "params.json", pair["params"])
-        write_json(base / "settings.json", pair["settings"])
+        write_json(base / "params.json", apply_overrides(pair["params"], overrides))
+        write_json(base / "settings.json", run_settings(pair["settings"], args.bcf_exe))
         if run_dir.exists():
             shutil.rmtree(run_dir)
         cmd = [
@@ -336,7 +377,7 @@ def mesurer(args: argparse.Namespace) -> int:
 
 
 def post_seconds(work: Path) -> float | None:
-    """Somme des durées des étapes `context` à `bcf_write`, depuis result.json ou stages.jsonl."""
+    """Somme des durées des étapes `POST_STAGES`, lue dans result.json ou stages.jsonl."""
     res = read_json(work / "result.json")
     total = 0.0
     found = False
@@ -526,6 +567,14 @@ def build_parser() -> argparse.ArgumentParser:
     mes.add_argument("--timeout-s", type=float, default=DEFAULT_TIMEOUT_S)
     mes.add_argument("--passes", type=int, default=1)
     mes.add_argument("--budget-h", type=float, default=6)
+    mes.add_argument(
+        "--param",
+        action="append",
+        default=[],
+        metavar="CLE=VALEUR",
+        help="paramètre imposé à toutes les paires (valeur JSON)",
+    )
+    mes.add_argument("--bcf-exe")
     ban = sub.add_parser("banc", help="rejeu du post-traitement et coût d'écriture du BCF")
     ban.add_argument("--out", required=True)
     ban.add_argument("--python", required=True)

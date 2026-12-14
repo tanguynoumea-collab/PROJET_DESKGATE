@@ -327,3 +327,26 @@ def test_vocabulaire_couvre_le_gabarit(camp: Path) -> None:
     md = re.sub(r"paire-\d+", "", md)
     words = {w.lower() for w in WORD.findall(md)}
     assert words - set(anonymat.VOCABULAIRE_RAPPORT) == set()
+
+
+def test_images_et_avertissements_par_paire(camp: Path, tmp_path: Path) -> None:
+    run_dir = camp / "runs" / "paire-01" / "pass-1"
+    res = json.loads((run_dir / "work" / "result.json").read_text(encoding="utf-8"))
+    res["summary"]["snapshots"] = {
+        "requested": 10,
+        "rendered": 6,
+        "no_geometry": 1,
+        "failed": 1,
+        "capped": 0,
+        "over_budget": 2,
+    }
+    res["summary"]["warnings"] = ["snapshots_budget_exceeded", "snapshots_budget_exceeded"]
+    _write(run_dir / "work" / "result.json", res)
+    dest = tmp_path / "rapport"
+    assert _rapport(camp, dest).returncode == 0
+    md = _md(dest)
+    assert "Images : demandées 10, rendues 6" in md
+    assert md.count("snapshots_budget_exceeded") == 1
+    pair = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["pairs"][0]
+    assert pair["snapshots"]["over_budget"] == 2
+    assert pair["warnings"] == ["snapshots_budget_exceeded"]

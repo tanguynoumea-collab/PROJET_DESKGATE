@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -161,3 +163,60 @@ def test_sortie_standard_sans_nom(monde: dict[str, Path]) -> None:
     out = (r.stdout + r.stderr).lower()
     for name in (HEAVY_NAME, OTHER_NAME, "zorglub", "quenelle", "dupont"):
         assert name.lower() not in out
+
+
+def _campagne() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("bench_campagne", CAMPAGNE)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_param_cle_valeur_json() -> None:
+    mod = _campagne()
+    assert mod.parse_param("group_radius=0") == ("group_radius", 0)
+    assert mod.parse_param("snapshots=false") == ("snapshots", False)
+    assert mod.parse_param("snapshot_budget_s=null") == ("snapshot_budget_s", None)
+    assert mod.parse_param("x=abc") == ("x", "abc")
+
+
+@pytest.mark.parametrize("item", ["sans_egal", "=1"])
+def test_param_mal_forme(item: str) -> None:
+    with pytest.raises(ValueError, match="CLE=VALEUR"):
+        _campagne().parse_param(item)
+
+
+def test_apply_overrides() -> None:
+    mod = _campagne()
+    base = {"group_radius": 2, "mode": "hard"}
+    assert mod.apply_overrides(base, [("group_radius", 0)]) == {"group_radius": 0, "mode": "hard"}
+    assert base == {"group_radius": 2, "mode": "hard"}
+
+
+def test_run_settings() -> None:
+    mod = _campagne()
+    assert mod.run_settings({"bcf_executable": "a"}, "b")["bcf_executable"] == "b"
+    assert mod.run_settings({"bcf_executable": "a"}, None) == {"bcf_executable": "a"}
+
+
+def test_mesurer_param_cli(monde: dict[str, Path]) -> None:
+    _inventaire(monde)
+    cmd = [sys.executable, str(CAMPAGNE), "mesurer", "--out", str(monde["out"]), "--python", "x"]
+    mauvais = subprocess.run(
+        [*cmd, "--budget-h", "0", "--param", "sans_egal"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert mauvais.returncode == 2
+    bon = subprocess.run(
+        [*cmd, "--budget-h", "0", "--param", "group_radius=0"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bon.returncode == 0
+    etat = json.loads((monde["out"] / "campagne-etat.json").read_text(encoding="utf-8"))
+    assert etat["params_imposes"] == {"group_radius": 0}
