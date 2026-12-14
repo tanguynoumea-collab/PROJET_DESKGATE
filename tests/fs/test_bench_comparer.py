@@ -357,3 +357,168 @@ def test_frontiere_options(tmp_path: Path) -> None:
     r, dest = _run(tmp_path, _avant(), _apres())
     assert r.returncode == 0, r.stderr
     assert "Frontière" not in _md(dest)
+
+
+# ------------------------------------------------------------------ règle du moteur (09-02)
+
+
+def _banc(erreurs: int | None = 0) -> dict[str, Any]:
+    oracle: dict[str, Any] = {
+        "painter": {"sujets": 10, "echantillons": 20000, "exclus": 12, "erreurs": 1099}
+    }
+    if erreurs is not None:
+        oracle["zbuffer"] = {"sujets": 10, "echantillons": 20000, "exclus": 12, "erreurs": erreurs}
+    return {
+        "schema": 1,
+        "oracle": oracle,
+        "decisions": {"render_workers": {"defaut": 8, "verdict": "fixé"}},
+    }
+
+
+def _serie_moteur(
+    images_s: float | None = 20.0,
+    pic: int | None = 5000,
+    counters: dict[str, Any] | None = None,
+    labels: tuple[str, ...] = ("paire-01", "paire-02"),
+    **overrides: float | None,
+) -> dict[str, Any]:
+    pairs = []
+    for lab in labels:
+        s = overrides.get(lab, images_s)
+        stages = [] if s is None else [_stage("images", s, 3000)]
+        pairs.append(_pair(lab, 5, stages, peak_job_mb=pic, counters=counters or {}))
+    return _report(pairs)
+
+
+def _run_moteur(
+    tmp_path: Path, temoin: Any, essai: Any, banc: Any, *extra: str
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", temoin)),
+        "--apres",
+        f"serie-e={_write(tmp_path / 'essai.json', essai)}",
+        "--dest",
+        str(dest),
+        "--moteur",
+        "serie-e",
+        "--banc",
+        str(_write(tmp_path / "banc.json", banc)),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def _moteur(dest: Path) -> dict[str, Any]:
+    data = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))
+    return data["decisions"]["moteur"]
+
+
+def test_moteur_zbuffer_retenu(tmp_path: Path) -> None:
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), _serie_moteur(40.0, pic=6000), _banc())
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "Moteur de rendu : z-buffer retenu (3 critères tenus)." in md
+    assert "## Moteur de rendu (phase 9)" in md
+    assert "Oracle : z-buffer 0 erreur(s) sur 20000 échantillons (10 sujets, 12 exclus)" in md
+    assert _moteur(dest)["verdict"] == "zbuffer"
+
+
+def test_moteur_a_corriger(tmp_path: Path) -> None:
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), _serie_moteur(40.0), _banc(3))
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "à corriger"
+    assert d["motif"].startswith("critère 1 :")
+    assert "Moteur de rendu : z-buffer à corriger (" in _md(dest)
+
+
+def test_moteur_peintre_temps(tmp_path: Path) -> None:
+    essai = _serie_moteur(40.0, **{"paire-02": 60.0})
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), essai, _banc())
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "painter"
+    assert d["motif"].startswith("critère 2 :")
+    assert "paire-02" in d["motif"]
+    assert "Moteur de rendu : peintre retenu (" in _md(dest)
+
+
+def test_moteur_peintre_pic(tmp_path: Path) -> None:
+    r, dest = _run_moteur(
+        tmp_path, _serie_moteur(100.0, pic=5000), _serie_moteur(40.0, pic=7000), _banc()
+    )
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "painter"
+    assert d["motif"].startswith("critère 3 :")
+    r, dest = _run_moteur(
+        tmp_path, _serie_moteur(100.0, pic=9000), _serie_moteur(40.0, pic=9000), _banc()
+    )
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "painter"
+    assert d["motif"].startswith("critère 3 :")
+
+
+def test_moteur_premier_critere(tmp_path: Path) -> None:
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), _serie_moteur(90.0, pic=9000), _banc(2))
+    assert r.returncode == 0, r.stderr
+    assert _moteur(dest)["motif"].startswith("critère 1 :")
+
+
+def test_moteur_indetermine(tmp_path: Path) -> None:
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), _serie_moteur(40.0), _banc(None))
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "indéterminé"
+    assert d["motif"] == "critère 1 : valeur absente"
+    essai = _serie_moteur(40.0, **{"paire-02": None})
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), essai, _banc())
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "indéterminé"
+    assert d["motif"] == "critère 2 : valeur absente (paire-02)"
+    essai = _serie_moteur(40.0, labels=("paire-09",))
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), essai, _banc())
+    assert r.returncode == 0, r.stderr
+    d = _moteur(dest)
+    assert d["verdict"] == "indéterminé"
+    assert d["motif"] == "aucune paire mesurée dans les deux séries"
+    assert "Moteur de rendu : indéterminé (" in _md(dest)
+
+
+def test_moteur_elimination(tmp_path: Path) -> None:
+    compteurs = {"images_triangles": 1000, "images_triangles_culled": 30}
+    r, dest = _run_moteur(
+        tmp_path, _serie_moteur(100.0), _serie_moteur(40.0, counters=compteurs), _banc()
+    )
+    assert r.returncode == 0, r.stderr
+    assert "Triangles écartés avant dessin : 3.0 %" in _md(dest)
+    r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), _serie_moteur(40.0), _banc())
+    assert r.returncode == 0, r.stderr
+    assert "Triangles écartés avant dessin" not in _md(dest)
+
+
+def test_moteur_options(tmp_path: Path) -> None:
+    temoin, essai = _serie_moteur(100.0), _serie_moteur(40.0)
+    r, dest = _run_moteur(tmp_path, temoin, essai, _banc(), "--moteur", "inconnue")
+    assert r.returncode == 2
+    assert not Path(f"{dest}.md").exists()
+    base = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(tmp_path / "avant.json"),
+        "--apres",
+        f"serie-e={tmp_path / 'essai.json'}",
+        "--dest",
+        str(tmp_path / "sans"),
+    ]
+    sans_banc = [*base, "--moteur", "serie-e", "--banc", str(tmp_path / "absent.json")]
+    assert subprocess.run(sans_banc, capture_output=True, text=True, check=False).returncode == 2
+    sans_moteur = [*base, "--banc", str(tmp_path / "banc.json")]
+    assert subprocess.run(sans_moteur, capture_output=True, text=True, check=False).returncode == 2
