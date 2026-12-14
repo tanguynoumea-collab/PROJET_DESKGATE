@@ -92,6 +92,23 @@ Syntaxe de sélecteur d'IfcOpenShell. Exemples :
 Un sélecteur invalide donne `invalid_selector`. Un sélecteur qui ne retient aucun élément avec
 géométrie n'est pas une erreur : un avertissement `selection_a_empty` ou `selection_b_empty` est ajouté.
 
+## Réglages de capacité
+
+Posés dans les `settings` de la capacité, jamais dans les paramètres de la tâche.
+
+| Réglage | Type | Défaut | Rôle |
+|---|---|---|---|
+| `detection_process` | `"inline"` ou `"child"` | `"inline"` | Détection et préparation dans un sous-processus qui meurt avant le rendu ; décision mesurée en phase 8 |
+| `keep_meshes` | booléen | `false` | Garde le magasin `meshes/` du dossier de tâche, pour les bancs |
+| `detection_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (mode `child` seulement) |
+| `threads` | entier | min(4, CPU) | Threads de calcul de la géométrie, si le paramètre `threads` est absent |
+| `snapshot_size` | `[largeur, hauteur]` | `[800, 450]` | Taille des images |
+| `timings_sampler_hz` | nombre | `10` | Fréquence de l'échantillonneur mémoire (0 = sans, maximum 50) |
+| `bcf_executable` | chemin absolu | obligatoire avec `bcf` | Exécutable `deskgate-bcf` |
+| `data_max_bytes` | entier | taille du rappel | Seuil au-delà duquel les paires partent dans l'artefact |
+
+Un réglage invalide donne l'erreur `invalid_settings`.
+
 ## Sortie
 
 - `summary` : `clashes`, `groups`, `truncated` (vrai seulement si le plafond `max_clashes` est atteint),
@@ -109,14 +126,19 @@ géométrie n'est pas une erreur : un avertissement `selection_a_empty` ou `sele
 - `summary.timings` (schéma 1) : mesure par étape, ajoutée au résumé ; jamais dans `data` ni dans
   `clashes.json`. `stages` liste dans l'ordre réel les étapes exécutées (`open`, `tree_init`, `select_a`,
   `triangulate_a`, `select_b`, `triangulate_b`, `detect`, `release_detection`, `prepare`, `write_clashes`,
-  `titles`, `bcf_doc`, `triangulate_conflicts`, `release_ifc`, `images`, `bcf_write`, `finalize`) ; une étape absente n'a pas
-  tourné. Champs d'étape : `seconds`, `cpu_s` (GetProcessTimes), `job_cpu_s`, `commit_start_mb`,
+  `titles`, `bcf_doc`, `triangulate_conflicts`, `release_ifc`, `images`, `bcf_write`, `finalize`) en mode `inline` ; en mode
+  `child`, les étapes de `open` à `triangulate_conflicts` sont mesurées dans le sous-processus (lignes
+  `stages.jsonl` marquées `"proc": "detection"`) et `release_ifc` disparaît (la fin du sous-processus rend la
+  mémoire) ; une étape absente n'a pas tourné. Champs d'étape : `seconds`, `cpu_s` (GetProcessTimes), `job_cpu_s`, `commit_start_mb`,
   `commit_end_mb`, `job_peak_mb`, `peak_mb`, `peak_exact`, `samples`, `sample_gap_max_s`,
   `sampler_blind`, `error`. La mémoire est la mémoire **engagée** en Mio (jamais le working set) ;
   `peak_exact` faux signifie que `peak_mb` est un minorant ; `job_scope: "immediate"` (le Job lu peut
   être celui du lanceur du venv). `counters` : `images`, `meshes`, `images_project_s`, `images_draw_s`,
-  `images_png_s`, `bcf_topics`, `bcf_serialize_s`, `bcf_subprocess_s` ; `derived` : `image_ms`,
-  `bcf_ms_per_topic`. Les valeurs ne sont pas déterministes.
+  `images_png_s`, `bcf_topics`, `bcf_serialize_s`, `bcf_subprocess_s`, `conflict_elements`,
+  `mesh_duplicates`, `triangulate_iterators`, `mesh_vertices`, `mesh_triangles`, `mesh_store_bytes`,
+  `detection_process_s`, `detection_overhead_s`, `detection_start_commit_mb`, `detection_peak_commit_mb` ; `derived` : `image_ms`,
+  `bcf_ms_per_topic`. Les valeurs ne sont pas déterministes. En mode `child`, `peak_job_mb` lu par le plugin est un maximum
+  par processus (Job du lanceur du venv) : le pic du Job qui fait foi est celui du runner ou du pilote de banc.
 - `stages.jsonl` (dossier de la tâche, non déclaré comme artefact) : lignes `begin`, `end` et `close`
   écrites pendant le job ; un job en échec le garde, avec l'étape fatale (`error: true`), et `job.log`
   reçoit une ligne `timings:`. Réglage de capacité facultatif `timings_sampler_hz` (défaut 10,
@@ -128,11 +150,22 @@ Avertissements possibles : `clashes_truncated`, `data_pairs_omitted`, `data_grou
 `params_obsolete`, `bcf_skipped_no_clash`. `snapshots_unavailable` couvre « sans géométrie » et « erreur de
 préparation ou de rendu, manque de mémoire compris » : aucune erreur d'image ne fait échouer le job.
 
+## Magasin de maillages
+
+Les objets en conflit sont triangulés une seule fois, puis écrits dans le dossier `meshes/` de la tâche
+(format `docs/contrats/deskgate-meshes-v1.md`). Le magasin n'est jamais un artefact : il est effacé en fin
+de job, sauf avec `keep_meshes`. Le mode `child` laisse aussi des fichiers de travail `detect-*.json` (non
+déclarés).
+
 ## Déterminisme et limites
 
 Mêmes entrées, même binaire, même machine : mêmes images tant que le budget `snapshot_budget_s` n'est pas
-atteint ; au-delà, l'ensemble des sujets imagés dépend de la vitesse de la machine. Limite : un plantage
-natif d'IfcOpenShell pendant la préparation reste fatal (isolation en processus prévue en phase 9).
+atteint ; au-delà, l'ensemble des sujets imagés dépend de la vitesse de la machine. En mode `child`, un
+plantage natif pendant la détection donne `detection_failed` ; après le point de reprise, `clashes.json` et
+le BCF sont livrés et les sujets partent sans image ; ses étapes manquent alors dans `summary.timings` (son
+résumé n'est jamais écrit), seules les lignes déjà écrites dans `stages.jsonl` en gardent la trace. En mode
+`inline`, un plantage natif reste fatal. Les images sont rendues depuis le magasin (float32 relatif) : elles
+peuvent différer d'un pixel de celles de la phase 7 ; deux exécutions donnent les mêmes octets.
 
 ## Conventions BCF
 
@@ -155,6 +188,8 @@ GlobalId de son `IfcProject`. Les caméras sont en coordonnées monde IFC. Les i
 | `ifc_not_found` | Fichier IFC introuvable |
 | `ifc_unreadable` | Fichier IFC illisible |
 | `invalid_selector` | Sélecteur invalide |
+| `invalid_settings` | Réglage de capacité invalide |
+| `detection_failed` | Sous-processus de détection interrompu avant son résultat ; requalifié `memory_limit` par le runner si le plafond est atteint |
 | `memory` | Mémoire insuffisante pendant le calcul |
 | `bcf_unavailable` | `settings.bcf_executable` absent, relatif ou inexistant |
 | `bcf_contract_error` | Document refusé par `deskgate-bcf` (code 2) |
