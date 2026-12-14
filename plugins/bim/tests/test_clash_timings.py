@@ -28,16 +28,18 @@ ORDRE = [
     "select_b",
     "triangulate_b",
     "detect",
+    "release_detection",
     "prepare",
     "write_clashes",
     "titles",
     "bcf_doc",
     "triangulate_conflicts",
+    "release_ifc",
     "images",
     "bcf_write",
     "finalize",
 ]
-POST = ["titles", "bcf_doc", "triangulate_conflicts", "images", "bcf_write"]
+POST = ["titles", "bcf_doc", "triangulate_conflicts", "release_ifc", "images", "bcf_write"]
 V010_SUMMARY_KEYS = {
     "clashes",
     "groups",
@@ -102,18 +104,27 @@ def test_etapes_dans_l_ordre(clash_env: ClashEnv, settings: dict[str, Any]) -> N
 @pytest.mark.parametrize(
     ("scene", "extra", "absent", "present"),
     [
-        ("mur_gaine.ifc", {"bcf": False}, POST, []),
+        ("mur_gaine.ifc", {"bcf": False}, [x for x in POST if x != "release_ifc"], ["release_ifc"]),
         (
             "mur_gaine.ifc",
             {"snapshots": False},
             ["triangulate_conflicts", "images"],
-            ["bcf_write"],
+            ["bcf_write", "release_ifc"],
         ),
         (
             "poutre_tuyau.ifc",
             {"selector_a": "IfcBeam", "selector_b": "IfcPipeSegment"},
-            POST,
-            ["open", "tree_init", "detect", "prepare", "write_clashes", "finalize"],
+            [x for x in POST if x != "release_ifc"],
+            [
+                "open",
+                "tree_init",
+                "detect",
+                "release_detection",
+                "prepare",
+                "write_clashes",
+                "release_ifc",
+                "finalize",
+            ],
         ),
     ],
 )
@@ -131,6 +142,7 @@ def test_etapes_absentes(
     noms = names(res["summary"]["timings"])
     assert not set(absent) & set(noms)
     assert set(present) <= set(noms)
+    assert noms.count("release_ifc") == 1
 
 
 def test_echec_garde_stages_jsonl(clash_env: ClashEnv) -> None:

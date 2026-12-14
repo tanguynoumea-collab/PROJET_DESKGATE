@@ -30,6 +30,7 @@ ETAPES = [
     "titles",
     "bcf_doc",
     "triangulate_conflicts",
+    "release_ifc",
     "images",
     "bcf_write",
 ]

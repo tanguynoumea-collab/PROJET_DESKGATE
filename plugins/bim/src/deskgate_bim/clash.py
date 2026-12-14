@@ -169,6 +169,25 @@ class DeskgateClasher(ifcclash.Clasher):
                 }
                 for r in results
             }
+        del results, a, b
+
+
+def release_detection(clasher: DeskgateClasher, clash_set: dict[str, Any]) -> None:
+    """Libère l'arbre de détection, les groupes d'entités et les références IFC du clash_set."""
+    clasher.tree = None
+    for group in clasher.groups.values():
+        group["elements"].clear()
+    clasher.groups.clear()
+    for side in ("a", "b"):
+        for src in clash_set.get(side) or []:
+            src.pop("ifc", None)
+    gc.collect()
+
+
+def release_ifc(opened: dict[str, Any]) -> None:
+    """Libère les fichiers IFC ouverts (titres et maillages sont prêts)."""
+    opened.clear()
+    gc.collect()
 
 
 def _open(path: str) -> Any:
@@ -219,6 +238,7 @@ def _render_snapshots(
     """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
     topics = doc["topics"]
     requested = len(topics)
+    released = False
     by_guid = {t["guid"]: t for t in topics}
     capped: list[str] = []
     got = snapshots.Harvest()
@@ -229,14 +249,15 @@ def _render_snapshots(
         elements = {t["guid"]: [*t["guids_a"], *t["guids_b"]] for t in topics}
         deadline = None if p.snapshot_budget_s is None else time.monotonic() + p.snapshot_budget_s
         with rec.stage("triangulate_conflicts"):
-            files = list(opened.values())
             got = snapshots.harvest_ordered(
                 chosen,
                 elements,
-                lambda gs: render.harvest(files, gs, threads, stats=rec),
+                lambda gs: render.harvest(list(opened.values()), gs, threads, stats=rec),
                 deadline=deadline,
             )
-        # release_ifc (07-07)
+        released = True
+        with rec.stage("release_ifc"):
+            release_ifc(opened)
         over = set(got.over_budget)
         ready: list[str] = []
         for g in chosen:
@@ -303,6 +324,9 @@ def _render_snapshots(
     except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
         got.meshes.clear()
         gc.collect()
+        if not released:
+            with rec.stage("release_ifc"):
+                release_ifc(opened)
         done = sum(1 for t in topics if "snapshots" in t)
         warn(
             "snapshots_unavailable",
@@ -376,7 +400,10 @@ def postprocess(
             header_files=refs or None,
         )
     snap = dict.fromkeys(SNAPSHOT_KEYS, 0)
-    if p.snapshots:
+    if not p.snapshots:
+        with rec.stage("release_ifc"):
+            release_ifc(opened)
+    else:
         progress(93, "rendu des images", force=True)
         snap = _render_snapshots(p, ctx, opened, threads, doc, groups, warn, progress, rec)
     if report is not None:
@@ -411,6 +438,8 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
         ),
     }
     clasher.process_clash_set(clash_set)
+    with rec.stage("release_detection"):
+        release_detection(clasher, clash_set)
 
     warnings: list[str] = []
     details: list[dict[str, Any]] = []
@@ -477,6 +506,9 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
         ctx.artifact(str(out), "clashes")
     bcf_topics = 0
     snap: dict[str, Any] = {}
+    if not (p.bcf and groups):
+        with rec.stage("release_ifc"):
+            release_ifc(clasher.opened)
     if p.bcf:
         if not groups:
             warnings.append("bcf_skipped_no_clash")
