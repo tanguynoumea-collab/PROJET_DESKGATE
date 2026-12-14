@@ -198,6 +198,35 @@ def test_compteurs(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
         assert c[k] >= 0
     assert t["derived"]["image_ms"] > 0
     assert t["derived"]["bcf_ms_per_topic"] > 0
+    assert c["conflict_elements"] == c["meshes"]
+    assert c["mesh_duplicates"] == 0
+    assert c["triangulate_iterators"] >= 1
+    assert c["mesh_vertices"] > 0 and c["mesh_triangles"] > 0 and c["mesh_store_bytes"] > 0
+    stage = next(x for x in t["stages"] if x["name"] == "triangulate_conflicts")
+    assert stage["calls"] == 1
+    assert not (clash_env.work_dir / "meshes").exists()
+
+
+def test_keep_meshes(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run(
+        {**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"},
+        settings={**settings, "keep_meshes": True},
+    )
+    assert row.status == "succeeded", row.error_message
+    manifest = json.loads((clash_env.work_dir / "meshes" / "manifest.json").read_text("utf-8"))
+    assert manifest["complete"] is True
+    assert manifest["elements"] == res["summary"]["timings"]["counters"]["conflict_elements"]
+
+
+def test_keep_meshes_invalide(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, _ = clash_env.run(
+        {**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"},
+        settings={**settings, "keep_meshes": "oui"},
+    )
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("invalid_settings : ")
 
 
 def test_deterministe_hors_timings(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
@@ -206,10 +235,14 @@ def test_deterministe_hors_timings(clash_env: ClashEnv, settings: dict[str, Any]
     row, r1 = clash_env.run(p, settings=settings)
     assert row.status == "succeeded", row.error_message
     c1 = (clash_env.work_dir / "clashes.json").read_bytes()
+    png1 = {f.name: f.read_bytes() for f in (clash_env.work_dir / "snapshots").glob("*.png")}
+    assert png1
     b1 = (clash_env.work_dir / "bcf-input.json").read_bytes()
     row, r2 = clash_env.run(p, settings=settings)
     assert row.status == "succeeded", row.error_message
     assert r1["data"] == r2["data"]
     assert c1 == (clash_env.work_dir / "clashes.json").read_bytes()
     assert b1 == (clash_env.work_dir / "bcf-input.json").read_bytes()
+    png2 = {f.name: f.read_bytes() for f in (clash_env.work_dir / "snapshots").glob("*.png")}
+    assert png1 == png2
     assert "timings" in r1["summary"] and "timings" in r2["summary"]

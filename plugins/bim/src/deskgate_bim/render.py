@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import math
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -13,7 +14,8 @@ import numpy as np
 
 from . import snapshots
 
-# Sommets float64 monde (n, 3), faces int32 (m, 3). Jamais de simple précision (0,25 m perdus).
+# Sommets float64 monde (n, 3) reçus du magasin (float32 relatif à une origine float64 sur disque,
+# jamais float32 absolu : 0,25 m perdus), faces int32 (m, 3).
 Mesh = tuple[np.ndarray, np.ndarray]
 RGBA = tuple[int, int, int, int]
 
@@ -26,45 +28,6 @@ class _Stats(Protocol):
     def add(self, counter: str, seconds: float) -> None: ...
 
     def count(self, counter: str, n: int = 1) -> None: ...
-
-
-def harvest(
-    ifc_files: list[Any], guids: set[str], threads: int, *, stats: _Stats | None = None
-) -> dict[str, Mesh]:
-    """Maillages en coordonnées monde des éléments demandés, premier fichier gagnant."""
-    import ifcopenshell.geom
-
-    store: dict[str, Mesh] = {}
-    for f in ifc_files:
-        els = []
-        for g in sorted(guids):
-            if g in store:
-                continue
-            try:
-                e = f.by_guid(g)
-            except RuntimeError:
-                continue
-            if getattr(e, "Representation", None):
-                els.append(e)
-        if not els:
-            continue
-        settings = ifcopenshell.geom.settings()
-        settings.set("use-world-coords", True)
-        it = ifcopenshell.geom.iterator(settings, f, max(1, int(threads)), include=els)
-        if not it.initialize():
-            continue
-        while True:
-            shape = it.get()
-            geo = shape.geometry
-            store[shape.guid] = (
-                np.array(geo.verts, dtype=np.float64).reshape(-1, 3),
-                np.array(geo.faces, dtype=np.int32).reshape(-1, 3),
-            )
-            if not it.next():
-                break
-    if stats is not None:
-        stats.count("meshes", len(store))
-    return store
 
 
 def argb_to_rgba(argb: str) -> RGBA:
@@ -215,7 +178,7 @@ def render_view(
 
 def render_topic(
     topic: dict[str, Any],
-    meshes: dict[str, Mesh],
+    meshes: Mapping[str, Mesh],
     out_dir: Path,
     *,
     colors: dict[str, str],

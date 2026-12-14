@@ -9,8 +9,9 @@ import logging
 import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ import ifcopenshell.util.selector as sel
 from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
-from . import render, snapshots
+from . import meshstore, render, snapshots, triangulate
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
@@ -224,40 +225,95 @@ def _head(guids: Any) -> str:
     return ", ".join(sorted(guids)[: snapshots.LIST_HEAD])
 
 
-def _render_snapshots(
+def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """Réglages de capacité propres au post-traitement ; `keep_meshes` garde le magasin."""
+    keep_meshes = settings.get("keep_meshes", False)
+    if not isinstance(keep_meshes, bool):
+        raise ClashError(
+            "invalid_settings", "Réglage keep_meshes invalide : true ou false attendu."
+        )
+    return {"keep_meshes": keep_meshes}
+
+
+@dataclass
+class Prepared:
+    """Résultat de la triangulation unique : sujets retenus, plafonnés, maillages écrits."""
+
+    chosen: list[str]
+    capped: list[str]
+    got: snapshots.Harvest
+    budget_used_s: float
+    store_dir: Path
+
+
+def _plan(p: ClashParams, groups: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    order = snapshots.priority(groups, p.mode, p.threshold)
+    return snapshots.select(order, p.max_snapshots)
+
+
+def triangulate_phase(
     p: ClashParams,
     ctx: Any,
     opened: dict[str, Any],
     threads: int,
     doc: dict[str, Any],
     groups: list[dict[str, Any]],
-    warn: Callable[[str, str], None],
-    progress: Callable[..., None],
     rec: Recorder,
-) -> dict[str, int]:
-    """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
-    topics = doc["topics"]
-    requested = len(topics)
-    released = False
-    by_guid = {t["guid"]: t for t in topics}
-    capped: list[str] = []
-    got = snapshots.Harvest()
-    out = snapshots.Outcome()
+) -> Prepared:
+    """Triangule une seule fois les objets en conflit, par lots croissants, vers le magasin."""
+    chosen, capped = _plan(p, groups)
+    elements = {t["guid"]: [*t["guids_a"], *t["guids_b"]] for t in doc["topics"]}
+    t0 = time.monotonic()
+    deadline = None if p.snapshot_budget_s is None else t0 + p.snapshot_budget_s
+    store_dir = Path(ctx.work_dir) / meshstore.STORE_DIR
+    writer = meshstore.MeshStoreWriter(
+        store_dir,
+        ifcopenshell_version=ifcopenshell.version,
+        geometry_settings=triangulate.GEOMETRY_SETTINGS,
+    )
+    files = list(opened.values())
     try:
-        order = snapshots.priority(groups, p.mode, p.threshold)
-        chosen, capped = snapshots.select(order, p.max_snapshots)
-        elements = {t["guid"]: [*t["guids_a"], *t["guids_b"]] for t in topics}
-        deadline = None if p.snapshot_budget_s is None else time.monotonic() + p.snapshot_budget_s
         with rec.stage("triangulate_conflicts"):
             got = snapshots.harvest_ordered(
                 chosen,
                 elements,
-                lambda gs: render.harvest(list(opened.values()), gs, threads, stats=rec),
+                lambda gs: triangulate.triangulate_batch(
+                    files, gs, writer, threads, deadline=deadline, stats=rec
+                ),
                 deadline=deadline,
+                growth=snapshots.HARVEST_GROWTH,
             )
-        released = True
-        with rec.stage("release_ifc"):
-            release_ifc(opened)
+            writer.close(complete=not got.over_budget and not got.breaker)
+    except BaseException:
+        writer.abort()
+        raise
+    rec.count("conflict_elements", len({e for g in chosen for e in elements[g]}))
+    rec.count("mesh_duplicates", writer.duplicates)
+    rec.count("mesh_vertices", writer.vertices)
+    rec.count("mesh_triangles", writer.triangles)
+    rec.count("mesh_store_bytes", meshstore.store_bytes(store_dir))
+    return Prepared(chosen, capped, got, time.monotonic() - t0, store_dir)
+
+
+def render_phase(
+    p: ClashParams,
+    ctx: Any,
+    doc: dict[str, Any],
+    prepared: Prepared,
+    warn: Callable[[str, str], None],
+    progress: Callable[..., None],
+    rec: Recorder,
+    *,
+    deadline: float | None,
+    keep_meshes: bool,
+) -> dict[str, int]:
+    """Images depuis le magasin de maillages, avertissements et rapport des sujets sans image."""
+    topics = doc["topics"]
+    by_guid = {t["guid"]: t for t in topics}
+    got, capped, chosen = prepared.got, prepared.capped, prepared.chosen
+    elements = {g: [*by_guid[g]["guids_a"], *by_guid[g]["guids_b"]] for g in by_guid}
+    store: meshstore.MeshStore | None = None
+    try:
         over = set(got.over_budget)
         ready: list[str] = []
         for g in chosen:
@@ -267,18 +323,27 @@ def _render_snapshots(
             if bad is not None:
                 got.failed[g] = got.failed_elements[bad]
                 continue
-            have = [e in got.meshes for e in [*by_guid[g]["guids_a"], *by_guid[g]["guids_b"]]]
+            have = [e in got.meshes for e in elements[g]]
             if any(have) and not all(have):
                 got.failed[g] = snapshots.REASON_INCOMPLETE
                 continue
             ready.append(g)
+        meshes: Mapping[str, Any] = {}
+        if (prepared.store_dir / meshstore.MANIFEST).is_file():
+            try:
+                store = meshstore.MeshStore(prepared.store_dir)
+                meshes = store
+            except meshstore.MeshStoreError as exc:
+                for g in ready:
+                    got.failed[g] = f"magasin : {type(exc).__name__}"
+                ready = []
         size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
         out_dir = Path(ctx.work_dir) / "snapshots"
         with rec.stage("images"):
             out = snapshots.render_all(
                 ready,
                 lambda g: render.render_topic(
-                    by_guid[g], got.meshes, out_dir, colors=doc["colors"], size=size, stats=rec
+                    by_guid[g], meshes, out_dir, colors=doc["colors"], size=size, stats=rec
                 ),
                 deadline=deadline,
                 progress=lambda i, n: progress(93 + 2.9 * i / max(n, 1), "rendu des images"),
@@ -287,7 +352,7 @@ def _render_snapshots(
             by_guid[g]["snapshots"] = {"only": rel}
         got.meshes.clear()
         gc.collect()
-        counts = snapshots.counts(requested, capped, got, out)
+        counts = snapshots.counts(len(topics), capped, got, out)
         failed = {**got.failed, **out.failed}
         if out.no_geometry or failed:
             reason = snapshots.dominant_reason(failed) or "aucune"
@@ -321,12 +386,69 @@ def _render_snapshots(
             )
             ctx.artifact(str(path), "snapshots_skipped")
         return counts
+    finally:
+        _drop_store(ctx, prepared.store_dir, store, keep_meshes)
+
+
+def _drop_store(
+    ctx: Any, store_dir: Path, store: meshstore.MeshStore | None, keep_meshes: bool
+) -> None:
+    """Ferme le lecteur puis efface le magasin, sauf `keep_meshes` ; jamais fatal."""
+    if store is not None:
+        store.close()
+    if not keep_meshes and not meshstore.remove_store(store_dir):
+        ctx.log("Magasin de maillages non effacé.")
+
+
+def _render_snapshots(
+    p: ClashParams,
+    ctx: Any,
+    opened: dict[str, Any],
+    threads: int,
+    doc: dict[str, Any],
+    groups: list[dict[str, Any]],
+    warn: Callable[[str, str], None],
+    progress: Callable[..., None],
+    rec: Recorder,
+    *,
+    keep_meshes: bool = False,
+) -> dict[str, int]:
+    """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
+    topics = doc["topics"]
+    requested = len(topics)
+    released = False
+    store_dir = Path(ctx.work_dir) / meshstore.STORE_DIR
+    try:
+        prepared = triangulate_phase(p, ctx, opened, threads, doc, groups, rec)
+        released = True
+        with rec.stage("release_ifc"):
+            release_ifc(opened)
+        deadline = (
+            None
+            if p.snapshot_budget_s is None
+            else time.monotonic() + max(0.0, p.snapshot_budget_s - prepared.budget_used_s)
+        )
+        return render_phase(
+            p,
+            ctx,
+            doc,
+            prepared,
+            warn,
+            progress,
+            rec,
+            deadline=deadline,
+            keep_meshes=keep_meshes,
+        )
     except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
-        got.meshes.clear()
         gc.collect()
         if not released:
             with rec.stage("release_ifc"):
                 release_ifc(opened)
+        if not keep_meshes:
+            meshstore.remove_store(store_dir)
+        capped: list[str] = []
+        with suppress(Exception):
+            capped = _plan(p, groups)[1]
         done = sum(1 for t in topics if "snapshots" in t)
         warn(
             "snapshots_unavailable",
@@ -359,6 +481,7 @@ def postprocess(
 
     Partagé avec le banc de rejeu.
     """
+    keep_meshes = read_settings(ctx.settings)["keep_meshes"]
     progress(92, "titres", force=True)
 
     def warn(code: str, message: str) -> None:
@@ -405,7 +528,9 @@ def postprocess(
             release_ifc(opened)
     else:
         progress(93, "rendu des images", force=True)
-        snap = _render_snapshots(p, ctx, opened, threads, doc, groups, warn, progress, rec)
+        snap = _render_snapshots(
+            p, ctx, opened, threads, doc, groups, warn, progress, rec, keep_meshes=keep_meshes
+        )
     if report is not None:
         report["snapshots"] = snap
     progress(96, "écriture du BCF", force=True)
@@ -417,6 +542,7 @@ def postprocess(
 
 
 def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
+    read_settings(ctx.settings)
     progress = _Progress(ctx)
     progress(0, "ouverture des fichiers", force=True)
     threads = resolve_threads(p, ctx.settings)
