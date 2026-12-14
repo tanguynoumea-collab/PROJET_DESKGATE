@@ -2,7 +2,7 @@
 phase: 9
 slug: rendu-rapide
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-14
 ---
@@ -43,6 +43,10 @@ created: 2026-12-14
 | PERF-03 | Compteurs de rendu dans `summary.timings.counters` | proc/bim | `uv run pytest plugins/bim/tests/test_clash_timings.py -k compteurs_rendu -x -q` | ✅ à étendre | ⬜ pending |
 | Critère 3 | Oracle par rayons : 0 erreur pour le z-buffer ; bruit 1e-7 m sans effet | bim | `uv run pytest plugins/bim/tests/test_raster.py -k "oracle or bruit" -x -q` | ❌ W0 | ⬜ pending |
 | PERF-04 | Octets identiques selon le nombre de processus ; échéance ; pool cassé non fatal | proc/bim | `uv run pytest plugins/bim/tests/test_render_pool.py -x -q` | ❌ W0 | ⬜ pending |
+| PERF-04, règle 3 | Processus de rendu dans le Job du plugin (`TotalProcesses`) ; magasin sans manifeste en série | proc/bim | `uv run pytest plugins/bim/tests/test_render_pool.py -k "job or manifeste" -x -q` | ❌ W0 | ⬜ pending |
+| PERF-04, critère 3 | Banc de rendu seul : octets selon N, sujets de référence contre l'oracle, `--out` non vide refusé | proc/bim | `uv run pytest plugins/bim/tests/test_bench_render.py -x -q` | ❌ W0 | ⬜ pending |
+| PERF-04 | Rapport du banc : règle du défaut de `render_workers`, écart à H5, identité des octets, anonymat | fs | `uv run pytest tests/fs/test_bench_banc_rendu.py -q` | ❌ W0 | ⬜ pending |
+| PERF-04, critère 3 | Défauts du code (`render_workers`, puis `render_engine`) égaux aux décisions des rapports commités ; README cohérent | unit | `uv run pytest plugins/bim/tests/test_render_default.py -q` | ❌ W0 | ⬜ pending |
 | PERF-04 | Réglages `render_workers` et `render_engine` invalides refusés | proc/bim | `uv run pytest plugins/bim/tests/test_clash_errors.py -k render -x -q` | ✅ à étendre | ⬜ pending |
 | PERF-04 | Job réel : mêmes PNG entre deux exécutions et selon le nombre de processus | proc/bim | `uv run pytest plugins/bim/tests/test_clash_snapshots.py -k processus -x -q` | ✅ à étendre | ⬜ pending |
 | Contrat image | PNG valide, taille, ≤ 2 Mio, rouge et bleu présents | bim | `uv run pytest plugins/bim/tests/test_render.py -x -q` | ✅ à adapter | ⬜ pending |

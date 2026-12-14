@@ -112,7 +112,18 @@ Plans:
   1. L'étape « images » est mesurablement plus courte qu'à la référence : le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible.
   2. Les images sont rendues par lots vectorisés sur plusieurs cœurs (nombre réglable), et deux exécutions d'une même entrée donnent les mêmes images.
   3. Le moteur de rendu (z-buffer cible, peintre vectorisé en repli) est tranché par images de référence sur une dizaine de sujets réels et par le temps mesuré, le choix et son motif consignés.
-**Plans:** TBD
+**Plans:** 9 plans
+
+Plans:
+- [ ] 09-01-PLAN.md — Z-buffer numpy par segments (raster.py), élimination sans perte, règle des segments, oracle par rayons
+- [ ] 09-02-PLAN.md — Règle fixe du moteur dans comparer.py (oracle, temps, mémoire), avant la mesure
+- [ ] 09-03-PLAN.md — render.py sur raster : z-buffer ou peintre, PNG en palette, contour, compteurs d'élimination
+- [ ] 09-04-PLAN.md — renderpool.py : rendu par lots en processus spawn, échéance, disjoncteur, pool cassé non fatal
+- [ ] 09-05-PLAN.md — Branchement dans le job, réglages render_workers/render_engine/png_mode, tests de bout en bout, README
+- [ ] 09-06-PLAN.md — Banc de rendu seul et sujets de référence, rapport du banc et règle du défaut de render_workers
+- [ ] 09-07-PLAN.md — Protocole, banc (balayage 1 à 12 et références), défaut de render_workers fixé et verrouillé
+- [ ] 09-08-PLAN.md — Séries E et E2, sorties comparées, comparatif et décision du moteur
+- [ ] 09-09-PLAN.md — Défaut du moteur fixé par la mesure, verrou par test, README chiffré, gate complet
 
 ### Phase 10: Exécution parallèle et géométrie partagée
 **Goal:** Plusieurs jobs tournent en parallèle sans dépasser la mémoire allouée, et un même IFC n'est plus triangulé à chaque paire.
