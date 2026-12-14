@@ -132,3 +132,46 @@ uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.js
   décisions proposées pour les phases 8 et 9 par règles fixes (recul d'au moins 256 Mio, seuil EXE-02
   de 40 %, part dominante des images, fusible d'images déclenché). Il refuse d'écrire (code 3) un
   terme interdit, un chemin ou un nom de fichier IFC. La phase 11 le réutilise (MES-03).
+
+## Mesure de la phase 8
+
+Deux séries sur les paires de référence, chacune dans un dossier de campagne **hors dépôt** (`<serie-c>` et
+`<serie-d>`), avec `jeu.json` et `interdits.txt` copiés depuis la campagne de référence. Un sujet par conflit
+dans les deux séries ; seule la frontière de processus de détection change.
+
+```
+# série C (témoin) : détection dans le processus du plugin
+uv run python scripts/bench/campagne.py mesurer --out <serie-c> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=inline
+# série D (essai) : détection dans un processus enfant, magasins de maillages conservés pour la phase 9
+uv run python scripts/bench/campagne.py mesurer --out <serie-d> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting keep_meshes=true
+uv run python scripts/bench/rapport.py --out <serie-c> --dest docs/mesures/phase-8-serie-c \
+    --interdits <serie-c>/interdits.txt --titre "Mesure de la phase 8, série C"
+uv run python scripts/bench/rapport.py --out <serie-d> --dest docs/mesures/phase-8-serie-d \
+    --interdits <serie-d>/interdits.txt --titre "Mesure de la phase 8, série D"
+# sorties : D contre C, puis D contre la série B de la phase 7
+uv run python scripts/bench/sorties.py --comparer serie-c=<serie-c> serie-d=<serie-d> \
+    --comparer serie-b=<serie-b> serie-d=<serie-d> --dest docs/mesures/phase-8-sorties \
+    --interdits <serie-d>/interdits.txt
+uv run python scripts/bench/comparer.py --avant docs/mesures/phase-7-serie-b.json \
+    --apres serie-c=docs/mesures/phase-8-serie-c.json --apres serie-d=docs/mesures/phase-8-serie-d.json \
+    --frontiere serie-c:serie-d --sorties docs/mesures/phase-8-sorties.json \
+    --dest docs/mesures/phase-8-vs-phase-7 --interdits <serie-d>/interdits.txt
+```
+
+- `--setting CLE=VALEUR` (répétable) impose un réglage de capacité à tous les runs ; la valeur est du JSON
+  (`keep_meshes=true`), sinon du texte (`detection_process=child`). Les réglages imposés sont écrits dans
+  `settings.json` du run et dans `campagne-etat.json` (`reglages_imposes`), **jamais** dans `runner.toml`.
+- Règle fixe de la frontière (codée dans `comparer.py` avant la mesure), quatre critères évalués dans l'ordre :
+  1. sorties identiques entre la série D et la série C ;
+  2. gain de mémoire engagée du worker pendant l'étape `images` d'au moins 256 Mio ;
+  3. surcoût de l'enfant d'au plus 5 s, mesuré dans le même run ;
+  4. pic du Job de la série D au plus égal à celui de la série C plus 256 Mio.
+
+  La frontière est retenue si les quatre tiennent ; sinon elle est écartée, avec pour motif le premier critère
+  en défaut. Une valeur absente donne le verdict « indéterminée ».
+- `sorties.py` n'écrit que des étiquettes de paire et des comptes (fichiers identiques, différents, absents,
+  pixels différents) : aucun chemin, aucun nom de fichier.
