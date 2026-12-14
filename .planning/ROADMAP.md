@@ -93,7 +93,16 @@ Plans:
   1. Sur un job réel, la mesure par étape montre une seule triangulation après la détection, limitée aux objets en conflit dédoublonnés ; conflits, titres et BCF restent identiques pour une même entrée.
   2. Le format du magasin de maillages (sommets float32 relatifs à une origine float64, faces int32, lu en memmap) est figé et documenté pour la phase 9.
   3. La frontière de processus de détection est retenue ou écartée sur mesure, avec l'écart et son motif consignés.
-**Plans:** TBD
+**Plans:** 7 plans
+
+Plans:
+- [ ] 08-01-PLAN.md — Magasin deskgate-meshes v1 (écrivain au fil de l'eau, lecteur memmap) et contrat figé verrouillé par test
+- [ ] 08-02-PLAN.md — Outillage de mesure : comparaison des sorties, règle fixe de la frontière, --setting, compteurs du rapport
+- [ ] 08-03-PLAN.md — Triangulation unique par lots croissants vers le magasin, rendu depuis le magasin, keep_meshes
+- [ ] 08-04-PLAN.md — Frontière de processus de détection derrière detection_process (enfant, absorption des étapes)
+- [ ] 08-05-PLAN.md — Pannes de l'enfant, arrêt de l'arbre au délai, README du plugin
+- [ ] 08-06-PLAN.md — Mesure séries C et D, sorties comparées, comparatif et décision de la frontière
+- [ ] 08-07-PLAN.md — Défaut de detection_process fixé par la mesure, verrou par test, gate complet
 
 ### Phase 9: Rendu rapide
 **Goal:** Le rendu des images est rapide, reproductible et ne perd aucun triangle visible.
