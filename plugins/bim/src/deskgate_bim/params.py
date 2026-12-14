@@ -56,7 +56,9 @@ class ClashParams(BaseModel):
     mode: Literal["hard", "clearance"]
     tolerance: float | None = Field(default=None, ge=0, le=1)
     clearance: float | None = Field(default=None, gt=0, le=10)
-    group_radius: float = Field(default=2.0, ge=0, le=1000)
+    group_radius: float = Field(default=0.0, ge=0, le=1000)
+    max_snapshots: int | None = Field(default=None, ge=1, le=1_000_000)
+    snapshot_budget_s: float | None = Field(default=1200.0, gt=0, le=86400)
     max_clashes: int | None = Field(default=None, ge=1, le=1_000_000)
     include_openings: bool = False
     threads: int | None = Field(default=None, ge=1, le=64)

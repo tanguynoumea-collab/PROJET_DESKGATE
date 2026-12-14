@@ -30,6 +30,14 @@ def test_regroupement(clash_env: ClashEnv, rayon: float, tailles: list[int]) -> 
     assert res["summary"]["clashes"] == 5
 
 
+def test_un_sujet_par_conflit_par_defaut(clash_env: ClashEnv) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    row, res = clash_env.run(CINQ)
+    assert row.status == "succeeded", row.error_message
+    assert [g["count"] for g in res["data"]["groups"]] == [1] * 5
+    assert res["summary"]["groups"] == 5
+
+
 def test_max_clashes(clash_env: ClashEnv) -> None:
     clash_env.place("cinq_gaines.ifc")
     row, res = clash_env.run({**CINQ, "max_clashes": 2})

@@ -36,6 +36,8 @@ m = _load()
 def test_defauts() -> None:
     p = m.parse_params(BASE)
     assert p.max_clashes is None and p.include_openings is False
+    assert p.group_radius == 0.0 and p.max_snapshots is None
+    assert p.snapshot_budget_s == 1200.0
 
 
 def test_max_clashes_zero_refuse() -> None:
@@ -99,4 +101,21 @@ def test_table_valeur_trop_longue() -> None:
 def test_table_cle_vide() -> None:
     with pytest.raises(m.ClashError) as exc:
         m.parse_params({**BASE, "mappings": {"type": {"": "A"}}})
+    assert exc.value.error_code == "invalid_params"
+
+
+def test_max_snapshots_zero_refuse() -> None:
+    with pytest.raises(m.ClashError) as exc:
+        m.parse_params({**BASE, "max_snapshots": 0})
+    assert exc.value.error_code == "invalid_params"
+
+
+def test_budget_null_accepte() -> None:
+    assert m.parse_params({**BASE, "snapshot_budget_s": None}).snapshot_budget_s is None
+
+
+@pytest.mark.parametrize("valeur", [0, -1, 86401])
+def test_budget_hors_bornes_refuse(valeur: float) -> None:
+    with pytest.raises(m.ClashError) as exc:
+        m.parse_params({**BASE, "snapshot_budget_s": valeur})
     assert exc.value.error_code == "invalid_params"
