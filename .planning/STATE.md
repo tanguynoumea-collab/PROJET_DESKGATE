@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
 stopped_at: Completed 08-07-PLAN.md
-last_updated: "2026-12-14T19:25:25.774Z"
+last_updated: "2026-12-14T19:32:50.693Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
@@ -25,8 +25,8 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Phase: 8 (Triangulation unique et magasin de maillages) — EXECUTING
-Plan: 7 of 7
+Phase: 999.1
+Plan: Not started
 Status: Phase complete — ready for verification
 Last activity: 2026-12-14
 

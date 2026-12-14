@@ -34,7 +34,7 @@ reportés attendent dans le backlog ci-dessous.
 
 - [x] **Phase 6: Mesure par étape** - Durée et pic mémoire de chaque étape, banc de rejeu du post-traitement, mesure de référence sous v0.1.0 (completed 2026-12-14)
 - [x] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire (completed 2026-12-14)
-- [ ] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap
+- [x] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap (completed 2026-12-14)
 - [ ] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible
 - [ ] **Phase 10: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée
 - [ ] **Phase 11: Chaîne à l'échelle et preuve sur jeu de référence** - Titres, références et BCF tiennent des milliers de sujets ; rapport comparatif avant/après sur le jeu CVC lourd
@@ -93,7 +93,7 @@ Plans:
   1. Sur un job réel, la mesure par étape montre une seule triangulation après la détection, limitée aux objets en conflit dédoublonnés ; conflits, titres et BCF restent identiques pour une même entrée.
   2. Le format du magasin de maillages (sommets float32 relatifs à une origine float64, faces int32, lu en memmap) est figé et documenté pour la phase 9.
   3. La frontière de processus de détection est retenue ou écartée sur mesure, avec l'écart et son motif consignés.
-**Plans:** 6/7 plans executed
+**Plans:** 7/7 plans complete
 
 Plans:
 - [x] 08-01-PLAN.md — Magasin deskgate-meshes v1 (écrivain au fil de l'eau, lecteur memmap) et contrat figé verrouillé par test
@@ -152,7 +152,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 6. Mesure par étape | 0/7 | Complete    | 2026-12-14 |
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
-| 8. Triangulation unique et magasin de maillages | 6/7 | In Progress|  |
+| 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Not started | - |
 | 10. Exécution parallèle et géométrie partagée | 0/? | Not started | - |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
