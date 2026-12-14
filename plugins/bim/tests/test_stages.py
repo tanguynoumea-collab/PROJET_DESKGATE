@@ -278,3 +278,93 @@ def test_lecteurs_reels_non_fatals() -> None:
         s.process_commit()
         s.job_peak()
     assert time.perf_counter() - t0 < 0.5
+
+
+def _child_summary() -> dict[str, Any]:
+    ticks = {"t": 0.0}
+
+    def clock() -> float:
+        return ticks["t"]
+
+    rec = make(clock=clock)
+    for name, dt in (("open", 1.0), ("detect", 2.0), ("prepare", 0.5)):
+        with rec.stage(name):
+            ticks["t"] += dt
+    rec.count("meshes", 4)
+    rec.add("detection_s", 1.5)
+    rec.note("remarque")
+    return rec.summary()
+
+
+@pytest.mark.unit
+def test_absorb_ordre_et_valeurs() -> None:
+    child = _child_summary()
+    parent = make()
+    parent.absorb(child)
+    with parent.stage("images"):
+        pass
+    stages = parent.summary()["stages"]
+    assert [x["name"] for x in stages] == ["open", "detect", "prepare", "images"]
+    for mine, theirs in zip(stages[:3], child["stages"], strict=True):
+        for key in ("seconds", "commit_end_mb", "peak_mb", "calls"):
+            assert mine[key] == theirs[key]
+
+
+@pytest.mark.unit
+def test_absorb_agrege_nom_repete() -> None:
+    child = _child_summary()
+    parent = make()
+    parent.absorb(child)
+    parent.absorb(child)
+    st = parent.summary()["stages"][0]
+    assert st["calls"] == 2
+    assert st["seconds"] == 2.0
+
+
+@pytest.mark.unit
+def test_absorb_compteurs_et_notes() -> None:
+    child = _child_summary()
+    parent = make()
+    parent.count("meshes", 1)
+    parent.note("remarque")
+    parent.absorb(child)
+    summary = parent.summary()
+    assert summary["counters"]["meshes"] == 5
+    assert isinstance(summary["counters"]["meshes"], int)
+    assert summary["counters"]["detection_s"] == 1.5
+    assert summary["notes"].count("remarque") == 1
+
+
+@pytest.mark.unit
+def test_absorb_resume_invalide() -> None:
+    parent = make()
+    parent.absorb({})
+    parent.absorb({"stages": "x"})
+    parent.absorb({"stages": [1, {"name": 3}, {}], "counters": [], "notes": 4})
+    summary = parent.summary()
+    assert summary["stages"] == []
+    assert summary["counters"] == {}
+
+
+@pytest.mark.fs
+def test_line_extra(tmp_path: Path) -> None:
+    path = tmp_path / "stages.jsonl"
+    rec = make(jsonl_path=path, line_extra={"proc": "detection"})
+    with rec.stage("open"):
+        pass
+    rec.close()
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    assert [x["ev"] for x in lines] == ["begin", "end", "close"]
+    assert all(x.get("proc") == "detection" for x in lines[:2])
+    assert "proc" not in lines[2]
+
+
+@pytest.mark.fs
+def test_close_sans_ligne_close(tmp_path: Path) -> None:
+    path = tmp_path / "stages.jsonl"
+    rec = make(jsonl_path=path)
+    with rec.stage("open"):
+        pass
+    rec.close(write_close=False)
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    assert [x["ev"] for x in lines] == ["begin", "end"]

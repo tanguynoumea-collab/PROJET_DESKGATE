@@ -19,7 +19,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from ctypes import wintypes
 from typing import Any
@@ -248,7 +248,9 @@ class Recorder:
         cpu: Callable[[], float] = process_cpu_seconds,
         job_cpu: Callable[[], float | None] = job_cpu_seconds,
         peak_commit: Callable[[], int | None] = process_peak_commit,
+        line_extra: Mapping[str, Any] | None = None,
     ) -> None:
+        self._line_extra: dict[str, Any] = dict(line_extra) if line_extra else {}
         self._clock = clock
         self._wall = wall
         self._commit = commit
@@ -387,6 +389,7 @@ class Recorder:
             self._cur = cur
         self._write(
             {
+                **self._line_extra,
                 "ev": "begin",
                 "stage": name,
                 "t": _num(t - self._t0),
@@ -458,6 +461,7 @@ class Recorder:
             "error": exc is not None,
         }
         line: dict[str, Any] = {
+            **self._line_extra,
             "ev": "end",
             "stage": name,
             "t": _num(t_end - self._t0),
@@ -506,7 +510,59 @@ class Recorder:
         agg["blind"] = agg["blind"] or rec["blind"]
         agg["error"] = agg["error"] or rec["error"]
 
-    def close(self) -> None:
+    def absorb(self, summary: Mapping[str, Any]) -> None:
+        """Reprend les étapes, compteurs et notes d'un sous-processus (jamais d'exception)."""
+        try:
+            stages = summary.get("stages")
+            counters = summary.get("counters")
+            notes = summary.get("notes")
+        except AttributeError:
+            return
+        if isinstance(stages, list):
+            for st in stages:
+                with suppress(Exception):
+                    self._absorb_stage(st)
+        if isinstance(counters, Mapping):
+            for key, value in counters.items():
+                if isinstance(value, bool) or not isinstance(key, str):
+                    continue
+                if isinstance(value, int):
+                    self.count(key, value)
+                elif isinstance(value, float):
+                    self.add(key, value)
+        if isinstance(notes, list):
+            for note in notes:
+                if isinstance(note, str):
+                    self.note(note)
+
+    def _absorb_stage(self, st: Any) -> None:
+        if not isinstance(st, Mapping) or not isinstance(st.get("name"), str):
+            return
+        name = st["name"]
+        calls = int(st.get("calls") or 1)
+        rec = {
+            "seconds": st.get("seconds"),
+            "cpu_s": st.get("cpu_s"),
+            "job_cpu_s": st.get("job_cpu_s"),
+            "commit_end_mb": st.get("commit_end_mb"),
+            "commit_start_mb": st.get("commit_start_mb"),
+            "job_peak_mb": st.get("job_peak_mb"),
+            "peak_mb": st.get("peak_mb"),
+            "peak_exact": bool(st.get("peak_exact")),
+            "samples": int(st.get("samples") or 0),
+            "gap": st.get("sample_gap_max_s"),
+            "blind": bool(st.get("sampler_blind")),
+            "error": bool(st.get("error")),
+        }
+        with self._lock:
+            if name not in self._stages:
+                self._stages[name] = {"calls": calls, **rec}
+                return
+        self._aggregate(name, rec)
+        with self._lock:
+            self._stages[name]["calls"] += calls - 1
+
+    def close(self, *, write_close: bool = True) -> None:
         if self._closed:
             return
         self._closed = True
@@ -515,7 +571,8 @@ class Recorder:
         if thread is not None:
             thread.join(timeout=1.0)
         self._t_close = self._clock()
-        self._write({"ev": "close", "total_s": _num(self._t_close - self._t0)})
+        if write_close:
+            self._write({"ev": "close", "total_s": _num(self._t_close - self._t0)})
         if self._file is not None:
             with suppress(OSError):
                 self._file.close()
