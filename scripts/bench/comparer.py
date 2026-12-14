@@ -235,7 +235,7 @@ def decisions(
         texte = "phase 8 : frontière de processus non requise par la mémoire"
     else:
         memoire = "partielle" if any(v > 0 for v in reculs) else "non rendue"
-        texte = "phase 8 : détection en sous-processus à retenir (garde-fou n°6 du conseil)"
+        texte = "phase 8 : détection en sous-processus à retenir (protection n°6 du conseil)"
     par_serie: dict[str, Any] = {}
     for name, rep in series.items():
         ind = rep.get("indicators") or {}
