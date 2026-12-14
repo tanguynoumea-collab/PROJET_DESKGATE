@@ -55,7 +55,7 @@ reportés attendent dans le backlog ci-dessous.
 
 Plans:
 - [x] 06-01-PLAN.md — Enregistreur d'étapes `stages.py` (durée, CPU, mémoire engagée, pic exact ou minorant, stages.jsonl)
-- [ ] 06-02-PLAN.md — Pilote de banc en Job Object à plafond relevé, échantillonneur de Job, run.json anonyme
+- [x] 06-02-PLAN.md — Pilote de banc en Job Object à plafond relevé, échantillonneur de Job, run.json anonyme
 - [ ] 06-03-PLAN.md — Banc du coût d'écriture BCF par sujet (tailles, médiane, ajustement, profil)
 - [ ] 06-04-PLAN.md — ifc.clash mesuré étape par étape (summary.timings), postprocess extrait, sous-compteurs
 - [ ] 06-05-PLAN.md — Banc de rejeu du post-traitement et preuve d'équivalence avec v0.1.0
