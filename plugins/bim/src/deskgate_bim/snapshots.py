@@ -13,6 +13,7 @@ MAX_SNAPSHOT_BYTES = 2_097_152  # même borne que deskgate-bcf (cli.MAX_SNAPSHOT
 MAX_MEMORY_ERRORS = 3  # disjoncteur : MemoryError consécutives
 LIST_HEAD = 20  # GUID cités dans un message d'avertissement
 HARVEST_BATCH = 256  # GUID d'éléments par lot de préparation
+HARVEST_GROWTH = 4  # lots de 256, 1 024, 4 096, … GUID nouveaux (08-RESEARCH Motif 2)
 REASON_MEMORY = "mémoire"
 REASON_BREAKER = "mémoire (disjoncteur)"
 REASON_TOO_LARGE = "image trop grosse"
@@ -21,6 +22,10 @@ REASON_INCOMPLETE = "géométrie incomplète"
 
 class SnapshotTooLarge(Exception):
     """Un PNG dépasse `MAX_SNAPSHOT_BYTES` : erreur d'image, jamais erreur de contrat."""
+
+
+class OverBudget(Exception):
+    """Échéance atteinte au milieu d'un lot de préparation."""
 
 
 def severity(group: Mapping[str, Any], mode: str, threshold: float) -> float:
@@ -61,8 +66,14 @@ def batches(
     order: Sequence[str],
     elements: Mapping[str, Sequence[str]],
     size: int = HARVEST_BATCH,
+    growth: int = 1,
 ) -> list[tuple[list[str], list[str]]]:
-    """Lots (sujets, nouveaux GUID d'éléments) dans l'ordre de priorité, GUID dédoublonnés."""
+    """Lots (sujets, nouveaux GUID d'éléments) dans l'ordre de priorité, GUID dédoublonnés.
+
+    Après chaque lot émis, la taille cible est multipliée par `growth` (1 = taille fixe).
+    """
+    cap = max(1, size)
+    mult = max(1, int(growth))
     out: list[tuple[list[str], list[str]]] = []
     seen: set[str] = set()
     subjects: list[str] = []
@@ -73,9 +84,10 @@ def batches(
             if e not in seen:
                 seen.add(e)
                 guids.append(e)
-        if len(guids) >= size:
+        if len(guids) >= cap:
             out.append((subjects, guids))
             subjects, guids = [], []
+            cap *= mult
     if subjects:
         out.append((subjects, guids))
     return out
@@ -98,15 +110,17 @@ def harvest_ordered(
     deadline: float | None,
     clock: Callable[[], float] = time.monotonic,
     batch_size: int = HARVEST_BATCH,
+    growth: int = 1,
     collect: Callable[[], Any] = gc.collect,
     max_memory_errors: int = MAX_MEMORY_ERRORS,
 ) -> Harvest:
     """Prépare les maillages par lots, dans l'ordre de priorité, sous échéance et disjoncteur.
 
     Un sujet dont un objet manque n'est jamais rendu : il est compté en échec.
+    `harvest_batch` peut lever `OverBudget` quand l'échéance tombe au milieu d'un lot.
     """
     h = Harvest()
-    lots = batches(order, elements, batch_size)
+    lots = batches(order, elements, batch_size, growth)
     consecutive = 0
     for i, (subjects, guids) in enumerate(lots):
         if deadline is not None and clock() >= deadline:
@@ -116,6 +130,10 @@ def harvest_ordered(
         try:
             h.meshes.update(harvest_batch(set(guids)))
             consecutive = 0
+        except OverBudget:
+            for later, _ in lots[i:]:
+                h.over_budget.extend(later)
+            break
         except MemoryError:
             collect()
             consecutive += 1

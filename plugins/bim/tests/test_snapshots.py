@@ -336,3 +336,62 @@ def test_rapport_sujets_ignores() -> None:
     assert m.dominant_reason({"a": "mémoire", "b": "ValueError", "c": "mémoire"}) == "mémoire"
     assert m.dominant_reason({"a": "z", "b": "y"}) == "y"
     assert m.dominant_reason({}) is None
+
+
+# --- Plan 08-03 : lots croissants et échéance au milieu d'un lot -------------------------------
+
+
+def _own(n: int) -> tuple[list[str], dict[str, list[str]]]:
+    order = [f"t{i}" for i in range(n)]
+    return order, {t: [f"e{i}"] for i, t in enumerate(order)}
+
+
+def test_lots_croissants() -> None:
+    order, elements = _own(10)
+    lots = m.batches(order, elements, size=1, growth=2)
+    assert [len(g) for _, g in lots] == [1, 2, 4, 3]
+    assert [s for subjects, _ in lots for s in subjects] == order
+
+
+def test_lots_croissants_dedoublonnes() -> None:
+    order = ["t0", "t1", "t2", "t3"]
+    elements = {"t0": ["e0", "e1"], "t1": ["e1", "e2"], "t2": ["e2", "e0"], "t3": ["e3"]}
+    lots = m.batches(order, elements, size=1, growth=2)
+    flat = [g for _, guids in lots for g in guids]
+    assert sorted(flat) == ["e0", "e1", "e2", "e3"]
+    assert len(flat) == len(set(flat))
+
+
+def test_lots_growth_1_inchange() -> None:
+    order, elements = _own(7)
+    assert m.batches(order, elements, size=2, growth=1) == m.batches(order, elements, size=2)
+
+
+def test_preparation_lots_croissants() -> None:
+    order, elements = _own(10)
+    sizes: list[int] = []
+
+    def hb(guids: set[str]) -> dict[str, Any]:
+        sizes.append(len(guids))
+        return {g: "mesh" for g in guids}
+
+    h = m.harvest_ordered(order, elements, hb, deadline=None, batch_size=1, growth=2)
+    assert sizes == [1, 2, 4, 3]
+    assert len(h.meshes) == 10
+
+
+def test_preparation_echeance_au_milieu_du_lot() -> None:
+    order, elements = _own(7)
+    calls: list[int] = []
+
+    def hb(guids: set[str]) -> dict[str, Any]:
+        calls.append(1)
+        if len(calls) == 2:
+            raise m.OverBudget("échéance")
+        return {g: "mesh" for g in guids}
+
+    h = m.harvest_ordered(order, elements, hb, deadline=None, batch_size=1, growth=2)
+    assert list(h.meshes) == ["e0"]
+    assert h.over_budget == order[1:]
+    assert h.failed == {}
+    assert h.breaker is False
