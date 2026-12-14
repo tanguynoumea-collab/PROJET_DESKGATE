@@ -202,7 +202,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+5 todos (area exploitation, collecte 11b du 14/12/2026, run réel 001-BAJ) : `.planning/todos/pending/`
 
 ### Blockers/Concerns
 
