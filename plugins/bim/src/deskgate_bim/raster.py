@@ -34,6 +34,10 @@ NO_WINNER = 0xFFFF_FFFF
 _ROW_CHUNK = 262_144  # lignes (triangle, y) calculées d'un bloc
 _CULL_SLACK = 1e-9  # marge métrique de l'élimination d'objet : jamais d'objet visible écarté
 
+_SIDE_LUT = np.zeros(256, dtype=np.uint8)  # côté par valeur d'indice uint8 : 0 fond et contour
+_SIDE_LUT[A_BASE:B_BASE] = SIDE_A
+_SIDE_LUT[B_BASE:OUTLINE] = SIDE_B
+
 Mesh = tuple[np.ndarray, np.ndarray]
 SideMesh = tuple[int, Mesh]
 
@@ -474,11 +478,11 @@ def zbuffer(
 
 
 def sides(index: np.ndarray) -> np.ndarray:
-    """Côté par pixel : 0 fond (et contour), 1 pour A (1..64), 2 pour B (65..128)."""
-    out = np.zeros(index.shape, dtype=np.uint8)
-    out[(index >= A_BASE) & (index < B_BASE)] = SIDE_A
-    out[(index >= B_BASE) & (index < OUTLINE)] = SIDE_B
-    return out
+    """Côté par pixel : 0 fond (et contour), 1 pour A (1..64), 2 pour B (65..128).
+
+    Par table de 256 octets ; `index` en uint8.
+    """
+    return _SIDE_LUT[index]
 
 
 def outline_width(width: int) -> int:
@@ -487,22 +491,29 @@ def outline_width(width: int) -> int:
 
 
 def apply_outline(index: np.ndarray, width: int) -> None:
-    """Contour en place : objet/fond côté objet, A/B côté B seulement, sur `width` pixels."""
-    side = sides(index)
-    mark = np.zeros(index.shape, dtype=bool)
+    """Contour en place : objet/fond côté objet, A/B côté B seulement, sur `width` pixels.
+
+    Marqué ssi le minimum des côtés voisins en croix (±1..width par axe) est strictement
+    inférieur au sien : équivalent exact de l'ancienne règle (p != 0, q != p, q == 0 ou
+    q < p) ; calcul recadré sur la boîte des pixels non nuls élargie de `width`.
+    """
+    side = _SIDE_LUT[index]
+    rows = np.flatnonzero(side.any(axis=1))
+    if rows.size == 0:
+        return  # aucun objet : rien à tracer
+    cols = np.flatnonzero(side.any(axis=0))
     h, w = side.shape
+    r0, r1 = max(0, int(rows[0]) - width), min(h, int(rows[-1]) + 1 + width)
+    c0, c1 = max(0, int(cols[0]) - width), min(w, int(cols[-1]) + 1 + width)
+    s = side[r0:r1, c0:c1]
+    lo = s.copy()  # minimum courant, toujours comparé à `s` d'origine (jamais à `lo`)
+    hh, ww = s.shape
     for step in range(1, width + 1):
-        for axis, size in ((0, h), (1, w)):
-            if step >= size:
-                continue
-            cur_lo = [slice(None), slice(None)]
-            nb_lo = [slice(None), slice(None)]
-            cur_lo[axis], nb_lo[axis] = slice(step, None), slice(None, size - step)
-            cur_hi = [slice(None), slice(None)]
-            nb_hi = [slice(None), slice(None)]
-            cur_hi[axis], nb_hi[axis] = slice(None, size - step), slice(step, None)
-            for cur, nb in ((tuple(cur_lo), tuple(nb_lo)), (tuple(cur_hi), tuple(nb_hi))):
-                p, q = side[cur], side[nb]
-                edge = (p != 0) & (q != p) & ((q == 0) | (q < p))
-                mark[cur] |= edge
-    index[mark] = OUTLINE
+        if step < hh:
+            np.minimum(lo[step:], s[:-step], out=lo[step:])
+            np.minimum(lo[:-step], s[step:], out=lo[:-step])
+        if step < ww:
+            np.minimum(lo[:, step:], s[:, :-step], out=lo[:, step:])
+            np.minimum(lo[:, :-step], s[:, step:], out=lo[:, :-step])
+    sub = index[r0:r1, c0:c1]  # vue de `index` : l'affectation écrit en place
+    sub[lo < s] = OUTLINE
