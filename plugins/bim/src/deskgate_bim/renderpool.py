@@ -24,7 +24,8 @@ from typing import Any
 
 from . import meshstore, render, snapshots
 
-DEFAULT_RENDER_WORKERS = 8  # provisoire (recherche 09) ; fixé par le banc en 09-07
+# Fixé par la règle du banc de la phase 9 (docs/mesures/phase-9-banc-rendu.md).
+DEFAULT_RENDER_WORKERS = 4
 MAX_RENDER_WORKERS = 64
 SERIAL_FACTOR = 2  # sous SERIAL_FACTOR x N sujets : rendu en série dans le processus
 BATCH_MIN = 4

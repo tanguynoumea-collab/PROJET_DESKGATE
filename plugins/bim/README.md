@@ -101,7 +101,7 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 | `detection_process` | `"inline"` ou `"child"` | `"child"` (décision mesurée de la phase 8, `docs/mesures/phase-8-vs-v0.1.0.md`) | Détection et préparation dans un sous-processus qui meurt avant le rendu |
 | `keep_meshes` | booléen | `false` | Garde le magasin `meshes/` du dossier de tâche, pour les bancs |
 | `render_engine` | `"zbuffer"` ou `"painter"` | `"zbuffer"` (cible, confirmée par la mesure de la phase 9) | Moteur de rendu : z-buffer exact, peintre en repli |
-| `render_workers` | entier de 1 à 64 | `8` (provisoire, fixé par le banc de la phase 9) | Processus de rendu des images ; borné par cœurs − 1 ; en série sous 2 × N sujets |
+| `render_workers` | entier de 1 à 64 | `4` (banc de la phase 9, `docs/mesures/phase-9-banc-rendu.md`) | Processus de rendu des images ; borné par cœurs − 1 ; en série sous 2 × N sujets |
 | `png_mode` | `"palette"` ou `"rgb"` | `"palette"` | Images en palette (8 bits) ; `"rgb"` en repli si un lecteur BCF refuse la palette |
 | `render_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (render_workers ≥ 2) |
 | `detection_test_fault` | texte fermé | absent | Réservé aux tests ; ne jamais poser en production (mode `child` seulement) |
@@ -181,7 +181,7 @@ segment d'un pixel (un réseau fin vu de loin reste visible). Un contour gris fo
 pixels sépare A et B et entoure les objets. Les images diffèrent de celles des phases 7 et 8 (moteur, palette,
 ombrage quantifié en 64 niveaux) ; l'écart de 210 000 pixels de la phase 8 venait d'une égalité du peintre que
 le z-buffer supprime. Un processus de rendu qui meurt donne des sujets sans image (« processus de rendu »),
-jamais un job en échec.
+jamais un job en échec. Le défaut de `render_workers` vient du banc de la phase 9 : le plus petit nombre de processus à 10 % du meilleur temps, bien en deçà de l'hypothèse H5 (tous les cœurs moins un), car le gain s'arrête avant et la mémoire du Job croît avec le nombre de processus.
 
 ## Conventions BCF
 
