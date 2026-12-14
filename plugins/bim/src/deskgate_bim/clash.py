@@ -8,6 +8,8 @@ import json
 import logging
 import os
 import re
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Mapping
 from contextlib import suppress
@@ -22,7 +24,7 @@ import ifcopenshell.util.selector as sel
 from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
-from . import meshstore, render, snapshots, triangulate
+from . import bcfjob, meshstore, render, snapshots, triangulate
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
@@ -37,6 +39,9 @@ SNAPSHOT_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "ov
 STAGES_FILE = "stages.jsonl"
 DEFAULT_SAMPLER_HZ = 10.0
 MAX_SAMPLER_HZ = 50.0
+DETECTION_PROCESSES = ("child", "inline")
+# Défaut "inline" jusqu'à la décision mesurée (plan 08-07, règle fixe de bench/comparer.py).
+DEFAULT_DETECTION_PROCESS = "inline"
 
 
 class _Progress:
@@ -226,13 +231,19 @@ def _head(guids: Any) -> str:
 
 
 def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """Réglages de capacité propres au post-traitement ; `keep_meshes` garde le magasin."""
+    """Réglages de capacité : `keep_meshes` (garde le magasin), `detection_process` (mode)."""
     keep_meshes = settings.get("keep_meshes", False)
     if not isinstance(keep_meshes, bool):
         raise ClashError(
             "invalid_settings", "Réglage keep_meshes invalide : true ou false attendu."
         )
-    return {"keep_meshes": keep_meshes}
+    mode = settings.get("detection_process", DEFAULT_DETECTION_PROCESS)
+    if mode not in DETECTION_PROCESSES:
+        raise ClashError(
+            "invalid_settings",
+            "Réglage detection_process invalide : « child » ou « inline » attendu.",
+        )
+    return {"keep_meshes": keep_meshes, "detection_process": mode}
 
 
 @dataclass
@@ -414,8 +425,6 @@ def _render_snapshots(
     keep_meshes: bool = False,
 ) -> dict[str, int]:
     """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
-    topics = doc["topics"]
-    requested = len(topics)
     released = False
     store_dir = Path(ctx.work_dir) / meshstore.STORE_DIR
     try:
@@ -449,46 +458,31 @@ def _render_snapshots(
         capped: list[str] = []
         with suppress(Exception):
             capped = _plan(p, groups)[1]
-        done = sum(1 for t in topics if "snapshots" in t)
-        warn(
-            "snapshots_unavailable",
-            f"Images des points de vue indisponibles : {type(exc).__name__}",
-        )
-        return {
-            "requested": requested,
-            "rendered": done,
-            "no_geometry": 0,
-            "failed": requested - done - len(capped),
-            "capped": len(capped),
-            "over_budget": 0,
-        }
+        return _snapshots_fallback(doc, len(capped), type(exc).__name__, warn)
 
 
-def postprocess(
-    p: ClashParams,
-    ctx: Any,
-    opened: dict[str, Any],
-    threads: int,
-    groups: list[dict[str, Any]],
-    warnings: list[str],
-    details: list[dict[str, Any]],
-    progress: Callable[..., None],
-    rec: Recorder,
-    *,
-    report: dict[str, Any] | None = None,
-) -> int:
-    """Post-traitement après clashes.json : titres, document, maillages, image, BCF.
-
-    Partagé avec le banc de rejeu.
-    """
-    keep_meshes = read_settings(ctx.settings)["keep_meshes"]
-    progress(92, "titres", force=True)
-
+def _warner(
+    warnings: list[str], details: list[dict[str, Any]], ctx: Any
+) -> Callable[[str, str], None]:
     def warn(code: str, message: str) -> None:
         warnings.append(code)
         details.append({"code": code, "message": message})
         ctx.log(message)
 
+    return warn
+
+
+def prepare_post(
+    p: ClashParams,
+    ctx: Any,
+    opened: dict[str, Any],
+    groups: list[dict[str, Any]],
+    warn: Callable[[str, str], None],
+    progress: Callable[..., None],
+    rec: Recorder,
+) -> dict[str, Any]:
+    """Titres des sujets puis document BCF (tout ce qui a besoin des IFC avant les images)."""
+    progress(92, "titres", force=True)
     with rec.stage("titles"):
         titles: dict[str, str] = {}
         try:
@@ -522,6 +516,40 @@ def postprocess(
             titles=titles,
             header_files=refs or None,
         )
+    return doc
+
+
+def _write_bcf_stage(
+    ctx: Any, doc: dict[str, Any], progress: Callable[..., None], rec: Recorder
+) -> int:
+    progress(96, "écriture du BCF", force=True)
+    with rec.stage("bcf_write"):
+        dst = write_bcf(ctx.settings, doc, ctx.work_dir, stats=rec)
+        ctx.artifact(dst, "bcf")
+    rec.count("bcf_topics", len(doc["topics"]))
+    return len(doc["topics"])
+
+
+def postprocess(
+    p: ClashParams,
+    ctx: Any,
+    opened: dict[str, Any],
+    threads: int,
+    groups: list[dict[str, Any]],
+    warnings: list[str],
+    details: list[dict[str, Any]],
+    progress: Callable[..., None],
+    rec: Recorder,
+    *,
+    report: dict[str, Any] | None = None,
+) -> int:
+    """Post-traitement après clashes.json : titres, document, maillages, image, BCF.
+
+    Partagé avec le banc de rejeu.
+    """
+    keep_meshes = read_settings(ctx.settings)["keep_meshes"]
+    warn = _warner(warnings, details, ctx)
+    doc = prepare_post(p, ctx, opened, groups, warn, progress, rec)
     snap = dict.fromkeys(SNAPSHOT_KEYS, 0)
     if not p.snapshots:
         with rec.stage("release_ifc"):
@@ -533,17 +561,30 @@ def postprocess(
         )
     if report is not None:
         report["snapshots"] = snap
-    progress(96, "écriture du BCF", force=True)
-    with rec.stage("bcf_write"):
-        dst = write_bcf(ctx.settings, doc, ctx.work_dir, stats=rec)
-        ctx.artifact(dst, "bcf")
-    rec.count("bcf_topics", len(doc["topics"]))
-    return len(doc["topics"])
+    return _write_bcf_stage(ctx, doc, progress, rec)
 
 
-def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
-    read_settings(ctx.settings)
-    progress = _Progress(ctx)
+@dataclass
+class Detected:
+    """Sortie de la détection : fichiers ouverts, groupes de conflits et données de clashes.json."""
+
+    opened: dict[str, Any]
+    threads: int
+    groups: list[dict[str, Any]]
+    data: dict[str, Any]
+    total: int
+    truncated: bool
+
+
+def detect_phase(
+    p: ClashParams,
+    ctx: Any,
+    rec: Recorder,
+    progress: _Progress,
+    warnings: list[str],
+    details: list[dict[str, Any]],
+) -> Detected:
+    """Ouverture, détection, préparation des groupes et écriture de clashes.json."""
     progress(0, "ouverture des fichiers", force=True)
     threads = resolve_threads(p, ctx.settings)
     clasher = DeskgateClasher(threads, progress, include_openings=p.include_openings, rec=rec)
@@ -567,8 +608,6 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
     with rec.stage("release_detection"):
         release_detection(clasher, clash_set)
 
-    warnings: list[str] = []
-    details: list[dict[str, Any]] = []
     if p.obsolete:
         msg = f"Paramètre(s) ignoré(s) : {', '.join(p.obsolete)} (contexte gris retiré en v0.2)."
         warnings.append("params_obsolete")
@@ -630,40 +669,31 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
             json.dumps(data, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8"
         )
         ctx.artifact(str(out), "clashes")
-    bcf_topics = 0
-    snap: dict[str, Any] = {}
-    if not (p.bcf and groups):
-        with rec.stage("release_ifc"):
-            release_ifc(clasher.opened)
-    if p.bcf:
-        if not groups:
-            warnings.append("bcf_skipped_no_clash")
-            msg = "Aucun conflit : BCF non produit."
-            details.append({"code": "bcf_skipped_no_clash", "message": msg})
-            ctx.log(msg)
-        else:
-            bcf_topics = postprocess(
-                p,
-                ctx,
-                clasher.opened,
-                clasher.num_threads,
-                groups,
-                warnings,
-                details,
-                progress,
-                rec,
-                report=snap,
-            )
+    return Detected(clasher.opened, clasher.num_threads, groups, data, total, truncated)
+
+
+def finish(
+    p: ClashParams,
+    ctx: Any,
+    data: dict[str, Any],
+    total: int,
+    truncated: bool,
+    groups: list[dict[str, Any]],
+    warnings: list[str],
+    details: list[dict[str, Any]],
+    bcf_topics: int,
+    snap: dict[str, Any],
+    progress: Callable[..., None],
+    rec: Recorder,
+) -> dict[str, Any]:
+    """Allègement de `data` sous le plafond de taille, puis `summary`."""
     with rec.stage("finalize"):
         limit = int(ctx.settings.get("data_max_bytes", DATA_MAX_BYTES))
 
         def size() -> int:
             return len(json.dumps(data, ensure_ascii=False))
 
-        def note(code: str, message: str) -> None:
-            warnings.append(code)
-            details.append({"code": code, "message": message})
-            ctx.log(message)
+        note = _warner(warnings, details, ctx)
 
         if size() > limit:
             for g in data["groups"]:
@@ -712,6 +742,279 @@ def _run(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
     return {"summary": summary, "data": data}
 
 
+def _skip_bcf_no_clash(warnings: list[str], details: list[dict[str, Any]], ctx: Any) -> None:
+    warnings.append("bcf_skipped_no_clash")
+    msg = "Aucun conflit : BCF non produit."
+    details.append({"code": "bcf_skipped_no_clash", "message": msg})
+    ctx.log(msg)
+
+
+def _run_inline(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
+    """Tout dans le processus du worker (IFC ouverts jusqu'à la libération avant le rendu)."""
+    progress = _Progress(ctx)
+    warnings: list[str] = []
+    details: list[dict[str, Any]] = []
+    det = detect_phase(p, ctx, rec, progress, warnings, details)
+    bcf_topics = 0
+    snap: dict[str, Any] = {}
+    if not (p.bcf and det.groups):
+        with rec.stage("release_ifc"):
+            release_ifc(det.opened)
+    if p.bcf:
+        if not det.groups:
+            _skip_bcf_no_clash(warnings, details, ctx)
+        else:
+            bcf_topics = postprocess(
+                p,
+                ctx,
+                det.opened,
+                det.threads,
+                det.groups,
+                warnings,
+                details,
+                progress,
+                rec,
+                report=snap,
+            )
+    return finish(
+        p,
+        ctx,
+        det.data,
+        det.total,
+        det.truncated,
+        det.groups,
+        warnings,
+        details,
+        bcf_topics,
+        snap,
+        progress,
+        rec,
+    )
+
+
+PKG_ROOT = str(Path(__file__).resolve().parents[1])
+DETECT_FILES = {
+    "input": "detect-input.json",
+    "pid": "detect-pid.json",
+    "result": "detect-result.json",
+    "doc": "detect-doc.json",
+    "harvest": "detect-harvest.json",
+    "timings": "detect-timings.json",
+}
+
+
+def child_env(base: Mapping[str, str]) -> dict[str, str]:
+    """Environnement de l'enfant : code du worker d'abord, un seul thread OpenBLAS (Piège 8)."""
+    env = dict(base)
+    old = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = os.pathsep.join([PKG_ROOT, *([old] if old else [])])
+    env.setdefault("OPENBLAS_NUM_THREADS", "1")
+    return env
+
+
+def write_json(path: str | os.PathLike[str], obj: Any, *, atomic: bool = False) -> None:
+    text = json.dumps(obj, ensure_ascii=False, allow_nan=False)
+    target = Path(path)
+    if not atomic:
+        target.write_text(text, encoding="utf-8")
+        return
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, target)
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _snapshots_fallback(
+    doc: dict[str, Any], capped_n: int, type_name: str, warn: Callable[[str, str], None]
+) -> dict[str, int]:
+    """Repli quand la préparation des images échoue : un avertissement, jamais une erreur."""
+    topics = doc["topics"]
+    requested = len(topics)
+    done = sum(1 for t in topics if "snapshots" in t)
+    warn(
+        "snapshots_unavailable",
+        f"Images des points de vue indisponibles : {type_name}",
+    )
+    return {
+        "requested": requested,
+        "rendered": done,
+        "no_geometry": 0,
+        "failed": requested - done - capped_n,
+        "capped": capped_n,
+        "over_budget": 0,
+    }
+
+
+def _absorb_child_timings(rec: Recorder, work: Path, elapsed: float) -> None:
+    """Reprend la mesure de l'enfant dans la liste unique, sans étape englobante côté parent."""
+    timings = _read_json(work / DETECT_FILES["timings"])
+    spent = 0.0
+    if timings is not None:
+        rec.absorb(timings)
+        for key, counter in (
+            ("start_commit_mb", "detection_start_commit_mb"),
+            ("peak_process_commit_mb", "detection_peak_commit_mb"),
+        ):
+            v = timings.get(key)
+            if isinstance(v, int) and not isinstance(v, bool):
+                rec.count(counter, v)
+        for st in timings.get("stages") or []:
+            sec = st.get("seconds") if isinstance(st, dict) else None
+            if isinstance(sec, int | float) and not isinstance(sec, bool):
+                spent += float(sec)
+    rec.add("detection_process_s", elapsed)
+    rec.add("detection_overhead_s", max(0.0, elapsed - spent))
+
+
+def _child_snapshots(
+    p: ClashParams,
+    ctx: Any,
+    work: Path,
+    doc: dict[str, Any],
+    warn: Callable[[str, str], None],
+    progress: Callable[..., None],
+    rec: Recorder,
+    keep_meshes: bool,
+) -> dict[str, int]:
+    """Rend les images depuis le magasin écrit par l'enfant ; aucune erreur d'image ne remonte."""
+    h = _read_json(work / DETECT_FILES["harvest"])
+    if h is None:
+        raise ClashError(
+            "detection_failed", "Préparation des images interrompue dans le sous-processus."
+        )
+    store_dir = work / meshstore.STORE_DIR
+    capped = [str(g) for g in h.get("capped") or []]
+    if h.get("error"):
+        if not keep_meshes:
+            meshstore.remove_store(store_dir)
+        return _snapshots_fallback(doc, len(capped), str(h["error"]), warn)
+    try:
+        got = snapshots.Harvest(
+            meshes=dict.fromkeys(h["meshes"], True),
+            failed=dict(h["failed"]),
+            over_budget=list(h["over_budget"]),
+            failed_elements=dict(h["failed_elements"]),
+            breaker=bool(h["breaker"]),
+        )
+        prepared = Prepared(list(h["chosen"]), capped, got, float(h["budget_used_s"]), store_dir)
+        deadline = (
+            None
+            if p.snapshot_budget_s is None
+            else time.monotonic() + max(0.0, p.snapshot_budget_s - prepared.budget_used_s)
+        )
+        return render_phase(
+            p,
+            ctx,
+            doc,
+            prepared,
+            warn,
+            progress,
+            rec,
+            deadline=deadline,
+            keep_meshes=keep_meshes,
+        )
+    except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
+        gc.collect()
+        if not keep_meshes:
+            meshstore.remove_store(store_dir)
+        return _snapshots_fallback(doc, len(capped), type(exc).__name__, warn)
+
+
+def _run_child(
+    p: ClashParams,
+    params: dict[str, Any],
+    ctx: Any,
+    rec: Recorder,
+    conf: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Ouverture, détection, titres, document et triangulation dans un sous-processus."""
+    work = Path(ctx.work_dir)
+    progress = _Progress(ctx)
+    inp = work / DETECT_FILES["input"]
+    write_json(
+        inp,
+        {
+            "schema": 1,
+            "params": params,
+            "settings": dict(ctx.settings),
+            "work_dir": str(work),
+            "sampler_hz": _sampler_hz(ctx.settings),
+            "last_pct": progress.last_pct,
+        },
+    )
+    argv = [sys.executable, "-X", "utf8", "-P", "-m", "deskgate_bim.detection", "--input", str(inp)]
+    t0 = time.perf_counter()
+    proc = subprocess.Popen(  # noqa: S603 - liste fixe, sans shell ; jamais de breakaway : reste dans le Job
+        argv,
+        cwd=ctx.work_dir,
+        env=child_env(os.environ),
+        stdin=subprocess.DEVNULL,
+        creationflags=bcfjob.NO_WINDOW,
+    )
+    try:
+        rc = proc.wait()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    _absorb_child_timings(rec, work, time.perf_counter() - t0)
+    result = _read_json(work / DETECT_FILES["result"])
+    if result is None:
+        raise ClashError(
+            "detection_failed",
+            f"Détection en sous-processus interrompue (code de sortie {rc}).",
+        )
+    if not result.get("ok"):
+        err = result.get("error") or {}
+        code = str(err.get("type") or "detection_failed")
+        raise ClashError(
+            code, MEMORY_MESSAGE if code == "memory" else str(err.get("message") or code)
+        )
+    warnings = [str(w) for w in result.get("warnings") or []]
+    details = list(result.get("warning_details") or [])
+    for art in result.get("artifacts") or []:
+        ctx.artifact(art["path"], art["kind"])
+    progress.last_pct = max(progress.last_pct, float(result.get("progress_pct", -1.0)))
+    data = json.loads((work / "clashes.json").read_text(encoding="utf-8"))
+    groups = data["groups"]
+    warn = _warner(warnings, details, ctx)
+    bcf_topics = 0
+    snap: dict[str, Any] = {}
+    if p.bcf:
+        if not groups:
+            _skip_bcf_no_clash(warnings, details, ctx)
+        else:
+            doc = json.loads((work / DETECT_FILES["doc"]).read_text(encoding="utf-8"))
+            counts = dict.fromkeys(SNAPSHOT_KEYS, 0)
+            if p.snapshots:
+                counts = _child_snapshots(
+                    p, ctx, work, doc, warn, progress, rec, bool(conf["keep_meshes"])
+                )
+            snap["snapshots"] = counts
+            bcf_topics = _write_bcf_stage(ctx, doc, progress, rec)
+    return finish(
+        p,
+        ctx,
+        data,
+        int(result["total"]),
+        bool(result["truncated"]),
+        groups,
+        warnings,
+        details,
+        bcf_topics,
+        snap,
+        progress,
+        rec,
+    )
+
+
 def _sampler_hz(settings: dict[str, Any]) -> float:
     try:
         hz = float(settings.get("timings_sampler_hz", DEFAULT_SAMPLER_HZ))
@@ -734,7 +1037,11 @@ def run(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
         jsonl_path=Path(ctx.work_dir) / STAGES_FILE, sampler_hz=_sampler_hz(ctx.settings)
     )
     try:
-        out = _run(p, ctx, rec)
+        conf = read_settings(ctx.settings)
+        if conf["detection_process"] == "child":
+            out = _run_child(p, params, ctx, rec, conf)
+        else:
+            out = _run_inline(p, ctx, rec)
     except MemoryError:
         raise ClashError("memory", MEMORY_MESSAGE) from None
     finally:
