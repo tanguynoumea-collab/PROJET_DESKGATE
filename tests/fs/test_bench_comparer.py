@@ -380,11 +380,11 @@ def _serie_moteur(
     pic: int | None = 5000,
     counters: dict[str, Any] | None = None,
     labels: tuple[str, ...] = ("paire-01", "paire-02"),
-    **overrides: float | None,
+    par_paire: dict[str, float | None] | None = None,
 ) -> dict[str, Any]:
     pairs = []
     for lab in labels:
-        s = overrides.get(lab, images_s)
+        s = (par_paire or {}).get(lab, images_s)
         stages = [] if s is None else [_stage("images", s, 3000)]
         pairs.append(_pair(lab, 5, stages, peak_job_mb=pic, counters=counters or {}))
     return _report(pairs)
@@ -437,7 +437,7 @@ def test_moteur_a_corriger(tmp_path: Path) -> None:
 
 
 def test_moteur_peintre_temps(tmp_path: Path) -> None:
-    essai = _serie_moteur(40.0, **{"paire-02": 60.0})
+    essai = _serie_moteur(40.0, par_paire={"paire-02": 60.0})
     r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), essai, _banc())
     assert r.returncode == 0, r.stderr
     d = _moteur(dest)
@@ -476,7 +476,7 @@ def test_moteur_indetermine(tmp_path: Path) -> None:
     d = _moteur(dest)
     assert d["verdict"] == "indéterminé"
     assert d["motif"] == "critère 1 : valeur absente"
-    essai = _serie_moteur(40.0, **{"paire-02": None})
+    essai = _serie_moteur(40.0, par_paire={"paire-02": None})
     r, dest = _run_moteur(tmp_path, _serie_moteur(100.0), essai, _banc())
     assert r.returncode == 0, r.stderr
     d = _moteur(dest)

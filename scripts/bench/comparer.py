@@ -12,11 +12,17 @@ la règle d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin 
     uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
         --apres serie-a=docs/mesures/serie-a.json --dest docs/mesures/comparatif-phase-7 \
         [--interdits <interdits.txt>] [--titre "Comparatif par étape"] \
-        [--frontiere TEMOIN:ESSAI --sorties <sorties.json>]
+        [--frontiere TEMOIN:ESSAI --sorties <sorties.json>] \
+        [--moteur ESSAI --banc <banc.json>]
 
 Avec `--frontiere` et `--sorties` (JSON de `sorties.py`), la règle fixe de la frontière de processus
 de détection (phase 8, quatre critères, premier critère en défaut = motif) produit seule la phrase
 de décision.
+
+Avec `--moteur` et `--banc` (JSON de `banc_rendu.py`), la règle fixe du moteur de rendu (phase 9,
+trois critères : exactitude contre l'oracle, temps de l'étape images, pic du Job ; le premier en
+défaut donne le motif, une valeur absente donne « indéterminé ») produit seule la phrase de
+décision. Le témoin est le rapport `--avant`.
 
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
@@ -36,6 +42,8 @@ GAIN_MIN_MB = RECUL_MIN_MB
 SURCOUT_MAX_S = 5.0
 PIC_MARGE_MB = 256
 SEUIL_FRONT_PCT = 40
+TEMPS_MAX_RATIO = 0.5
+PIC_MOTEUR_MARGE_MB = 1024
 MESUREE = "mesurée"
 FUSIBLE = "snapshots_budget_exceeded"
 IMAGE_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
@@ -366,6 +374,87 @@ def _verdict(paires: list[dict[str, Any]], comp: dict[str, Any] | None) -> tuple
     return "retenue", "4 critères tenus"
 
 
+def moteur(
+    temoin: dict[str, dict[str, Any]],
+    essai: dict[str, dict[str, Any]],
+    banc: dict[str, Any] | None,
+    memory_mb: float | None,
+) -> dict[str, Any]:
+    """Règle fixe du moteur de rendu : trois critères, le premier en défaut fait foi."""
+    paires: list[dict[str, Any]] = []
+    for lab, t in temoin.items():
+        e = essai.get(lab)
+        if not (measured(t) and measured(e)):
+            continue
+        s_t = num(stage_map(t).get("images", {}).get("seconds"))
+        s_e = num(stage_map(e).get("images", {}).get("seconds"))
+        cnt = (e or {}).get("counters") or {}
+        total, culled = num(cnt.get("images_triangles")), num(cnt.get("images_triangles_culled"))
+        paires.append(
+            {
+                "label": lab,
+                "images_temoin_s": s_t,
+                "images_essai_s": s_e,
+                "ratio": None if s_t is None or s_e is None or s_t <= 0 else s_e / s_t,
+                "pic_temoin_mb": num(t.get("peak_job_mb")),
+                "pic_essai_mb": num((e or {}).get("peak_job_mb")),
+                "elimines_pct": None if not total or culled is None else 100 * culled / total,
+            }
+        )
+    oracle = (banc or {}).get("oracle")
+    verdict, motif = _verdict_moteur(paires, oracle, memory_mb)
+    if verdict == "zbuffer":
+        phrase = "Moteur de rendu : z-buffer retenu (3 critères tenus)."
+    elif verdict == "painter":
+        phrase = f"Moteur de rendu : peintre retenu ({motif})."
+    elif verdict == "à corriger":
+        phrase = f"Moteur de rendu : z-buffer à corriger ({motif})."
+    else:
+        phrase = f"Moteur de rendu : indéterminé ({motif})."
+    return {
+        "verdict": verdict,
+        "motif": motif,
+        "phrase": phrase,
+        "seuils": {"temps_max_ratio": TEMPS_MAX_RATIO, "pic_marge_mb": PIC_MOTEUR_MARGE_MB},
+        "paires": paires,
+        "oracle": oracle if isinstance(oracle, dict) else None,
+    }
+
+
+def _verdict_moteur(
+    paires: list[dict[str, Any]], oracle: Any, memory_mb: float | None
+) -> tuple[str, str]:
+    ind = "indéterminé"
+    if not paires:
+        return ind, "aucune paire mesurée dans les deux séries"
+    zb = oracle.get("zbuffer") if isinstance(oracle, dict) else None
+    erreurs = zb.get("erreurs") if isinstance(zb, dict) else None
+    if not isinstance(erreurs, int) or isinstance(erreurs, bool):
+        return ind, "critère 1 : valeur absente"
+    if erreurs > 0:
+        return "à corriger", f"critère 1 : {erreurs} erreur(s) d'objet du z-buffer contre l'oracle"
+    for p in paires:
+        if p["ratio"] is None:
+            return ind, f"critère 2 : valeur absente ({p['label']})"
+        if p["ratio"] > TEMPS_MAX_RATIO:
+            return "painter", (
+                "critère 2 : étape images au-dessus de 50 % de la référence "
+                f"({p['label']} : {f(p['images_essai_s'], 1)} s "
+                f"contre {f(p['images_temoin_s'], 1)} s)"
+            )
+    for p in paires:
+        if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None or memory_mb is None:
+            return ind, f"critère 3 : valeur absente ({p['label']})"
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + PIC_MOTEUR_MARGE_MB or (
+            p["pic_essai_mb"] >= memory_mb
+        ):
+            return "painter", (
+                "critère 3 : pic du Job au-delà de la référence + 1 024 Mio ou du plafond "
+                f"({p['label']})"
+            )
+    return "zbuffer", "3 critères tenus"
+
+
 # --------------------------------------------------------------------------------------- rendu
 
 
@@ -505,6 +594,45 @@ def render_md(
         md.append(
             "Seuils : gain ≥ 256 Mio, surcoût ≤ 5 s, pic ≤ témoin + 256 Mio, sorties identiques."
         )
+    mo = d.get("moteur")
+    if mo:
+        md += ["", "## Moteur de rendu (phase 9)", "", mo["phrase"], ""]
+        rows = [
+            [
+                p["label"],
+                f(p["images_temoin_s"], 1),
+                f(p["images_essai_s"], 1),
+                f(p["ratio"], 2),
+                f(p["pic_temoin_mb"], 0),
+                f(p["pic_essai_mb"], 0),
+                f(p["elimines_pct"], 1),
+            ]
+            for p in mo["paires"]
+        ]
+        head = [
+            "paire",
+            "images témoin (s)",
+            "images essai (s)",
+            "ratio",
+            "pic témoin (Mio)",
+            "pic essai (Mio)",
+            "triangles écartés (%)",
+        ]
+        md += [table(head, rows), ""]
+        orc = mo.get("oracle") or {}
+        zb, pt = orc.get("zbuffer") or {}, orc.get("painter") or {}
+        md.append(
+            f"Oracle : z-buffer {zb.get('erreurs', '-')} erreur(s) sur "
+            f"{zb.get('echantillons', '-')} échantillons ({zb.get('sujets', '-')} sujets, "
+            f"{zb.get('exclus', '-')} exclus) ; peintre {pt.get('erreurs', '-')} erreur(s)."
+        )
+        pcts = [p["elimines_pct"] for p in mo["paires"] if p["elimines_pct"] is not None]
+        if pcts:
+            lo, hi = f"{min(pcts):.1f}", f"{max(pcts):.1f}"
+            md.append(
+                f"Triangles écartés avant dessin : {lo} %"
+                + ("" if lo == hi else f" à {hi} % selon la paire.")
+            )
     md.append("")
     return "\n".join(md)
 
@@ -552,6 +680,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--interdits")
     ap.add_argument("--frontiere", metavar="TEMOIN:ESSAI")
     ap.add_argument("--sorties")
+    ap.add_argument("--moteur", metavar="ESSAI")
+    ap.add_argument("--banc")
     args = ap.parse_args(argv)
     avant = load_report(args.avant)
     if avant is None:
@@ -582,10 +712,27 @@ def main(argv: list[str] | None = None) -> int:
     elif args.sorties:
         print("--sorties n'a de sens qu'avec --frontiere", file=sys.stderr)
         return 2
+    mot: dict[str, Any] | None = None
+    if args.moteur:
+        banc = _load_json(args.banc) if args.banc else None
+        if banc is None or args.moteur not in series:
+            print(
+                "--moteur ESSAI exige --banc lisible et une étiquette de --apres", file=sys.stderr
+            )
+            return 2
+        memoire = num(
+            (((series[args.moteur].get("environment") or {}).get("limits")) or {}).get("memory_mb")
+        )
+        mot = moteur(by_label(avant), by_label(series[args.moteur]), banc, memoire)
+    elif args.banc:
+        print("--banc n'a de sens qu'avec --moteur", file=sys.stderr)
+        return 2
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     cmp = compare(avant, series)
     if front is not None:
         cmp["decisions"]["frontiere"] = front
+    if mot is not None:
+        cmp["decisions"]["moteur"] = mot
     md = render_md(args.titre, avant, series, cmp)
     js = json.dumps(
         build_json(args.titre, avant, series, cmp),
