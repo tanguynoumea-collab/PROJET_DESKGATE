@@ -79,7 +79,7 @@ Plans:
 - [x] 07-01-PLAN.md — Contrat bcf-write-v3 (trois copies) et deskgate-bcf à un seul point de vue
 - [x] 07-02-PLAN.md — Module pur snapshots.py (priorité, plafond, échéance, disjoncteur) et paramètres (group_radius 0, max_snapshots, snapshot_budget_s)
 - [x] 07-03-PLAN.md — Outillage de mesure : campagne à paramètres imposés, images dans le rapport, comparateur par étape
-- [ ] 07-04-PLAN.md — Image unique : document v3, rendu d'une image par sujet, suppression du contexte gris
+- [x] 07-04-PLAN.md — Image unique : document v3, rendu d'une image par sujet, suppression du contexte gris
 - [ ] 07-05-PLAN.md — Proxy BIMcollab Zoom : bcf_check pour un point de vue par sujet
 - [ ] 07-06-PLAN.md — Garde-fous branchés : erreurs d'image non fatales, budget, plafond, summary.snapshots
 - [ ] 07-07-PLAN.md — Libération précoce (release_detection, release_ifc) prouvée par weakref, documentation
