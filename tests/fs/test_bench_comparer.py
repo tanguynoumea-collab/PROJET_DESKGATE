@@ -213,3 +213,147 @@ def test_sur_la_reference(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stderr
     assert "oui (4/4)" in _md(dest)
     assert json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["series"] == ["ref"]
+
+
+# ------------------------------------------------------------------------ frontière (08-02)
+
+
+def _serie_front(
+    images: int, *, pic: int = 5000, surcout: float | None = 1.2, status: str = "mesurée"
+) -> dict[str, Any]:
+    counters: dict[str, Any] = {} if surcout is None else {"detection_overhead_s": surcout}
+    stages = [_stage("images", 20.0, images)]
+    pairs = [
+        _pair(lab, 5, stages, peak_job_mb=pic, counters=counters, status=status)
+        for lab in ("paire-01", "paire-02")
+    ]
+    return _report(pairs)
+
+
+def _sorties(identique: bool = True, temoin: str = "base", essai: str = "enfant") -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "comparaisons": [
+            {"temoin": temoin, "essai": essai, "identique": identique, "paires_comparees": 2}
+        ],
+    }
+
+
+def _run_front(
+    tmp_path: Path, temoin: Any, essai: Any, sorties: Any, *extra: str
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", _avant())),
+        "--apres",
+        f"base={_write(tmp_path / 'base.json', temoin)}",
+        "--apres",
+        f"enfant={_write(tmp_path / 'enfant.json', essai)}",
+        "--dest",
+        str(dest),
+        "--frontiere",
+        "base:enfant",
+        "--sorties",
+        str(_write(tmp_path / "sorties.json", sorties)),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def _decision(dest: Path) -> dict[str, Any]:
+    data = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))
+    return data["decisions"]["frontiere"]
+
+
+def test_frontiere_retenue(tmp_path: Path) -> None:
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(400, pic=5100), _sorties())
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "Frontière de processus : retenue (4 critères tenus)." in md
+    assert "## Frontière de processus de détection (phase 8)" in md
+    assert "Seuils : gain ≥ 256 Mio, surcoût ≤ 5 s" in md
+    assert _decision(dest)["verdict"] == "retenue"
+
+
+def test_frontiere_sorties_differentes(tmp_path: Path) -> None:
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(400), _sorties(False))
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "écartée"
+    assert d["motif"].startswith("critère 1 :")
+
+
+def test_frontiere_gain_insuffisant(tmp_path: Path) -> None:
+    essai = _serie_front(400)
+    essai["pairs"][1]["stages"] = [_stage("images", 20.0, 3900)]
+    r, dest = _run_front(tmp_path, _serie_front(4000), essai, _sorties())
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "écartée"
+    assert d["motif"].startswith("critère 2 :")
+    assert "paire-02" in d["motif"]
+
+
+def test_frontiere_surcout(tmp_path: Path) -> None:
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(400, surcout=7.5), _sorties())
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "écartée"
+    assert d["motif"].startswith("critère 3 :")
+
+
+def test_frontiere_pic(tmp_path: Path) -> None:
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(400, pic=5300), _sorties())
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "écartée"
+    assert d["motif"].startswith("critère 4 :")
+
+
+def test_frontiere_premier_critere_en_defaut(tmp_path: Path) -> None:
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(3900, pic=9000), _sorties())
+    assert r.returncode == 0, r.stderr
+    assert _decision(dest)["motif"].startswith("critère 2 :")
+
+
+def test_frontiere_indeterminee(tmp_path: Path) -> None:
+    r, dest = _run_front(
+        tmp_path, _serie_front(4000, status="échec"), _serie_front(400), _sorties()
+    )
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "indéterminée"
+    assert d["motif"] == "aucune paire mesurée dans les deux séries"
+    r, dest = _run_front(tmp_path, _serie_front(4000), _serie_front(400, surcout=None), _sorties())
+    assert r.returncode == 0, r.stderr
+    d = _decision(dest)
+    assert d["verdict"] == "indéterminée"
+    assert d["motif"].startswith("critère 3 : valeur absente")
+
+
+def test_frontiere_options(tmp_path: Path) -> None:
+    base, essai = _serie_front(4000), _serie_front(400)
+    r, dest = _run_front(tmp_path, base, essai, _sorties(), "--frontiere", "base:inconnue")
+    assert r.returncode == 2
+    assert not Path(f"{dest}.md").exists()
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(tmp_path / "avant.json"),
+        "--apres",
+        f"base={tmp_path / 'base.json'}",
+        "--apres",
+        f"enfant={tmp_path / 'enfant.json'}",
+        "--dest",
+        str(tmp_path / "sans"),
+        "--frontiere",
+        "base:enfant",
+    ]
+    assert subprocess.run(cmd, capture_output=True, text=True, check=False).returncode == 2
+    r, dest = _run(tmp_path, _avant(), _apres())
+    assert r.returncode == 0, r.stderr
+    assert "Frontière" not in _md(dest)

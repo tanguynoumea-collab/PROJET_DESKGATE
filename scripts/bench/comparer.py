@@ -11,7 +11,12 @@ la règle d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin 
 
     uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
         --apres serie-a=docs/mesures/serie-a.json --dest docs/mesures/comparatif-phase-7 \
-        [--interdits <interdits.txt>] [--titre "Comparatif par étape"]
+        [--interdits <interdits.txt>] [--titre "Comparatif par étape"] \
+        [--frontiere TEMOIN:ESSAI --sorties <sorties.json>]
+
+Avec `--frontiere` et `--sorties` (JSON de `sorties.py`), la règle fixe de la frontière de processus
+de détection (phase 8, quatre critères, premier critère en défaut = motif) produit seule la phrase
+de décision.
 
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
@@ -27,6 +32,9 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 RECUL_MIN_MB = 256
+GAIN_MIN_MB = RECUL_MIN_MB
+SURCOUT_MAX_S = 5.0
+PIC_MARGE_MB = 256
 SEUIL_FRONT_PCT = 40
 MESUREE = "mesurée"
 FUSIBLE = "snapshots_budget_exceeded"
@@ -280,6 +288,84 @@ def decisions(
     }
 
 
+def frontiere(
+    temoin: dict[str, dict[str, Any]],
+    essai: dict[str, dict[str, Any]],
+    sorties: dict[str, Any] | None,
+    labels: tuple[str, str],
+) -> dict[str, Any]:
+    """Règle fixe de la frontière de processus : quatre critères, le premier en défaut fait foi."""
+    paires: list[dict[str, Any]] = []
+    for lab, t in temoin.items():
+        e = essai.get(lab)
+        if not (measured(t) and measured(e)):
+            continue
+        c_t, c_e = commit_end(t, "images"), commit_end(e, "images")
+        paires.append(
+            {
+                "label": lab,
+                "gain_images_mb": None if c_t is None or c_e is None else c_t - c_e,
+                "surcout_s": num(((e or {}).get("counters") or {}).get("detection_overhead_s")),
+                "pic_temoin_mb": num(t.get("peak_job_mb")),
+                "pic_essai_mb": num((e or {}).get("peak_job_mb")),
+            }
+        )
+    comp = None
+    for c in (sorties or {}).get("comparaisons") or []:
+        if isinstance(c, dict) and (c.get("temoin"), c.get("essai")) == labels:
+            comp = c
+            break
+    identiques = None if comp is None else bool(comp.get("identique"))
+    verdict, motif = _verdict(paires, comp)
+    return {
+        "verdict": verdict,
+        "motif": motif,
+        "temoin": labels[0],
+        "essai": labels[1],
+        "seuils": {
+            "gain_min_mb": GAIN_MIN_MB,
+            "surcout_max_s": SURCOUT_MAX_S,
+            "pic_marge_mb": PIC_MARGE_MB,
+        },
+        "paires": paires,
+        "sorties_identiques": identiques,
+    }
+
+
+def _verdict(paires: list[dict[str, Any]], comp: dict[str, Any] | None) -> tuple[str, str]:
+    ind = "indéterminée"
+    if not paires:
+        return ind, "aucune paire mesurée dans les deux séries"
+    if comp is None:
+        return ind, "critère 1 : comparaison des sorties absente"
+    if not comp.get("identique"):
+        return "écartée", "critère 1 : sorties différentes entre témoin et essai"
+    for p in paires:
+        if p["gain_images_mb"] is None:
+            return ind, f"critère 2 : valeur absente ({p['label']})"
+        if p["gain_images_mb"] < GAIN_MIN_MB:
+            return "écartée", (
+                "critère 2 : gain mémoire pendant images inférieur à 256 Mio "
+                f"({p['label']} : {f(p['gain_images_mb'], 0)} Mio)"
+            )
+    for p in paires:
+        if p["surcout_s"] is None:
+            return ind, f"critère 3 : valeur absente ({p['label']})"
+        if p["surcout_s"] > SURCOUT_MAX_S:
+            return "écartée", (
+                "critère 3 : surcoût de la frontière supérieur à 5 s "
+                f"({p['label']} : {f(p['surcout_s'], 1)} s)"
+            )
+    for p in paires:
+        if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None:
+            return ind, f"critère 4 : valeur absente ({p['label']})"
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + PIC_MARGE_MB:
+            return "écartée", (
+                f"critère 4 : pic du Job de l'essai supérieur au témoin + 256 Mio ({p['label']})"
+            )
+    return "retenue", "4 critères tenus"
+
+
 # --------------------------------------------------------------------------------------- rendu
 
 
@@ -394,6 +480,31 @@ def render_md(
             f"- {n} : fusible déclenché : {s['fusible_paires']} paire(s), "
             f"{s['images_hors_budget']} image(s) hors budget."
         )
+    fr = d.get("frontiere")
+    if fr:
+        md += ["", "## Frontière de processus de détection (phase 8)", ""]
+        md += [f"Frontière de processus : {fr['verdict']} ({fr['motif']}).", ""]
+        rows = [
+            [
+                p["label"],
+                f(p["gain_images_mb"], 0),
+                f(p["surcout_s"], 1),
+                f(p["pic_temoin_mb"], 0),
+                f(p["pic_essai_mb"], 0),
+            ]
+            for p in fr["paires"]
+        ]
+        head = [
+            "paire",
+            "gain mémoire pendant images (Mio)",
+            "surcoût (s)",
+            "pic du Job témoin (Mio)",
+            "pic du Job essai (Mio)",
+        ]
+        md += [table(head, rows), ""]
+        md.append(
+            "Seuils : gain ≥ 256 Mio, surcoût ≤ 5 s, pic ≤ témoin + 256 Mio, sorties identiques."
+        )
     md.append("")
     return "\n".join(md)
 
@@ -419,6 +530,14 @@ def build_json(
 # --------------------------------------------------------------------------------------- principal
 
 
+def _load_json(path: str | Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def refuse(count: int) -> int:
     print(f"comparatif refusé : {count} terme(s) interdit(s)", file=sys.stderr)
     return 3
@@ -431,6 +550,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dest", required=True)
     ap.add_argument("--titre", default="Comparatif par étape")
     ap.add_argument("--interdits")
+    ap.add_argument("--frontiere", metavar="TEMOIN:ESSAI")
+    ap.add_argument("--sorties")
     args = ap.parse_args(argv)
     avant = load_report(args.avant)
     if avant is None:
@@ -447,8 +568,24 @@ def main(argv: list[str] | None = None) -> int:
             print("--apres : entrée illisible, sans liste pairs ou mal formée", file=sys.stderr)
             return 2
         series[name.strip()] = rep
+    front: dict[str, Any] | None = None
+    if args.frontiere:
+        t_lab, sep, e_lab = args.frontiere.partition(":")
+        sorties = _load_json(args.sorties) if args.sorties else None
+        if not sep or sorties is None or t_lab not in series or e_lab not in series:
+            print(
+                "--frontiere TEMOIN:ESSAI exige --sorties lisible et deux étiquettes de --apres",
+                file=sys.stderr,
+            )
+            return 2
+        front = frontiere(by_label(series[t_lab]), by_label(series[e_lab]), sorties, (t_lab, e_lab))
+    elif args.sorties:
+        print("--sorties n'a de sens qu'avec --frontiere", file=sys.stderr)
+        return 2
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     cmp = compare(avant, series)
+    if front is not None:
+        cmp["decisions"]["frontiere"] = front
     md = render_md(args.titre, avant, series, cmp)
     js = json.dumps(
         build_json(args.titre, avant, series, cmp),
