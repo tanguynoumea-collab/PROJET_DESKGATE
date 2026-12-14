@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Preuve d'équivalence : le code courant se comporte comme le tag v0.1.0.
+"""OBSOLÈTE depuis la phase 7 (sorties volontairement différentes, voir README).
+
+Preuve d'équivalence : le code courant se comporte comme le tag v0.1.0.
 
 Extrait `plugins/bim/src` du tag (`git archive`, lecture seule), puis rejoue quatre scènes
 synthétiques deux fois sous le pilote `run_in_job.py worker` : avec le code courant (`head`) et

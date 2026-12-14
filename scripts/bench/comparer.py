@@ -1,0 +1,471 @@
+# SPDX-License-Identifier: MIT
+"""Comparatif avant/après par étape de rapports de mesure anonymisés (Markdown et JSON).
+
+Lit un rapport de référence (`--avant`) et un ou plusieurs rapports à comparer (`--apres
+LIBELLE=CHEMIN`), tous produits par `rapport.py` dans `docs/mesures/`. Écrit `<dest>.md` et
+`<dest>.json` : durée et mémoire engagée par étape, égalité des conflits par paire, étapes
+supprimées ou ajoutées, recul mémoire après les étapes `release_*`, puis les décisions proposées
+pour les phases 8 et 9 par des règles fixes. Aucune saisie humaine, aucun chemin : seuls des
+libellés, des comptes, des durées et des Mio. Avant toute écriture, le Markdown et le JSON passent
+la règle d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin apparaît).
+
+    uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
+        --apres serie-a=docs/mesures/serie-a.json --dest docs/mesures/comparatif-phase-7 \
+        [--interdits <interdits.txt>] [--titre "Comparatif par étape"]
+
+Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+RECUL_MIN_MB = 256
+SEUIL_FRONT_PCT = 40
+MESUREE = "mesurée"
+FUSIBLE = "snapshots_budget_exceeded"
+IMAGE_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
+
+
+def _load_anonymat() -> Any:
+    spec = importlib.util.spec_from_file_location("anonymat", HERE / "anonymat.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("anonymat.py introuvable")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+anonymat = _load_anonymat()
+
+
+def num(x: Any) -> float | None:
+    return float(x) if isinstance(x, int | float) and not isinstance(x, bool) else None
+
+
+def f(x: Any, nd: int = 1) -> str:
+    v = num(x)
+    if v is None:
+        return "-"
+    return f"{v:.{nd}f}".rstrip("0").rstrip(".") if nd else f"{v:.0f}"
+
+
+def table(headers: list[str], rows: list[list[Any]]) -> str:
+    lines = ["| " + " | ".join(headers) + " |", "|" + "|".join(["---"] * len(headers)) + "|"]
+    lines += ["| " + " | ".join("-" if c is None else str(c) for c in r) + " |" for r in rows]
+    return "\n".join(lines)
+
+
+def load_report(path: str | Path) -> dict[str, Any] | None:
+    """Rapport JSON avec une liste `pairs`, sinon `None`."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("pairs"), list):
+        return None
+    return data
+
+
+# --------------------------------------------------------------------------------------- calculs
+
+
+def by_label(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {p["label"]: p for p in report["pairs"] if isinstance(p, dict) and "label" in p}
+
+
+def measured(pair: dict[str, Any] | None) -> bool:
+    return pair is not None and pair.get("status") == MESUREE
+
+
+def stage_map(pair: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for st in (pair or {}).get("stages") or []:
+        if isinstance(st, dict) and isinstance(st.get("name"), str):
+            out.setdefault(st["name"], st)
+    return out
+
+
+def commit_end(pair: dict[str, Any] | None, name: str) -> float | None:
+    return num(stage_map(pair).get(name, {}).get("commit_end_mb"))
+
+
+def recul(pair: dict[str, Any] | None) -> dict[str, float | None]:
+    """Mémoire engagée rendue : après la détection, puis après la libération des IFC."""
+    after_detect = None
+    before, after = commit_end(pair, "detect"), commit_end(pair, "release_detection")
+    if before is not None and after is not None:
+        after_detect = before - after
+    after_ifc = None
+    names = [st.get("name") for st in (pair or {}).get("stages") or [] if isinstance(st, dict)]
+    if "release_ifc" in names and names.index("release_ifc") > 0:
+        prev = commit_end(pair, str(names[names.index("release_ifc") - 1]))
+        end = commit_end(pair, "release_ifc")
+        if prev is not None and end is not None:
+            after_ifc = prev - end
+    return {"apres_detection": after_detect, "apres_liberation_ifc": after_ifc}
+
+
+def stage_names(
+    avant: dict[str, Any] | None, series: dict[str, dict[str, Any] | None]
+) -> list[str]:
+    names: list[str] = []
+    for pair in (avant, *series.values()):
+        for st in (pair or {}).get("stages") or []:
+            if isinstance(st, dict) and isinstance(st.get("name"), str) and st["name"] not in names:
+                names.append(st["name"])
+    return names
+
+
+def images_total(pairs: list[dict[str, Any]]) -> dict[str, int] | None:
+    total = dict.fromkeys(IMAGE_KEYS, 0)
+    found = False
+    for p in pairs:
+        snap = p.get("snapshots")
+        if isinstance(snap, dict):
+            found = True
+            for k in IMAGE_KEYS:
+                v = num(snap.get(k))
+                total[k] += int(v) if v is not None else 0
+    return total if found else None
+
+
+def compare(avant: dict[str, Any], series: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    ref = by_label(avant)
+    sers = {lab: by_label(rep) for lab, rep in series.items()}
+    labels = list(ref)
+    for s in sers.values():
+        labels += [lab for lab in s if lab not in labels]
+    pairs: list[dict[str, Any]] = []
+    same = total = 0
+    ecarts: list[str] = []
+    for lab in labels:
+        p0 = ref.get(lab)
+        ps = {name: s.get(lab) for name, s in sers.items()}
+        entry: dict[str, Any] = {
+            "label": lab,
+            "conflits": {
+                "avant": (p0 or {}).get("clashes"),
+                **{n: (p or {}).get("clashes") for n, p in ps.items()},
+            },
+            "totaux": {
+                "avant": _totaux(p0),
+                **{n: _totaux(p) for n, p in ps.items()},
+            },
+            "recul_mb": {n: recul(p) for n, p in ps.items()},
+            "etapes": [],
+        }
+        for name, p in ps.items():
+            c0, c1 = (p0 or {}).get("clashes"), (p or {}).get("clashes")
+            if measured(p0) and measured(p) and c0 is not None and c1 is not None:
+                total += 1
+                if c0 == c1:
+                    same += 1
+                else:
+                    ecarts.append(f"{lab} ({name})")
+        added_or_removed = {}
+        for st in stage_names(p0, ps):
+            in_avant = st in stage_map(p0)
+            in_series = any(st in stage_map(p) for p in ps.values())
+            if in_avant and not in_series:
+                added_or_removed[st] = "supprimée"
+            elif in_series and not in_avant:
+                added_or_removed[st] = "ajoutée"
+            else:
+                added_or_removed[st] = ""
+            entry["etapes"].append(
+                {
+                    "nom": st,
+                    "statut": added_or_removed[st],
+                    "avant": _stage_values(p0, st),
+                    "series": {n: _stage_values(p, st) for n, p in ps.items()},
+                }
+            )
+        pairs.append(entry)
+    return {
+        "pairs": pairs,
+        "identiques": same,
+        "comparees": total,
+        "ecarts": ecarts,
+        "decisions": decisions(avant, series, sers),
+    }
+
+
+def _totaux(pair: dict[str, Any] | None) -> dict[str, Any]:
+    p = pair or {}
+    return {
+        "statut": p.get("status"),
+        "total_s": p.get("total_s"),
+        "peak_job_mb": p.get("peak_job_mb"),
+        "bcf_topics": p.get("bcf_topics"),
+    }
+
+
+def _stage_values(pair: dict[str, Any] | None, name: str) -> dict[str, Any] | None:
+    st = stage_map(pair).get(name)
+    if st is None:
+        return None
+    return {"seconds": st.get("seconds"), "commit_end_mb": st.get("commit_end_mb")}
+
+
+def decisions(
+    avant: dict[str, Any],
+    series: dict[str, dict[str, Any]],
+    sers: dict[str, dict[str, dict[str, Any]]],
+) -> dict[str, Any]:
+    """Règles fixes : mémoire (phase 8), EXE-02 (phase 8), images et fusible (phase 9)."""
+    reculs: list[float] = []
+    for pairs in sers.values():
+        for p in pairs.values():
+            if measured(p):
+                v = recul(p)["apres_detection"]
+                if v is not None:
+                    reculs.append(v)
+    if not reculs:
+        memoire = "indéterminée"
+        texte = "phase 8 : aucune étape release_detection mesurée, mesure à refaire"
+    elif all(v >= RECUL_MIN_MB for v in reculs):
+        memoire = "rendue"
+        texte = "phase 8 : frontière de processus non requise par la mémoire"
+    else:
+        memoire = "partielle" if any(v > 0 for v in reculs) else "non rendue"
+        texte = "phase 8 : détection en sous-processus à retenir (garde-fou n°6 du conseil)"
+    par_serie: dict[str, Any] = {}
+    for name, rep in series.items():
+        ind = rep.get("indicators") or {}
+        part = num(((ind.get("part_ouverture_triangulation_pct")) or {}).get("global"))
+        if part is None:
+            exe02 = "EXE-02 indéterminé"
+        elif part >= SEUIL_FRONT_PCT:
+            exe02 = "EXE-02 candidat"
+        else:
+            exe02 = "EXE-02 à écarter sauf nouvelle mesure"
+        img = ind.get("images") or {}
+        parts = {
+            "projection": num(img.get("part_projection_pct")),
+            "dessin": num(img.get("part_dessin_pct")),
+            "PNG": num(img.get("part_png_pct")),
+        }
+        known = {k: v for k, v in parts.items() if v is not None}
+        cible = max(known, key=lambda k: known[k]) if known else None
+        pairs = list(sers[name].values())
+        fusible = [p for p in pairs if FUSIBLE in (p.get("warnings") or [])]
+        over = sum(
+            int(v)
+            for p in pairs
+            if isinstance(p.get("snapshots"), dict)
+            and (v := num(p["snapshots"].get("over_budget"))) is not None
+        )
+        par_serie[name] = {
+            "part_ouverture_triangulation_pct": part,
+            "exe02": exe02,
+            "ms_par_image": num(img.get("ms_par_image")),
+            "parts_images_pct": parts,
+            "cible_phase_9": cible,
+            "fusible_paires": len(fusible),
+            "images_hors_budget": over,
+        }
+    return {
+        "memoire": memoire,
+        "memoire_texte": texte,
+        "recul_min_mb": RECUL_MIN_MB,
+        "seuil_exe02_pct": SEUIL_FRONT_PCT,
+        "series": par_serie,
+    }
+
+
+# --------------------------------------------------------------------------------------- rendu
+
+
+def _cond(rep: dict[str, Any]) -> tuple[str, str, str]:
+    env = rep.get("environment") or {}
+    git, limits = env.get("git") or {}, env.get("limits") or {}
+    commit = str(git.get("commit") or "-")[:10]
+    return commit, f(limits.get("memory_mb"), 0), f(limits.get("timeout_s"), 0)
+
+
+def render_md(
+    titre: str, avant: dict[str, Any], series: dict[str, dict[str, Any]], cmp: dict[str, Any]
+) -> str:
+    names = list(series)
+    md: list[str] = [f"# {titre}", "", "## Conditions", ""]
+    rows = []
+    for lab, rep in (("avant", avant), *series.items()):
+        commit, mem, delai = _cond(rep)
+        rows.append([lab, commit, mem, delai])
+    md += [table(["série", "commit", "plafond (Mio)", "délai (s)"], rows), ""]
+
+    md += ["## Conflits détectés", ""]
+    rows = [[p["label"], *[p["conflits"].get(k) for k in ("avant", *names)]] for p in cmp["pairs"]]
+    md += [table(["paire", "avant", *names], rows), ""]
+    verdict = "oui" if cmp["identiques"] == cmp["comparees"] else "non"
+    md.append(
+        f"Conflits identiques à la référence : {verdict} ({cmp['identiques']}/{cmp['comparees']})"
+    )
+    md += [f"écart : {e}" for e in cmp["ecarts"]]
+    md += ["", "## Étapes par paire", ""]
+    for p in cmp["pairs"]:
+        md += [f"### {p['label']}", ""]
+        head = ["étape", "durée avant (s)", *[f"durée {n} (s)" for n in names]]
+        head += ["commit fin avant (Mio)", *[f"commit fin {n} (Mio)" for n in names]]
+        rows = []
+        for e in p["etapes"]:
+            label = e["nom"] + (f" ({e['statut']})" if e["statut"] else "")
+            a = e["avant"] or {}
+            ss = [e["series"][n] or {} for n in names]
+            rows.append(
+                [
+                    label,
+                    f(a.get("seconds"), 2),
+                    *[f(s.get("seconds"), 2) for s in ss],
+                    f(a.get("commit_end_mb"), 0),
+                    *[f(s.get("commit_end_mb"), 0) for s in ss],
+                ]
+            )
+        md += [table(head, rows), ""]
+    md += ["## Totaux", ""]
+    rows = []
+    for p in cmp["pairs"]:
+        for k in ("avant", *names):
+            t = p["totaux"][k]
+            rows.append(
+                [p["label"], k, f(t["total_s"], 1), f(t["peak_job_mb"], 0), t["bcf_topics"]]
+            )
+    md += [
+        table(["paire", "série", "durée totale (s)", "pic du Job (Mio)", "sujets BCF"], rows),
+        "",
+    ]
+    for n in names:
+        im = images_total(list(by_label(series[n]).values()))
+        if im:
+            md.append(
+                f"Images ({n}) : demandées {im['requested']}, rendues {im['rendered']}, "
+                f"sans géométrie {im['no_geometry']}, en erreur {im['failed']}, "
+                f"plafond {im['capped']}, budget {im['over_budget']}."
+            )
+    md += ["", "## Libération mémoire", ""]
+    rows = []
+    for p in cmp["pairs"]:
+        for n in names:
+            r = p["recul_mb"][n]
+            rows.append(
+                [p["label"], n, f(r["apres_detection"], 0), f(r["apres_liberation_ifc"], 0)]
+            )
+    md += [
+        table(
+            [
+                "paire",
+                "série",
+                "recul après détection (Mio)",
+                "recul après libération des IFC (Mio)",
+            ],
+            rows,
+        ),
+        "",
+        "## Décisions proposées pour les phases 8 et 9",
+        "",
+    ]
+    d = cmp["decisions"]
+    md.append(
+        f"- mémoire {d['memoire']} : {d['memoire_texte']} (recul minimal {RECUL_MIN_MB} Mio)."
+    )
+    for n, s in d["series"].items():
+        part = s["part_ouverture_triangulation_pct"]
+        md.append(f"- {n} : part ouverture + triangulation {f(part, 1)} % : {s['exe02']}.")
+        pc = s["parts_images_pct"]
+        cible = s["cible_phase_9"]
+        md.append(
+            f"- {n} : {f(s['ms_par_image'], 2)} ms par image, "
+            f"projection {f(pc['projection'], 1)} %, "
+            f"dessin {f(pc['dessin'], 1)} %, PNG {f(pc['PNG'], 1)} % ; "
+            + (
+                f"phase 9 : cible prioritaire = {cible}."
+                if cible
+                else "phase 9 : images non mesurées."
+            )
+        )
+        md.append(
+            f"- {n} : fusible déclenché : {s['fusible_paires']} paire(s), "
+            f"{s['images_hors_budget']} image(s) hors budget."
+        )
+    md.append("")
+    return "\n".join(md)
+
+
+def build_json(
+    titre: str, avant: dict[str, Any], series: dict[str, dict[str, Any]], cmp: dict[str, Any]
+) -> dict[str, Any]:
+    env = avant.get("environment") or {}
+    return {
+        "schema": 1,
+        "titre": titre,
+        "avant": {
+            "commit": (env.get("git") or {}).get("commit"),
+            "limits": env.get("limits"),
+        },
+        "series": list(series),
+        "pairs": cmp["pairs"],
+        "identiques": {"ok": cmp["identiques"], "sur": cmp["comparees"], "ecarts": cmp["ecarts"]},
+        "decisions": cmp["decisions"],
+    }
+
+
+# --------------------------------------------------------------------------------------- principal
+
+
+def refuse(count: int) -> int:
+    print(f"comparatif refusé : {count} terme(s) interdit(s)", file=sys.stderr)
+    return 3
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--avant", required=True)
+    ap.add_argument("--apres", action="append", default=[], metavar="LIBELLE=CHEMIN")
+    ap.add_argument("--dest", required=True)
+    ap.add_argument("--titre", default="Comparatif par étape")
+    ap.add_argument("--interdits")
+    args = ap.parse_args(argv)
+    avant = load_report(args.avant)
+    if avant is None:
+        print("--avant illisible ou sans liste pairs", file=sys.stderr)
+        return 2
+    if not args.apres:
+        print("--apres LIBELLE=CHEMIN est requis", file=sys.stderr)
+        return 2
+    series: dict[str, dict[str, Any]] = {}
+    for item in args.apres:
+        name, sep, path = item.partition("=")
+        rep = load_report(path) if sep and name.strip() else None
+        if rep is None:
+            print("--apres : entrée illisible, sans liste pairs ou mal formée", file=sys.stderr)
+            return 2
+        series[name.strip()] = rep
+    terms = anonymat.load_terms(args.interdits) if args.interdits else set()
+    cmp = compare(avant, series)
+    md = render_md(args.titre, avant, series, cmp)
+    js = json.dumps(
+        build_json(args.titre, avant, series, cmp),
+        ensure_ascii=False,
+        indent=1,
+        sort_keys=True,
+        allow_nan=False,
+    )
+    bad = anonymat.check_denied(md, terms) + anonymat.check_denied(js, terms)
+    if bad:
+        return refuse(bad)
+    dest = Path(args.dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{dest}.md").write_text(md, encoding="utf-8", newline="\n")
+    Path(f"{dest}.json").write_text(js + "\n", encoding="utf-8", newline="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

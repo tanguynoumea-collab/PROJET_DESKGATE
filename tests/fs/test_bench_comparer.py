@@ -1,0 +1,215 @@
+"""Comparateur de rapports de mesure : étapes, conflits, mémoire, décisions, anonymat (07-03)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.fs
+
+ROOT = Path(__file__).resolve().parents[2]
+COMPARER = ROOT / "scripts" / "bench" / "comparer.py"
+REFERENCE = ROOT / "docs" / "mesures" / "reference-v0.1.0.json"
+
+
+def _stage(name: str, seconds: float, commit: int) -> dict[str, Any]:
+    return {"name": name, "seconds": seconds, "commit_end_mb": commit, "peak_mb": commit}
+
+
+def _pair(label: str, clashes: int, stages: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
+    return {
+        "label": label,
+        "status": "mesurée",
+        "clashes": clashes,
+        "total_s": 100.0,
+        "peak_job_mb": 5000,
+        "bcf_topics": 3,
+        "stages": stages,
+        **extra,
+    }
+
+
+def _report(
+    pairs: list[dict[str, Any]], *, part: float = 30.0, images: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    return {
+        "environment": {
+            "git": {"commit": "0123456789abcdef"},
+            "limits": {"memory_mb": 8192, "timeout_s": 3600},
+        },
+        "indicators": {
+            "part_ouverture_triangulation_pct": {"global": part},
+            "images": images
+            or {
+                "ms_par_image": 500.0,
+                "part_dessin_pct": 20.0,
+                "part_png_pct": 10.0,
+                "part_projection_pct": 40.0,
+            },
+            "seuil_pct": 40,
+        },
+        "pairs": pairs,
+    }
+
+
+def _avant(clashes: int = 12) -> dict[str, Any]:
+    stages = [
+        _stage("detect", 10.0, 4000),
+        _stage("context", 5.0, 4000),
+        _stage("triangulate_conflicts", 5.0, 3200),
+        _stage("images", 20.0, 3200),
+    ]
+    return _report([_pair("paire-01", clashes, stages), _pair("paire-02", 5, stages)])
+
+
+def _apres(
+    clashes: int = 12, detect: int = 4000, release: int = 3000, ifc: int = 2500, **extra: Any
+) -> dict[str, Any]:
+    stages = [
+        _stage("detect", 9.0, detect),
+        _stage("release_detection", 1.0, release),
+        _stage("triangulate_conflicts", 4.0, 3200),
+        _stage("release_ifc", 0.5, ifc),
+        _stage("images", 15.0, 2400),
+    ]
+    return _report(
+        [_pair("paire-01", clashes, stages, **extra), _pair("paire-02", 5, stages, **extra)]
+    )
+
+
+def _write(path: Path, obj: Any) -> Path:
+    path.write_text(json.dumps(obj), encoding="utf-8")
+    return path
+
+
+def _run(
+    tmp_path: Path, avant: Any, apres: Any, *extra: str
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", avant)),
+        "--apres",
+        f"serie={_write(tmp_path / 'apres.json', apres)}",
+        "--dest",
+        str(dest),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def _md(dest: Path) -> str:
+    return Path(f"{dest}.md").read_text(encoding="utf-8")
+
+
+def test_etapes_supprimees_et_ajoutees(tmp_path: Path) -> None:
+    r, dest = _run(tmp_path, _avant(), _apres())
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "context (supprimée)" in md
+    assert "release_detection (ajoutée)" in md
+    assert "release_ifc (ajoutée)" in md
+
+
+def test_conflits_identiques(tmp_path: Path) -> None:
+    r, dest = _run(tmp_path, _avant(), _apres())
+    assert r.returncode == 0, r.stderr
+    assert "Conflits identiques à la référence : oui (2/2)" in _md(dest)
+    r, dest = _run(tmp_path, _avant(), _apres(clashes=11))
+    md = _md(dest)
+    assert "Conflits identiques à la référence : non (1/2)" in md
+    assert "écart : paire-01 (serie)" in md
+
+
+def test_recul_memoire(tmp_path: Path) -> None:
+    r, dest = _run(tmp_path, _avant(), _apres())
+    assert r.returncode == 0, r.stderr
+    data = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))
+    recul = data["pairs"][0]["recul_mb"]["serie"]
+    assert recul == {"apres_detection": 1000, "apres_liberation_ifc": 700}
+    assert "| paire-01 | serie | 1000 | 700 |" in _md(dest)
+
+
+def test_decisions_memoire_rendue_et_exe02(tmp_path: Path) -> None:
+    apres = _apres()
+    apres["indicators"]["part_ouverture_triangulation_pct"]["global"] = 45.0
+    r, dest = _run(tmp_path, _avant(), apres)
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "mémoire rendue" in md
+    assert "frontière de processus non requise" in md
+    assert "EXE-02 candidat" in md
+    assert "cible prioritaire = projection" in md
+
+
+def test_decisions_memoire_non_rendue(tmp_path: Path) -> None:
+    r, dest = _run(tmp_path, _avant(), _apres(release=4000))
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "non rendue" in md
+    assert "détection en sous-processus" in md
+    assert "EXE-02 à écarter" in md
+
+
+def test_fusible_compte(tmp_path: Path) -> None:
+    apres = _apres()
+    apres["pairs"][0]["warnings"] = ["snapshots_budget_exceeded"]
+    apres["pairs"][0]["snapshots"] = {"requested": 10, "rendered": 6, "over_budget": 4}
+    r, dest = _run(tmp_path, _avant(), apres)
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "fusible déclenché : 1 paire(s)" in md
+    assert "Images (serie) : demandées 10, rendues 6" in md
+
+
+def test_terme_interdit_refuse(tmp_path: Path) -> None:
+    interdits = tmp_path / "interdits.txt"
+    interdits.write_text("zorglub\n", encoding="utf-8")
+    r, dest = _run(
+        tmp_path, _avant(), _apres(), "--interdits", str(interdits), "--titre", "zorglub"
+    )
+    assert r.returncode == 3
+    assert "zorglub" not in r.stderr
+    assert not Path(f"{dest}.md").exists()
+    assert not Path(f"{dest}.json").exists()
+    r, dest = _run(tmp_path, _avant(), _apres(), "--titre", "Comparatif C:\\x")
+    assert r.returncode == 3
+    assert not Path(f"{dest}.md").exists()
+
+
+def test_entree_invalide(tmp_path: Path) -> None:
+    r, dest = _run(tmp_path, {"sans": "pairs"}, _apres())
+    assert r.returncode == 2
+    assert not Path(f"{dest}.md").exists()
+    r, _ = _run(tmp_path, _avant(), {"sans": "pairs"})
+    assert r.returncode == 2
+
+
+@pytest.mark.skipif(not REFERENCE.is_file(), reason="reference-v0.1.0.json absent")
+def test_sur_la_reference(tmp_path: Path) -> None:
+    dest = tmp_path / "cmp"
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(COMPARER),
+            "--avant",
+            str(REFERENCE),
+            "--apres",
+            f"ref={REFERENCE}",
+            "--dest",
+            str(dest),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "oui (4/4)" in _md(dest)
+    assert json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["series"] == ["ref"]

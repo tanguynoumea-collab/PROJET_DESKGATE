@@ -88,6 +88,10 @@ uv run python scripts/bench/bcf_scaling.py --input <bcf-input.json> --bcf-exe <d
 
 ## Équivalence avec v0.1.0
 
+Obsolète depuis la phase 7 : les sorties diffèrent volontairement (un point de vue, contrat v3, un
+sujet par conflit). La non-régression de la détection est l'égalité des conflits par paire vérifiée
+par `comparer.py` (voir la section précédente).
+
 `equivalence_v010.py` rejoue une même entrée avec le code du tag v0.1.0 et avec le code courant, et
 compare `clashes.json`, `bcf-input.json` et `conflits.bcf` :
 
@@ -95,3 +99,36 @@ compare `clashes.json`, `bcf-input.json` et `conflits.bcf` :
 uv run python scripts/bench/equivalence_v010.py --out <dossier hors dépôt> --python <python du plugin bim> \
     --bcf-exe <deskgate-bcf.exe> [--tag v0.1.0]
 ```
+
+## Mesure intermédiaire de la phase 7
+
+Deux séries, chacune dans un dossier de campagne **hors dépôt** (par exemple `C:\BIM\recherche-7\serie-a` et
+`serie-b`). Copier `jeu.json` et `interdits.txt` depuis la campagne de référence : `jeu.json` n'est jamais
+recopié ni modifié par `mesurer`.
+
+```
+# série A : mêmes paramètres que la référence (rayon de groupe d'origine), comparable terme à terme
+uv run python scripts/bench/campagne.py mesurer --out <serie-a> --python <python du plugin bim> \
+    --memory-mb 8192 --timeout-s 3600 --bcf-exe <deskgate-bcf.exe> --param group_radius=2
+# série B : un sujet par conflit
+uv run python scripts/bench/campagne.py mesurer --out <serie-b> --python <python du plugin bim> \
+    --memory-mb 8192 --timeout-s 3600 --bcf-exe <deskgate-bcf.exe> --param group_radius=0
+uv run python scripts/bench/rapport.py --out <serie-a> --dest docs/mesures/serie-a \
+    --interdits <serie-a>/interdits.txt --titre "Mesure intermédiaire, série A"
+uv run python scripts/bench/rapport.py --out <serie-b> --dest docs/mesures/serie-b \
+    --interdits <serie-b>/interdits.txt --titre "Mesure intermédiaire, série B"
+uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
+    --apres serie-a=docs/mesures/serie-a.json --apres serie-b=docs/mesures/serie-b.json \
+    --dest docs/mesures/comparatif-phase-7 --interdits <serie-a>/interdits.txt
+```
+
+- `--param CLE=VALEUR` (répétable) impose un paramètre à toutes les paires ; la valeur est du JSON
+  (`group_radius=0`, `snapshots=false`, `snapshot_budget_s=null`), sinon du texte. Les valeurs imposées
+  sont écrites dans `params.json` du run et dans `campagne-etat.json` (`params_imposes`).
+- `--bcf-exe` remplace `bcf_executable` dans les réglages de chaque run.
+- `comparer.py` lit seulement des JSON anonymes de `docs/mesures/`. Il écrit un comparatif par étape
+  (durée, mémoire engagée), l'égalité des conflits par paire, les étapes supprimées (`context`) et
+  ajoutées (`release_detection`, `release_ifc`), le recul mémoire après les étapes `release_*`, et les
+  décisions proposées pour les phases 8 et 9 par règles fixes (recul d'au moins 256 Mio, seuil EXE-02
+  de 40 %, part dominante des images, fusible d'images déclenché). Il refuse d'écrire (code 3) un
+  terme interdit, un chemin ou un nom de fichier IFC. La phase 11 le réutilise (MES-03).
