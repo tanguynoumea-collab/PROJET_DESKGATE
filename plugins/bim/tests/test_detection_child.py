@@ -12,6 +12,7 @@ import pytest
 
 from _support.clash_env import ClashEnv
 from _support.plugin_envs import run_json
+from _support.procs import wait_dead
 
 pytestmark = [pytest.mark.bim, pytest.mark.proc]
 
@@ -180,3 +181,59 @@ def test_openblas_transmis_a_l_enfant(clash_env: ClashEnv, settings: dict[str, A
     pid = json.loads((clash_env.work_dir / "detect-pid.json").read_text(encoding="utf-8"))
     assert pid["openblas_threads"] == "1"
     assert pid["pid"] != pid["parent_pid"]
+
+
+def _fault(
+    env: ClashEnv, settings: dict[str, Any], fault: str, **extra: Any
+) -> tuple[Any, dict[str, Any]]:
+    env.place("cinq_gaines.ifc")
+    return env.run(BASE, settings={**settings, "detection_test_fault": fault, **extra})
+
+
+def test_enfant_mort_avant_reprise(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    row, _ = _fault(clash_env, settings, "exit_before_result")
+    assert row.status == "failed", row.result_json
+    assert row.error_code == "plugin_error"
+    message = row.error_message or ""
+    assert message.startswith("detection_failed : ")
+    assert "17" in message
+
+
+def test_enfant_mort_apres_reprise(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    row, res = _fault(clash_env, settings, "exit_after_result")
+    assert row.status == "succeeded", row.error_message
+    work = clash_env.work_dir
+    assert (work / "clashes.json").is_file()
+    assert (work / "conflits.bcf").is_file()
+    snap = res["summary"]["snapshots"]
+    assert snap["rendered"] == 0
+    assert snap["failed"] == snap["requested"] > 0
+    assert "snapshots_unavailable" in res["summary"]["warnings"]
+    skipped = json.loads((work / "snapshots-skipped.json").read_text(encoding="utf-8"))
+    assert {f["reason"] for f in skipped["failed"]} == {"préparation : processus interrompu"}
+    assert not (work / "meshes").exists()
+
+
+def test_delai_tue_l_arbre(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    row, _ = clash_env.run(
+        BASE, settings={**settings, "detection_test_fault": "hang"}, timeout_s=20
+    )
+    assert row.status == "timeout", row.error_message
+    pid_file = clash_env.work_dir / "detect-pid.json"
+    assert pid_file.is_file()
+    ids = json.loads(pid_file.read_text(encoding="utf-8"))
+    assert wait_dead(ids["pid"], 10)
+    assert wait_dead(ids["parent_pid"], 10)
+
+
+def test_panne_inconnue_refusee(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    row, _ = _fault(clash_env, settings, "autre")
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("invalid_settings : ")
+
+
+def test_panne_refusee_en_inline(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    row, _ = _fault(clash_env, settings, "hang", detection_process="inline")
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("invalid_settings : ")

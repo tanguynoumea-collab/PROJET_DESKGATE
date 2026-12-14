@@ -40,6 +40,8 @@ STAGES_FILE = "stages.jsonl"
 DEFAULT_SAMPLER_HZ = 10.0
 MAX_SAMPLER_HZ = 50.0
 DETECTION_PROCESSES = ("child", "inline")
+DETECTION_FAULTS = ("exit_before_result", "exit_after_result", "hang")
+REASON_INTERRUPTED = "préparation : processus interrompu"
 # Défaut "inline" jusqu'à la décision mesurée (plan 08-07, règle fixe de bench/comparer.py).
 DEFAULT_DETECTION_PROCESS = "inline"
 
@@ -243,7 +245,13 @@ def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
             "invalid_settings",
             "Réglage detection_process invalide : « child » ou « inline » attendu.",
         )
-    return {"keep_meshes": keep_meshes, "detection_process": mode}
+    fault = settings.get("detection_test_fault")
+    if fault is not None and (fault not in DETECTION_FAULTS or mode != "child"):
+        raise ClashError(
+            "invalid_settings",
+            "Réglage detection_test_fault invalide (réservé aux tests, mode child seulement).",
+        )
+    return {"keep_meshes": keep_meshes, "detection_process": mode, "detection_test_fault": fault}
 
 
 @dataclass
@@ -882,14 +890,41 @@ def _child_snapshots(
     progress: Callable[..., None],
     rec: Recorder,
     keep_meshes: bool,
+    rc: int | None,
 ) -> dict[str, int]:
     """Rend les images depuis le magasin écrit par l'enfant ; aucune erreur d'image ne remonte."""
+    store_dir = work / meshstore.STORE_DIR
     h = _read_json(work / DETECT_FILES["harvest"])
     if h is None:
-        raise ClashError(
-            "detection_failed", "Préparation des images interrompue dans le sous-processus."
+        # Enfant mort après le point de reprise : BCF livré, sujets sans image (GARD-01).
+        ctx.log(
+            f"Sous-processus de détection interrompu après le point de reprise "
+            f"(code de sortie {rc}) : BCF livré sans images."
         )
-    store_dir = work / meshstore.STORE_DIR
+        guids = [str(t["guid"]) for t in doc["topics"]]
+        got = snapshots.Harvest(
+            meshes={},
+            failed=dict.fromkeys(guids, REASON_INTERRUPTED),
+            over_budget=[],
+            failed_elements={},
+            breaker=False,
+        )
+        try:
+            return render_phase(
+                p,
+                ctx,
+                doc,
+                Prepared(guids, [], got, 0.0, store_dir),
+                warn,
+                progress,
+                rec,
+                deadline=None,
+                keep_meshes=keep_meshes,
+            )
+        except Exception as exc:  # une image ne fait jamais échouer le job
+            if not keep_meshes:
+                meshstore.remove_store(store_dir)
+            return _snapshots_fallback(doc, 0, type(exc).__name__, warn)
     capped = [str(g) for g in h.get("capped") or []]
     if h.get("error"):
         if not keep_meshes:
@@ -947,6 +982,7 @@ def _run_child(
             "work_dir": str(work),
             "sampler_hz": _sampler_hz(ctx.settings),
             "last_pct": progress.last_pct,
+            "fault": conf.get("detection_test_fault"),
         },
     )
     argv = [sys.executable, "-X", "utf8", "-P", "-m", "deskgate_bim.detection", "--input", str(inp)]
@@ -995,7 +1031,7 @@ def _run_child(
             counts = dict.fromkeys(SNAPSHOT_KEYS, 0)
             if p.snapshots:
                 counts = _child_snapshots(
-                    p, ctx, work, doc, warn, progress, rec, bool(conf["keep_meshes"])
+                    p, ctx, work, doc, warn, progress, rec, bool(conf["keep_meshes"]), rc
                 )
             snap["snapshots"] = counts
             bcf_topics = _write_bcf_stage(ctx, doc, progress, rec)

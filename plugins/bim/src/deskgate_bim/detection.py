@@ -75,6 +75,11 @@ def main(argv: list[str]) -> NoReturn:
             "openblas_threads": os.environ.get("OPENBLAS_NUM_THREADS"),
         },
     )
+    fault = inp.get("fault")
+    if fault == "hang":
+        time.sleep(3600)
+    elif fault == "exit_before_result":
+        os._exit(17)
     rec = Recorder(
         jsonl_path=work / clash.STAGES_FILE,
         sampler_hz=inp["sampler_hz"],
@@ -108,6 +113,8 @@ def main(argv: list[str]) -> NoReturn:
             },
             atomic=True,
         )
+        if fault == "exit_after_result":
+            os._exit(18)
         if doc is not None and p.snapshots:
             progress(93, "rendu des images", force=True)
             _triangulate(p, ctx, det, doc, rec, progress, work / files["harvest"])
