@@ -58,3 +58,9 @@ v1 et v2 restent inchangés. `deskgate-bcf` accepte les versions 1, 2 et 3.
 - `context_guids` : refusé (aucun contexte n'est montré).
 - Le point de vue ne montre que les objets du conflit (visibilité par défaut fausse, A et B colorés, aucune sélection).
 - v1 et v2 restent écrits à deux points de vue.
+
+## deskgate-meshes-v1
+
+Format intermédiaire interne au plugin `deskgate-bim` (maillages des objets en conflit, un dossier par tâche, effacé
+en fin de job). La source de vérité est `deskgate-meshes-v1.md` : aucune copie ailleurs. Le bloc de constantes du
+document est verrouillé par `plugins/bim/tests/test_meshstore.py::test_contrat_documente`.

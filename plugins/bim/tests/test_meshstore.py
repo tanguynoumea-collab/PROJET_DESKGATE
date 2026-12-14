@@ -231,3 +231,19 @@ def test_meshstore_numpy_et_stdlib_seuls() -> None:
         elif isinstance(n, ast.ImportFrom):
             assert n.level == 0 and n.module is not None
             assert n.module.split(".")[0] in autorises
+
+
+def test_contrat_documente() -> None:
+    texte = DOC.read_text(encoding="utf-8")
+    titre = "## Constantes (verrouillées par test)"
+    assert titre in texte
+    apres = texte.split(titre, 1)[1]
+    assert apres.count("```json") == 1
+    bloc = apres.split("```json", 1)[1].split("```", 1)[0]
+    assert json.loads(bloc) == m.contract_constants()
+
+
+def test_contrat_mentionne_les_fichiers() -> None:
+    texte = DOC.read_text(encoding="utf-8")
+    for needle in ("verts.npy", "faces.npy", "index.npy", "manifest.json", '"version": 1'):
+        assert needle in texte

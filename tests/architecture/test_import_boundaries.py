@@ -60,7 +60,12 @@ def test_frontiere_gpl() -> None:
 def test_aucun_shell_true() -> None:
     offenders = []
     repo = SRC.parents[1]
-    racines = [SRC, repo / "scripts" / "bench", repo / "plugins" / "bim" / "bench"]
+    racines = [
+        SRC,
+        repo / "scripts" / "bench",
+        repo / "plugins" / "bim" / "bench",
+        repo / "plugins" / "bim" / "src",
+    ]
     for py in (p for racine in racines if racine.is_dir() for p in racine.rglob("*.py")):
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for n in ast.walk(tree):
@@ -148,3 +153,10 @@ def test_superviseur_sans_io() -> None:
     assert not (
         {"sqlite3", "ctypes", "subprocess", "httpx2"} & set(_imports(SRC / "supervisor.py"))
     )
+
+
+def test_magasin_numpy_et_stdlib() -> None:
+    """Le magasin de maillages n'importe que numpy et la bibliothèque standard."""
+    py = BIM_SRC / "deskgate_bim" / "meshstore.py"
+    racines = set(_imports(py))
+    assert racines <= set(sys.stdlib_module_names) | {"__future__", "numpy"}
