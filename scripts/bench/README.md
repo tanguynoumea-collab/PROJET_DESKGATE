@@ -175,3 +175,61 @@ uv run python scripts/bench/comparer.py --avant docs/mesures/phase-7-serie-b.jso
   en défaut. Une valeur absente donne le verdict « indéterminée ».
 - `sorties.py` n'écrit que des étiquettes de paire et des comptes (fichiers identiques, différents, absents,
   pixels différents) : aucun chemin, aucun nom de fichier.
+
+## Mesure de la phase 9
+
+Le banc de rendu, puis deux séries (E et E2) sur les paires de référence, chacune dans un dossier **hors dépôt**
+(`<banc>`, `<serie-e>`, `<serie-e2>`), avec `jeu.json` et `interdits.txt` copiés depuis la campagne de référence.
+`<serie-d>` est la série D de la phase 8 (magasins de maillages conservés). Aucune autre suite de tests ne tourne
+pendant une mesure.
+
+```
+# banc de rendu : balayage du nombre de processus, N = 1, 2, 4, 8, 12 (une commande par N)
+uv run python scripts/bench/run_in_job.py script --python <python du plugin bim> --out <banc>/w<N> \
+    --memory-mb 8192 --timeout-s 3600 -- plugins/bim/bench/render_bench.py --serie <serie-d> \
+    --out <banc>/w<N>/sortie --workers <N> --engine zbuffer
+# sujets de référence contre l'oracle
+uv run python scripts/bench/run_in_job.py script --python <python du plugin bim> --out <banc>/references \
+    --memory-mb 8192 --timeout-s 3600 -- plugins/bim/bench/render_bench.py --serie <serie-d> \
+    --out <banc>/references/sortie --references 10 --echantillons 2000
+uv run python scripts/bench/banc_rendu.py --banc <banc> --dest docs/mesures/phase-9-banc-rendu \
+    --interdits <banc>/../interdits.txt --titre "Banc de rendu de la phase 9 (magasins de la série D)"
+# série E : défaut de render_workers
+uv run python scripts/bench/campagne.py mesurer --out <serie-e> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting render_engine=zbuffer
+# série E2 : même chose avec trois processus de rendu
+uv run python scripts/bench/campagne.py mesurer --out <serie-e2> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting render_engine=zbuffer \
+    --setting render_workers=3
+uv run python scripts/bench/rapport.py --out <serie-e> --dest docs/mesures/phase-9-serie-e \
+    --interdits <serie-e>/interdits.txt --titre "Mesure de la phase 9, série E"
+uv run python scripts/bench/rapport.py --out <serie-e2> --dest docs/mesures/phase-9-serie-e2 \
+    --interdits <serie-e2>/interdits.txt --titre "Mesure de la phase 9, série E2"
+uv run python scripts/bench/sorties.py --comparer serie-e=<serie-e> serie-e2=<serie-e2> \
+    --comparer serie-d=<serie-d> serie-e=<serie-e> --dest docs/mesures/phase-9-sorties \
+    --interdits <serie-e>/interdits.txt
+uv run python scripts/bench/comparer.py --avant docs/mesures/phase-8-serie-d.json \
+    --apres serie-e=docs/mesures/phase-9-serie-e.json --apres serie-e2=docs/mesures/phase-9-serie-e2.json \
+    --moteur serie-e --sorties docs/mesures/phase-9-sorties.json \
+    --banc docs/mesures/phase-9-banc-rendu.json --dest docs/mesures/phase-9-vs-phase-8 \
+    --interdits <serie-e>/interdits.txt
+```
+
+- Règles fixes, codées avant la mesure.
+  - Défaut de `render_workers` : le plus petit N dont le temps est à 10 % au plus du meilleur temps du balayage.
+  - Moteur, trois critères évalués dans l'ordre :
+    1. 0 erreur d'objet du z-buffer contre l'oracle sur 10 sujets de référence (5 divergents et 5 à pas fixe,
+       au moins 2 000 échantillons chacun, hors coplanaires |Δz| < 1e-6 m et segments) ;
+    2. étape `images` de chaque paire de la série E au plus égale à 50 % de la série D ;
+    3. pic du Job de la série E au plus égal à celui de D plus 1 024 Mio, et sous `memory_mb`.
+
+    « À corriger » si le critère 1 échoue, peintre retenu si le 2 ou le 3 échoue, « indéterminé » si une valeur
+    manque.
+- `sorties.py` répondra « PNG différents » entre D et E (moteur, palette, ombrage quantifié). Les preuves sont
+  l'identité entre E et E2, `clashes.json` et `bcf-input.json` identiques à ceux de D, et l'oracle.
+- Avec `render_workers > 1`, `images_project_s`, `images_draw_s` et `images_png_s` sont des sommes sur les
+  processus : leurs parts peuvent dépasser 100 %.
+- L'élimination retire peu de triangles (2,6 à 4 % mesurés par la recherche) : le gain de l'étape images vient
+  surtout du PNG en palette et du parallélisme.
