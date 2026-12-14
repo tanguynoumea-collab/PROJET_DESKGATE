@@ -46,3 +46,15 @@ Les messages sont en français, sur stderr.
 
 Règles d'écriture v2 : le premier point de vue s'écrit `viewpoint.bcfv` + `snapshot.png`, le second
 `<guid>.bcfv` + `<guid>.png`, avec `Index` 0 et 1 ; un `Comment` par point de vue.
+
+## bcf-write-v3
+
+`bcf-write-v3.json` (cycle 2, décision D2 : plus de contexte gris) ajoute un contrat à un seul point de vue ;
+v1 et v2 restent inchangés. `deskgate-bcf` accepte les versions 1, 2 et 3.
+
+- Un point de vue par sujet : `viewpoint.bcfv`, `Index` 0, un seul `Comment` lié.
+- `snapshots` (facultatif par sujet) : `only` seul, écrit `snapshot.png` ; une clé `context` est refusée.
+- `colors` : `a` et `b` seulement ; `colors.context` est refusé.
+- `context_guids` : refusé (aucun contexte n'est montré).
+- Le point de vue ne montre que les objets du conflit (visibilité par défaut fausse, A et B colorés, aucune sélection).
+- v1 et v2 restent écrits à deux points de vue.

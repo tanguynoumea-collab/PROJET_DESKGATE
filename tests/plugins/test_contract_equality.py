@@ -1,4 +1,4 @@
-"""Les contrats bcf-write-v1 et v2 et leurs copies sont identiques octet par octet."""
+"""Les contrats bcf-write-v1, v2 et v3 et leurs copies sont identiques octet par octet."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from _support.plugin_envs import REPO
 
 pytestmark = pytest.mark.unit
 
-VERSIONS = ("v1", "v2")
+VERSIONS = ("v1", "v2", "v3")
 
 
 def _source(version: str) -> Path:
@@ -48,3 +48,12 @@ def test_schema_version_2() -> None:
     assert "snapshots" in schema["$defs"]["topic"]["properties"]
     assert "header_files" in schema["properties"]
     assert "origin_offset" not in json.dumps(schema)
+
+
+def test_schema_version_3() -> None:
+    schema = json.loads(_source("v3").read_text(encoding="utf-8"))
+    assert schema["properties"]["schema_version"]["const"] == 3
+    assert set(schema["properties"]["colors"]["properties"]) == {"a", "b"}
+    assert "context_guids" not in schema["$defs"]["topic"]["properties"]
+    assert schema["$defs"]["topic"]["properties"]["snapshots"]["required"] == ["only"]
+    assert schema["properties"]["topics"]["maxItems"] == 100000
