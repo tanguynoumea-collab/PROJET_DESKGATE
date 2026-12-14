@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: ready_to_plan
-stopped_at: Roadmap v0.2 créée (phases 6 à 12), prêt à planifier la phase 6
-last_updated: "2026-10-27T13:06:37.912Z"
-last_activity: 2026-12-14
+status: Prêt à planifier
+stopped_at: Completed 05.4-09-PLAN.md
+last_updated: "2026-12-14T08:47:25.908Z"
+last_activity: 2026-12-14 — Roadmap v0.2 créée (phases 6 à 12, 29/29 exigences couvertes)
 progress:
-  total_phases: 7
+  total_phases: 17
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -192,6 +192,8 @@ Recent decisions affecting current work:
 - [Phase 05.4]: Seuil de déport mcp.call mesuré en octets UTF-8 (DS3-1)
 - [Phase 05.4]: Purge: candidats en SQL, filtre is_marker en Python (règle unique, DS3-2)
 - [Clôture v0.1]: 05-D1 (démarrage du runner à l'ouverture de session) reporté : publié avec file ouverte, vérifié avec la 11a après le tag v0.1.0
+- [Phase 6]: Cadrage cycle 2 valide le 2026-12-14 : optimisation au maximum du post-traitement, un sujet par conflit, une image par sujet sans contexte gris, images jamais fatales ; defauts 1 200 s d'images et 5 000 images par job, revisables apres mesure — Run reel 001-BAJ : 7 paires sur 18 en echec apres detection (memoire du contexte, delai des images)
+- [Phase 6]: Jeu de reference : CVC du projet BaJ deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
 
 ### Roadmap Evolution
 
