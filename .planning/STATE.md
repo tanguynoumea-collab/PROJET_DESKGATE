@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 08-05-PLAN.md
-last_updated: "2026-12-14T18:14:51.852Z"
+stopped_at: Completed 08-06-PLAN.md
+last_updated: "2026-12-14T19:07:00.226Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 2
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 21
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 8 (Triangulation unique et magasin de maillages) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-14
 
@@ -137,6 +137,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 08 P03 | 40min | 3 tasks | 8 files |
 | Phase 08 P04 | 75min | 3 tasks | 11 files |
 | Phase 08 P05 | 40min | 2 tasks | 4 files |
+| Phase 08 P06 | 1h | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -216,6 +217,7 @@ Recent decisions affecting current work:
 - [Phase 7]: Apres le conseil d'approche (2026-12-14) : phases reagencees (garde-fous et liberation precoce en phase 7, mesure intermediaire en fin de 7, preuve finale apres les jobs paralleles) ; pas de plafond d'images par defaut ; PERF-03 reformule pour ne perdre aucun triangle visible — .arthemis/reports/llm-council-2.md, choix de l'auteur
 - [Phase 06]: stages.py: pic d'étape exact seulement si PeakJobMemoryUsed monte pendant l'étape, sinon minorant
 - [Phase 08]: detection_process reste inline par défaut jusqu'à la mesure (08-07)
+- [Phase 08]: Frontière de processus retenue (4 critères tenus) — règle fixe de comparer.py
 
 ### Roadmap Evolution
 
@@ -244,6 +246,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T18:14:51.847Z
-Stopped at: Completed 08-05-PLAN.md
+Last session: 2026-12-14T19:07:00.219Z
+Stopped at: Completed 08-06-PLAN.md
 Resume file: None
