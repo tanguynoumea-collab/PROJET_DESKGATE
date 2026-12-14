@@ -101,6 +101,21 @@ géométrie n'est pas une erreur : un avertissement `selection_a_empty` ou `sele
   porte tout. `counts.openings_excluded` compte les réservations exclues.
 - Artefacts : `clashes.json` (`kind: clashes`, toujours) et `conflits.bcf` (`kind: bcf`, si `bcf: true`
   et au moins un conflit). Sans conflit, l'avertissement `bcf_skipped_no_clash` est ajouté.
+- `summary.timings` (schéma 1) : mesure par étape, ajoutée au résumé ; jamais dans `data` ni dans
+  `clashes.json`. `stages` liste dans l'ordre réel les étapes exécutées (`open`, `tree_init`, `select_a`,
+  `triangulate_a`, `select_b`, `triangulate_b`, `detect`, `prepare`, `write_clashes`, `context`, `titles`,
+  `bcf_doc`, `triangulate_conflicts`, `images`, `bcf_write`, `finalize`) ; une étape absente n'a pas
+  tourné. Champs d'étape : `seconds`, `cpu_s` (GetProcessTimes), `job_cpu_s`, `commit_start_mb`,
+  `commit_end_mb`, `job_peak_mb`, `peak_mb`, `peak_exact`, `samples`, `sample_gap_max_s`,
+  `sampler_blind`, `error`. La mémoire est la mémoire **engagée** en Mio (jamais le working set) ;
+  `peak_exact` faux signifie que `peak_mb` est un minorant ; `job_scope: "immediate"` (le Job lu peut
+  être celui du lanceur du venv). `counters` : `images`, `meshes`, `images_project_s`, `images_draw_s`,
+  `images_png_s`, `bcf_topics`, `bcf_serialize_s`, `bcf_subprocess_s` ; `derived` : `image_ms`,
+  `bcf_ms_per_topic`. Les valeurs ne sont pas déterministes.
+- `stages.jsonl` (dossier de la tâche, non déclaré comme artefact) : lignes `begin`, `end` et `close`
+  écrites pendant le job ; un job en échec le garde, avec l'étape fatale (`error: true`), et `job.log`
+  reçoit une ligne `timings:`. Réglage de capacité facultatif `timings_sampler_hz` (défaut 10,
+  0 = sans échantillonneur, maximum 50).
 
 Avertissements possibles : `clashes_truncated`, `data_pairs_omitted`, `data_groups_omitted`,
 `mapping_missing`, `naming_incomplete`, `naming_unavailable`, `snapshots_unavailable`,
