@@ -1,0 +1,1429 @@
+{
+ "avant": {
+  "commit": "53206f36bcaae175c922aecd2f4132fd38ff4afe",
+  "limits": {
+   "memory_mb": 8192,
+   "timeout_s": 3600.0
+  }
+ },
+ "decisions": {
+  "memoire": "partielle",
+  "memoire_texte": "phase 8 : détection en sous-processus à retenir (protection n°6 du conseil)",
+  "moteur": {
+   "motif": "3 critères tenus",
+   "oracle": {
+    "painter": {
+     "echantillons": 20000,
+     "erreurs": 1424,
+     "exclus": 0,
+     "sujets": 10
+    },
+    "zbuffer": {
+     "echantillons": 20000,
+     "erreurs": 0,
+     "exclus": 0,
+     "sujets": 10
+    }
+   },
+   "paires": [
+    {
+     "elimines_pct": 2.3221441082611514,
+     "images_essai_s": 23.199,
+     "images_temoin_s": 139.83,
+     "label": "paire-01",
+     "pic_essai_mb": 4318.0,
+     "pic_temoin_mb": 4321.0,
+     "ratio": 0.165908603304012
+    },
+    {
+     "elimines_pct": 3.283129150323831,
+     "images_essai_s": 59.655,
+     "images_temoin_s": 315.141,
+     "label": "paire-02",
+     "pic_essai_mb": 4569.0,
+     "pic_temoin_mb": 4601.0,
+     "ratio": 0.18929621978733327
+    },
+    {
+     "elimines_pct": 3.682284180834456,
+     "images_essai_s": 6.179,
+     "images_temoin_s": 36.791,
+     "label": "paire-03",
+     "pic_essai_mb": 6226.0,
+     "pic_temoin_mb": 6228.0,
+     "ratio": 0.16794868310184558
+    },
+    {
+     "elimines_pct": 4.35417254355104,
+     "images_essai_s": 40.415,
+     "images_temoin_s": 188.851,
+     "label": "paire-04",
+     "pic_essai_mb": 3737.0,
+     "pic_temoin_mb": 3736.0,
+     "ratio": 0.21400469152930088
+    }
+   ],
+   "phrase": "Moteur de rendu : z-buffer retenu (3 critères tenus).",
+   "seuils": {
+    "pic_marge_mb": 1024,
+    "temps_max_ratio": 0.5
+   },
+   "verdict": "zbuffer"
+  },
+  "recul_min_mb": 256,
+  "series": {
+   "serie-e": {
+    "cible_phase_9": "dessin",
+    "exe02": "EXE-02 candidat",
+    "fusible_paires": 0,
+    "images_hors_budget": 0,
+    "ms_par_image": 14.11,
+    "part_ouverture_triangulation_pct": 77.7,
+    "parts_images_pct": {
+     "PNG": 31.7,
+     "dessin": 926.4,
+     "projection": 11.4
+    }
+   },
+   "serie-e2": {
+    "cible_phase_9": "dessin",
+    "exe02": "EXE-02 candidat",
+    "fusible_paires": 0,
+    "images_hors_budget": 0,
+    "ms_par_image": 26.11,
+    "part_ouverture_triangulation_pct": 68.1,
+    "parts_images_pct": {
+     "PNG": 11.0,
+     "dessin": 272.5,
+     "projection": 3.9
+    }
+   }
+  },
+  "seuil_exe02_pct": 40
+ },
+ "identiques": {
+  "ecarts": [],
+  "ok": 8,
+  "sur": 8
+ },
+ "pairs": [
+  {
+   "conflits": {
+    "avant": 1114,
+    "serie-e": 1114,
+    "serie-e2": 1114
+   },
+   "etapes": [
+    {
+     "avant": {
+      "commit_end_mb": 2675,
+      "seconds": 19.613
+     },
+     "nom": "open",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2675,
+       "seconds": 19.886
+      },
+      "serie-e2": {
+       "commit_end_mb": 2675,
+       "seconds": 18.411
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2676,
+      "seconds": 0.007
+     },
+     "nom": "tree_init",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2677,
+       "seconds": 0.008
+      },
+      "serie-e2": {
+       "commit_end_mb": 2676,
+       "seconds": 0.008
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2685,
+      "seconds": 1.438
+     },
+     "nom": "select_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2684,
+       "seconds": 1.429
+      },
+      "serie-e2": {
+       "commit_end_mb": 2684,
+       "seconds": 1.412
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3837,
+      "seconds": 22.273
+     },
+     "nom": "triangulate_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3833,
+       "seconds": 27.021
+      },
+      "serie-e2": {
+       "commit_end_mb": 3835,
+       "seconds": 26.838
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3635,
+      "seconds": 0.259
+     },
+     "nom": "select_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3603,
+       "seconds": 0.239
+      },
+      "serie-e2": {
+       "commit_end_mb": 3613,
+       "seconds": 0.239
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3929,
+      "seconds": 21.725
+     },
+     "nom": "triangulate_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3924,
+       "seconds": 28.089
+      },
+      "serie-e2": {
+       "commit_end_mb": 3928,
+       "seconds": 27.336
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3930,
+      "seconds": 0.639
+     },
+     "nom": "detect",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3739,
+       "seconds": 0.629
+      },
+      "serie-e2": {
+       "commit_end_mb": 3750,
+       "seconds": 0.652
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3930,
+      "seconds": 0.016
+     },
+     "nom": "release_detection",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3739,
+       "seconds": 0.014
+      },
+      "serie-e2": {
+       "commit_end_mb": 3751,
+       "seconds": 0.014
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3930,
+      "seconds": 0.018
+     },
+     "nom": "prepare",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3739,
+       "seconds": 0.015
+      },
+      "serie-e2": {
+       "commit_end_mb": 3751,
+       "seconds": 0.015
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3930,
+      "seconds": 0.011
+     },
+     "nom": "write_clashes",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3740,
+       "seconds": 0.01
+      },
+      "serie-e2": {
+       "commit_end_mb": 3751,
+       "seconds": 0.011
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3960,
+      "seconds": 0.206
+     },
+     "nom": "titles",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3769,
+       "seconds": 0.2
+      },
+      "serie-e2": {
+       "commit_end_mb": 3781,
+       "seconds": 0.291
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3960,
+      "seconds": 0.012
+     },
+     "nom": "bcf_doc",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3769,
+       "seconds": 0.011
+      },
+      "serie-e2": {
+       "commit_end_mb": 3781,
+       "seconds": 0.011
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3962,
+      "seconds": 30.86
+     },
+     "nom": "triangulate_conflicts",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3899,
+       "seconds": 43.047
+      },
+      "serie-e2": {
+       "commit_end_mb": 3932,
+       "seconds": 38.118
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 86,
+      "seconds": 139.83
+     },
+     "nom": "images",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 49,
+       "seconds": 23.199
+      },
+      "serie-e2": {
+       "commit_end_mb": 48,
+       "seconds": 44.277
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 84,
+      "seconds": 8.498
+     },
+     "nom": "bcf_write",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 47,
+       "seconds": 6.853
+      },
+      "serie-e2": {
+       "commit_end_mb": 48,
+       "seconds": 6.904
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 85,
+      "seconds": 0.013
+     },
+     "nom": "finalize",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 49,
+       "seconds": 0.014
+      },
+      "serie-e2": {
+       "commit_end_mb": 48,
+       "seconds": 0.014
+      }
+     },
+     "statut": ""
+    }
+   ],
+   "label": "paire-01",
+   "recul_mb": {
+    "serie-e": {
+     "apres_detection": 0.0,
+     "apres_liberation_ifc": null
+    },
+    "serie-e2": {
+     "apres_detection": -1.0,
+     "apres_liberation_ifc": null
+    }
+   },
+   "totaux": {
+    "avant": {
+     "bcf_topics": 1114,
+     "peak_job_mb": 4321,
+     "statut": "mesurée",
+     "total_s": 246.924
+    },
+    "serie-e": {
+     "bcf_topics": 1114,
+     "peak_job_mb": 4318,
+     "statut": "mesurée",
+     "total_s": 152.019
+    },
+    "serie-e2": {
+     "bcf_topics": 1114,
+     "peak_job_mb": 4317,
+     "statut": "mesurée",
+     "total_s": 165.964
+    }
+   }
+  },
+  {
+   "conflits": {
+    "avant": 2742,
+    "serie-e": 2742,
+    "serie-e2": 2742
+   },
+   "etapes": [
+    {
+     "avant": {
+      "commit_end_mb": 2675,
+      "seconds": 19.327
+     },
+     "nom": "open",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2675,
+       "seconds": 18.326
+      },
+      "serie-e2": {
+       "commit_end_mb": 2676,
+       "seconds": 18.226
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2676,
+      "seconds": 0.007
+     },
+     "nom": "tree_init",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2676,
+       "seconds": 0.008
+      },
+      "serie-e2": {
+       "commit_end_mb": 2677,
+       "seconds": 0.008
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2691,
+      "seconds": 1.45
+     },
+     "nom": "select_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2691,
+       "seconds": 1.422
+      },
+      "serie-e2": {
+       "commit_end_mb": 2693,
+       "seconds": 1.408
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4416,
+      "seconds": 40.598
+     },
+     "nom": "triangulate_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4415,
+       "seconds": 51.092
+      },
+      "serie-e2": {
+       "commit_end_mb": 4410,
+       "seconds": 51.315
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3945,
+      "seconds": 0.256
+     },
+     "nom": "select_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3898,
+       "seconds": 0.244
+      },
+      "serie-e2": {
+       "commit_end_mb": 3951,
+       "seconds": 0.237
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4199,
+      "seconds": 21.512
+     },
+     "nom": "triangulate_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4169,
+       "seconds": 27.828
+      },
+      "serie-e2": {
+       "commit_end_mb": 4194,
+       "seconds": 29.285
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4201,
+      "seconds": 0.978
+     },
+     "nom": "detect",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4172,
+       "seconds": 0.901
+      },
+      "serie-e2": {
+       "commit_end_mb": 4198,
+       "seconds": 0.913
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4199,
+      "seconds": 0.019
+     },
+     "nom": "release_detection",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4169,
+       "seconds": 0.017
+      },
+      "serie-e2": {
+       "commit_end_mb": 4197,
+       "seconds": 0.017
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4199,
+      "seconds": 0.04
+     },
+     "nom": "prepare",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4169,
+       "seconds": 0.034
+      },
+      "serie-e2": {
+       "commit_end_mb": 4197,
+       "seconds": 0.034
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4199,
+      "seconds": 0.027
+     },
+     "nom": "write_clashes",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4169,
+       "seconds": 0.024
+      },
+      "serie-e2": {
+       "commit_end_mb": 4197,
+       "seconds": 0.024
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4227,
+      "seconds": 0.535
+     },
+     "nom": "titles",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4197,
+       "seconds": 0.537
+      },
+      "serie-e2": {
+       "commit_end_mb": 4225,
+       "seconds": 0.525
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4227,
+      "seconds": 0.028
+     },
+     "nom": "bcf_doc",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4197,
+       "seconds": 0.026
+      },
+      "serie-e2": {
+       "commit_end_mb": 4225,
+       "seconds": 0.026
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4259,
+      "seconds": 44.485
+     },
+     "nom": "triangulate_conflicts",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4217,
+       "seconds": 57.025
+      },
+      "serie-e2": {
+       "commit_end_mb": 4276,
+       "seconds": 64.542
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 95,
+      "seconds": 315.141
+     },
+     "nom": "images",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 55,
+       "seconds": 59.655
+      },
+      "serie-e2": {
+       "commit_end_mb": 55,
+       "seconds": 113.502
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 91,
+      "seconds": 19.193
+     },
+     "nom": "bcf_write",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 54,
+       "seconds": 16.039
+      },
+      "serie-e2": {
+       "commit_end_mb": 54,
+       "seconds": 16.321
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 93,
+      "seconds": 0.022
+     },
+     "nom": "finalize",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 56,
+       "seconds": 0.021
+      },
+      "serie-e2": {
+       "commit_end_mb": 56,
+       "seconds": 0.021
+      }
+     },
+     "statut": ""
+    }
+   ],
+   "label": "paire-02",
+   "recul_mb": {
+    "serie-e": {
+     "apres_detection": 3.0,
+     "apres_liberation_ifc": null
+    },
+    "serie-e2": {
+     "apres_detection": 1.0,
+     "apres_liberation_ifc": null
+    }
+   },
+   "totaux": {
+    "avant": {
+     "bcf_topics": 2742,
+     "peak_job_mb": 4601,
+     "statut": "mesurée",
+     "total_s": 465.473
+    },
+    "serie-e": {
+     "bcf_topics": 2742,
+     "peak_job_mb": 4569,
+     "statut": "mesurée",
+     "total_s": 234.884
+    },
+    "serie-e2": {
+     "bcf_topics": 2742,
+     "peak_job_mb": 4579,
+     "statut": "mesurée",
+     "total_s": 298.17
+    }
+   }
+  },
+  {
+   "conflits": {
+    "avant": 3690,
+    "serie-e": 3690,
+    "serie-e2": 3690
+   },
+   "etapes": [
+    {
+     "avant": {
+      "commit_end_mb": 2676,
+      "seconds": 19.37
+     },
+     "nom": "open",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2675,
+       "seconds": 18.257
+      },
+      "serie-e2": {
+       "commit_end_mb": 2677,
+       "seconds": 18.338
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2678,
+      "seconds": 0.008
+     },
+     "nom": "tree_init",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2676,
+       "seconds": 0.009
+      },
+      "serie-e2": {
+       "commit_end_mb": 2678,
+       "seconds": 0.008
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2693,
+      "seconds": 0.413
+     },
+     "nom": "select_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2693,
+       "seconds": 0.384
+      },
+      "serie-e2": {
+       "commit_end_mb": 2694,
+       "seconds": 0.386
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 6164,
+      "seconds": 180.745
+     },
+     "nom": "triangulate_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 6159,
+       "seconds": 166.544
+      },
+      "serie-e2": {
+       "commit_end_mb": 6159,
+       "seconds": 152.019
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4364,
+      "seconds": 0.11
+     },
+     "nom": "select_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4366,
+       "seconds": 0.1
+      },
+      "serie-e2": {
+       "commit_end_mb": 4358,
+       "seconds": 0.107
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4614,
+      "seconds": 25.25
+     },
+     "nom": "triangulate_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4613,
+       "seconds": 30.667
+      },
+      "serie-e2": {
+       "commit_end_mb": 4603,
+       "seconds": 30.8
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4637,
+      "seconds": 1.244
+     },
+     "nom": "detect",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4634,
+       "seconds": 1.159
+      },
+      "serie-e2": {
+       "commit_end_mb": 4623,
+       "seconds": 1.163
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4634,
+      "seconds": 0.022
+     },
+     "nom": "release_detection",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4629,
+       "seconds": 0.021
+      },
+      "serie-e2": {
+       "commit_end_mb": 4618,
+       "seconds": 0.026
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4634,
+      "seconds": 0.047
+     },
+     "nom": "prepare",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4629,
+       "seconds": 0.047
+      },
+      "serie-e2": {
+       "commit_end_mb": 4618,
+       "seconds": 0.051
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4634,
+      "seconds": 0.034
+     },
+     "nom": "write_clashes",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4630,
+       "seconds": 0.035
+      },
+      "serie-e2": {
+       "commit_end_mb": 4620,
+       "seconds": 0.039
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4661,
+      "seconds": 0.591
+     },
+     "nom": "titles",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4658,
+       "seconds": 0.564
+      },
+      "serie-e2": {
+       "commit_end_mb": 4648,
+       "seconds": 0.581
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4661,
+      "seconds": 0.039
+     },
+     "nom": "bcf_doc",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4658,
+       "seconds": 0.036
+      },
+      "serie-e2": {
+       "commit_end_mb": 4648,
+       "seconds": 0.034
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 4726,
+      "seconds": 55.217
+     },
+     "nom": "triangulate_conflicts",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 4686,
+       "seconds": 66.677
+      },
+      "serie-e2": {
+       "commit_end_mb": 4696,
+       "seconds": 67.185
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 99,
+      "seconds": 36.791
+     },
+     "nom": "images",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 60,
+       "seconds": 6.179
+      },
+      "serie-e2": {
+       "commit_end_mb": 59,
+       "seconds": 12.019
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 97,
+      "seconds": 15.332
+     },
+     "nom": "bcf_write",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 59,
+       "seconds": 13.107
+      },
+      "serie-e2": {
+       "commit_end_mb": 58,
+       "seconds": 13.586
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 99,
+      "seconds": 0.029
+     },
+     "nom": "finalize",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 59,
+       "seconds": 0.033
+      },
+      "serie-e2": {
+       "commit_end_mb": 59,
+       "seconds": 0.032
+      }
+     },
+     "statut": ""
+    }
+   ],
+   "label": "paire-03",
+   "recul_mb": {
+    "serie-e": {
+     "apres_detection": 5.0,
+     "apres_liberation_ifc": null
+    },
+    "serie-e2": {
+     "apres_detection": 5.0,
+     "apres_liberation_ifc": null
+    }
+   },
+   "totaux": {
+    "avant": {
+     "bcf_topics": 3690,
+     "peak_job_mb": 6228,
+     "statut": "mesurée",
+     "total_s": 338.887
+    },
+    "serie-e": {
+     "bcf_topics": 3690,
+     "peak_job_mb": 6226,
+     "statut": "mesurée",
+     "total_s": 306.928
+    },
+    "serie-e2": {
+     "bcf_topics": 3690,
+     "peak_job_mb": 6226,
+     "statut": "mesurée",
+     "total_s": 299.532
+    }
+   }
+  },
+  {
+   "conflits": {
+    "avant": 1627,
+    "serie-e": 1627,
+    "serie-e2": 1627
+   },
+   "etapes": [
+    {
+     "avant": {
+      "commit_end_mb": 2673,
+      "seconds": 18.619
+     },
+     "nom": "open",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2676,
+       "seconds": 18.757
+      },
+      "serie-e2": {
+       "commit_end_mb": 2676,
+       "seconds": 18.296
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2674,
+      "seconds": 0.007
+     },
+     "nom": "tree_init",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2677,
+       "seconds": 0.008
+      },
+      "serie-e2": {
+       "commit_end_mb": 2677,
+       "seconds": 0.009
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 2683,
+      "seconds": 1.303
+     },
+     "nom": "select_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 2685,
+       "seconds": 1.329
+      },
+      "serie-e2": {
+       "commit_end_mb": 2685,
+       "seconds": 1.29
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3230,
+      "seconds": 18.468
+     },
+     "nom": "triangulate_a",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3233,
+       "seconds": 24.266
+      },
+      "serie-e2": {
+       "commit_end_mb": 3234,
+       "seconds": 24.353
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3034,
+      "seconds": 0.254
+     },
+     "nom": "select_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3062,
+       "seconds": 0.236
+      },
+      "serie-e2": {
+       "commit_end_mb": 3045,
+       "seconds": 0.243
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3338,
+      "seconds": 20.788
+     },
+     "nom": "triangulate_b",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3346,
+       "seconds": 28.571
+      },
+      "serie-e2": {
+       "commit_end_mb": 3340,
+       "seconds": 27.668
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3173,
+      "seconds": 0.357
+     },
+     "nom": "detect",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3348,
+       "seconds": 0.406
+      },
+      "serie-e2": {
+       "commit_end_mb": 3172,
+       "seconds": 0.369
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3173,
+      "seconds": 0.014
+     },
+     "nom": "release_detection",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3348,
+       "seconds": 0.016
+      },
+      "serie-e2": {
+       "commit_end_mb": 3172,
+       "seconds": 0.013
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3173,
+      "seconds": 0.022
+     },
+     "nom": "prepare",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3348,
+       "seconds": 0.032
+      },
+      "serie-e2": {
+       "commit_end_mb": 3172,
+       "seconds": 0.024
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3174,
+      "seconds": 0.015
+     },
+     "nom": "write_clashes",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3348,
+       "seconds": 0.022
+      },
+      "serie-e2": {
+       "commit_end_mb": 3172,
+       "seconds": 0.016
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3205,
+      "seconds": 0.323
+     },
+     "nom": "titles",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3380,
+       "seconds": 0.406
+      },
+      "serie-e2": {
+       "commit_end_mb": 3203,
+       "seconds": 0.331
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3205,
+      "seconds": 0.016
+     },
+     "nom": "bcf_doc",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3380,
+       "seconds": 0.016
+      },
+      "serie-e2": {
+       "commit_end_mb": 3203,
+       "seconds": 0.016
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 3223,
+      "seconds": 17.367
+     },
+     "nom": "triangulate_conflicts",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 3380,
+       "seconds": 21.73
+      },
+      "serie-e2": {
+       "commit_end_mb": 3243,
+       "seconds": 19.827
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 86,
+      "seconds": 188.851
+     },
+     "nom": "images",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 51,
+       "seconds": 40.415
+      },
+      "serie-e2": {
+       "commit_end_mb": 50,
+       "seconds": 69.752
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 86,
+      "seconds": 12.825
+     },
+     "nom": "bcf_write",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 51,
+       "seconds": 9.703
+      },
+      "serie-e2": {
+       "commit_end_mb": 49,
+       "seconds": 9.678
+      }
+     },
+     "statut": ""
+    },
+    {
+     "avant": {
+      "commit_end_mb": 86,
+      "seconds": 0.019
+     },
+     "nom": "finalize",
+     "series": {
+      "serie-e": {
+       "commit_end_mb": 52,
+       "seconds": 0.019
+      },
+      "serie-e2": {
+       "commit_end_mb": 51,
+       "seconds": 0.019
+      }
+     },
+     "statut": ""
+    }
+   ],
+   "label": "paire-04",
+   "recul_mb": {
+    "serie-e": {
+     "apres_detection": 0.0,
+     "apres_liberation_ifc": null
+    },
+    "serie-e2": {
+     "apres_detection": 0.0,
+     "apres_liberation_ifc": null
+    }
+   },
+   "totaux": {
+    "avant": {
+     "bcf_topics": 1627,
+     "peak_job_mb": 3736,
+     "statut": "mesurée",
+     "total_s": 280.731
+    },
+    "serie-e": {
+     "bcf_topics": 1627,
+     "peak_job_mb": 3737,
+     "statut": "mesurée",
+     "total_s": 147.321
+    },
+    "serie-e2": {
+     "bcf_topics": 1627,
+     "peak_job_mb": 3736,
+     "statut": "mesurée",
+     "total_s": 173.279
+    }
+   }
+  }
+ ],
+ "schema": 1,
+ "series": [
+  "serie-e",
+  "serie-e2"
+ ],
+ "titre": "Phase 9 contre la série D de la phase 8"
+}
