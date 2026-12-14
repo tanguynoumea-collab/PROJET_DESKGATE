@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 08-03-PLAN.md
-last_updated: "2026-12-14T17:52:55.324Z"
+stopped_at: Completed 08-04-PLAN.md
+last_updated: "2026-12-14T18:05:48.129Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
   completed_phases: 2
   total_plans: 22
-  completed_plans: 18
+  completed_plans: 19
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 8 (Triangulation unique et magasin de maillages) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-12-14
 
@@ -135,6 +135,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 08 P01 | 25min | 2 tasks | 5 files |
 | Phase 08 P02 | 30min | 3 tasks | 9 files |
 | Phase 08 P03 | 40min | 3 tasks | 8 files |
+| Phase 08 P04 | 75min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,7 @@ Recent decisions affecting current work:
 - [Phase 6]: Jeu de reference : CVC du projet BaJ deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
 - [Phase 7]: Apres le conseil d'approche (2026-12-14) : phases reagencees (garde-fous et liberation precoce en phase 7, mesure intermediaire en fin de 7, preuve finale apres les jobs paralleles) ; pas de plafond d'images par defaut ; PERF-03 reformule pour ne perdre aucun triangle visible — .arthemis/reports/llm-council-2.md, choix de l'auteur
 - [Phase 06]: stages.py: pic d'étape exact seulement si PeakJobMemoryUsed monte pendant l'étape, sinon minorant
+- [Phase 08]: detection_process reste inline par défaut jusqu'à la mesure (08-07)
 
 ### Roadmap Evolution
 
@@ -241,6 +243,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T17:52:55.318Z
-Stopped at: Completed 08-03-PLAN.md
+Last session: 2026-12-14T18:05:48.122Z
+Stopped at: Completed 08-04-PLAN.md
 Resume file: None
