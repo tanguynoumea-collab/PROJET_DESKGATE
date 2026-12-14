@@ -151,7 +151,15 @@ def test_compat_v010(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     assert row.status == "succeeded", row.error_message
     summary, data = res["summary"], res["data"]
     assert set(summary) >= V010_SUMMARY_KEYS
-    assert set(summary) - V010_SUMMARY_KEYS == {"timings"}
+    assert set(summary) - V010_SUMMARY_KEYS == {"timings", "snapshots"}
+    assert set(summary["snapshots"]) == {
+        "requested",
+        "rendered",
+        "no_geometry",
+        "failed",
+        "capped",
+        "over_budget",
+    }
     assert set(data) == V010_DATA_KEYS
     clashes = json.loads((clash_env.work_dir / "clashes.json").read_text(encoding="utf-8"))
     assert "timings" not in clashes and "timings" not in data
