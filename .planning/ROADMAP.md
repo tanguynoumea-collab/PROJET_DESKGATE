@@ -73,7 +73,17 @@ Plans:
   4. Le budget de temps des images (réglable, défaut 1 200 s par job) sert de fusible : au-delà, les sujets restants partent sans image et l'avertissement les liste. Le plafond d'images (réglable, sans plafond par défaut), une fois fixé, choisit les sujets imagés dans un ordre stable (pénétration la plus forte d'abord, puis GUID) et l'avertissement donne le nombre de sujets sans image.
   5. L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin ; la mesure par étape le montre.
   6. Une mesure intermédiaire en fin de phase sur le jeu de référence est consignée et décide le contenu des phases 8 et 9.
-**Plans:** TBD
+**Plans:** 8 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Contrat bcf-write-v3 (trois copies) et deskgate-bcf à un seul point de vue
+- [ ] 07-02-PLAN.md — Module pur snapshots.py (priorité, plafond, échéance, disjoncteur) et paramètres (group_radius 0, max_snapshots, snapshot_budget_s)
+- [ ] 07-03-PLAN.md — Outillage de mesure : campagne à paramètres imposés, images dans le rapport, comparateur par étape
+- [ ] 07-04-PLAN.md — Image unique : document v3, rendu d'une image par sujet, suppression du contexte gris
+- [ ] 07-05-PLAN.md — Proxy BIMcollab Zoom : bcf_check pour un point de vue par sujet
+- [ ] 07-06-PLAN.md — Garde-fous branchés : erreurs d'image non fatales, budget, plafond, summary.snapshots
+- [ ] 07-07-PLAN.md — Libération précoce (release_detection, release_ifc) prouvée par weakref, documentation
+- [ ] 07-08-PLAN.md — Mesure intermédiaire séries A et B, comparatif contre v0.1.0, décisions des phases 8 et 9
 
 ### Phase 8: Triangulation unique et magasin de maillages
 **Goal:** Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, et stockée dans un magasin compact relu par le rendu.

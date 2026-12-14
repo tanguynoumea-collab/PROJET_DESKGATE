@@ -2,7 +2,7 @@
 phase: 7
 slug: bcf-allege-et-garde-fous
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-14
 ---
@@ -19,7 +19,7 @@ created: 2026-12-14
 |----------|-------|
 | **Framework** | pytest 9.1 (`--strict-markers`, `--import-mode=importlib`), marqueurs `unit`, `fs`, `proc`, `bim` |
 | **Config file** | `pyproject.toml` (`[tool.pytest.ini_options]`) |
-| **Quick run command** | `uv run pytest -m unit plugins/bim/tests/test_params.py plugins/bim/tests/test_bcfdoc.py plugins/bim/tests/test_snapshots.py tests/plugins/test_contract_equality.py tests/architecture -x` |
+| **Quick run command** | `uv run pytest -m unit plugins/bim/tests/test_params.py plugins/bim/tests/test_bcfdoc.py plugins/bim/tests/test_snapshots.py tests/plugins/test_contract_equality.py tests/unit/test_bcf_check.py tests/architecture -x` |
 | **Full suite command** | `uv run pytest -m "not e2e"` |
 | **Estimated runtime** | ~30 s (rapide) ; quelques minutes (suite complète) |
 
@@ -38,16 +38,18 @@ created: 2026-12-14
 
 | Requirement | Behavior | Test Type | Automated Command | File Exists | Status |
 |-------------|----------|-----------|-------------------|-------------|--------|
-| BCF-01 | Une seule image par sujet (`snapshot.png`), PNG valide | bim/proc | `uv run pytest plugins/bim/tests/test_clash_bcf.py -x` | ✅ à réécrire | ⬜ pending |
-| BCF-01 | Pixels « only » inchangés, plus de contexte | bim | `uv run pytest plugins/bim/tests/test_render.py -x` | ✅ à adapter | ⬜ pending |
-| BCF-02 | Document v3 sans contexte ; writer v3 un seul point de vue ; contrat v3 en trois copies | unit/bim | `uv run pytest plugins/bim/tests/test_bcfdoc.py plugins/bim/bcf/tests/test_bcf_content.py tests/plugins/test_contract_equality.py -x` | ✅ à adapter | ⬜ pending |
-| BCF-02 | Proxy Zoom : structure du `.bcf` | unit | `uv run pytest tests/unit/test_bcf_check.py -x` | ✅ à réécrire | ⬜ pending |
-| BCF-03 | Défaut `group_radius == 0`, rayon > 0 regroupe | unit/bim | `uv run pytest plugins/bim/tests/test_params.py plugins/bim/tests/test_clash_limits.py -x` | ✅ à compléter | ⬜ pending |
-| GARD-01 | Erreur d'image (MemoryError comprise) non fatale, disjoncteur, PNG trop gros | unit/bim | `uv run pytest plugins/bim/tests/test_snapshots.py plugins/bim/tests/test_clash_bcf.py -k "rendu_impossible or gros" -x` | ❌ W0 | ⬜ pending |
-| GARD-02 | Budget de temps fusible, liste des sujets sans image | unit/bim | `uv run pytest plugins/bim/tests/test_snapshots.py plugins/bim/tests/test_clash_bcf.py -k budget -x` | ❌ W0 | ⬜ pending |
-| GARD-03 | Plafond : ordre stable (pénétration puis GUID) | unit/bim | `uv run pytest plugins/bim/tests/test_snapshots.py plugins/bim/tests/test_clash_bcf.py -k plafond -x` | ❌ W0 | ⬜ pending |
-| PERF-02 | Libération de l'arbre et des IFC (weakref), étapes `release_*` | bim | `uv run pytest plugins/bim/tests/test_release.py plugins/bim/tests/test_clash_timings.py -x` | ❌ W0 | ⬜ pending |
-| Critère 6 | Comparateur de rapports, anonymat | fs | `uv run pytest tests/fs/test_bench_comparer.py tests/fs/test_mesures_anonymes.py -x` | ❌ W0 | ⬜ pending |
+| BCF-01, BCF-02 | Contrat v3 en trois copies identiques | unit | `uv run pytest tests/plugins/test_contract_equality.py -x` (07-01) | ✅ à compléter | ⬜ pending |
+| BCF-01, BCF-02 | Writer v3 : un point de vue, une image au plus, un commentaire ; v1/v2 inchangés | bim | `uv run pytest plugins/bim/bcf/tests/test_bcf_v3.py plugins/bim/bcf/tests/test_bcf_cli.py plugins/bim/bcf/tests/test_bcf_content.py -x` (07-01) | ❌ W0 (`test_bcf_v3.py`) | ⬜ pending |
+| BCF-02 | Document v3 sans contexte, validé contre le contrat | unit | `uv run pytest -m unit plugins/bim/tests/test_bcfdoc.py -x` (07-04) | ✅ à adapter | ⬜ pending |
+| BCF-01 | Une image par sujet, pixels « only » inchangés, `render_topic` | bim | `uv run pytest plugins/bim/tests/test_render.py -x` (07-04) | ✅ à adapter | ⬜ pending |
+| BCF-01, BCF-02 | BCF de bout en bout : un point de vue, `snapshot.png`, aucun contexte calculé | bim/proc | `uv run pytest plugins/bim/tests/test_clash_bcf.py plugins/bim/tests/test_clash_timings.py plugins/bim/tests/test_bench_replay.py -x` (07-04) | ✅ à réécrire | ⬜ pending |
+| BCF-01, BCF-02 | Proxy Zoom : forme v3 complète et comptes d'images | unit | `uv run pytest tests/unit/test_bcf_check.py -x` (07-05) | ✅ à réécrire | ⬜ pending |
+| BCF-03 | Défaut `group_radius == 0`, un sujet par conflit sans paramètre | unit/bim | `uv run pytest -m unit plugins/bim/tests/test_params.py -x && uv run pytest plugins/bim/tests/test_clash_limits.py -x` (07-02) | ✅ à compléter | ⬜ pending |
+| GARD-01, GARD-02, GARD-03 | Logique pure : priorité, plafond, échéance, lots, disjoncteur, PNG trop gros, sujet à objet manquant | unit | `uv run pytest -m unit plugins/bim/tests/test_snapshots.py -x` (07-02) | ❌ W0 | ⬜ pending |
+| GARD-01, GARD-02, GARD-03 | Job réel : plafond, budget, erreur d'image non fatale, `summary.snapshots`, `params_obsolete` | bim/proc | `uv run pytest plugins/bim/tests/test_clash_snapshots.py plugins/bim/tests/test_clash_timings.py -x` (07-06) | ❌ W0 (`test_clash_snapshots.py`) | ⬜ pending |
+| PERF-02 | Libération de l'arbre et des IFC (weakref), étapes `release_*` dans l'ordre | bim | `uv run pytest plugins/bim/tests/test_release.py plugins/bim/tests/test_clash_timings.py plugins/bim/tests/test_bench_replay.py -x` (07-07) | ❌ W0 (`test_release.py`, `envside/release_probe.py`) | ⬜ pending |
+| PERF-02, critère 6 | Campagne à paramètres imposés, images dans le rapport, comparateur, anonymat | fs | `uv run pytest tests/fs/test_bench_campagne.py tests/fs/test_bench_rapport.py tests/fs/test_bench_comparer.py tests/fs/test_mesures_anonymes.py -x` (07-03) | ❌ W0 (`test_bench_comparer.py`) | ⬜ pending |
+| PERF-02, critère 6 | Mesure intermédiaire consignée, conflits identiques, décisions des phases 8 et 9 | fs/mesure | `grep -q "Décisions proposées pour les phases 8 et 9" docs/mesures/phase-7-vs-v0.1.0.md && uv run pytest tests/fs/test_mesures_anonymes.py -x` (07-08) | ❌ produit par 07-08 | ⬜ pending |
 | Règles | Cœur sans BIM, aucun `shell=True`, frontière GPL | unit | `uv run pytest tests/architecture -x` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
@@ -56,11 +58,12 @@ created: 2026-12-14
 
 ## Wave 0 Requirements
 
-- [ ] `plugins/bim/tests/test_snapshots.py` — GARD-01, GARD-02, GARD-03
-- [ ] `plugins/bim/tests/test_release.py` + `plugins/bim/tests/envside/release_probe.py` — PERF-02
-- [ ] `tests/fs/test_bench_comparer.py` — comparateur de rapports
-- [ ] cas `schema_version: 3` dans `plugins/bim/bcf/tests/`
-- [ ] `docs/contrats/bcf-write-v3.json` et ses deux copies
+- [ ] `plugins/bim/tests/test_snapshots.py` — GARD-01, GARD-02, GARD-03 (07-02)
+- [ ] `plugins/bim/bcf/tests/test_bcf_v3.py` + fixture `doc_v3` — BCF-01, BCF-02 (07-01)
+- [ ] `docs/contrats/bcf-write-v3.json` et ses deux copies (07-01)
+- [ ] `tests/fs/test_bench_comparer.py` — comparateur de rapports (07-03)
+- [ ] `plugins/bim/tests/test_clash_snapshots.py` — garde-fous de bout en bout (07-06)
+- [ ] `plugins/bim/tests/test_release.py` + `plugins/bim/tests/envside/release_probe.py` — PERF-02 (07-07)
 
 ---
 
