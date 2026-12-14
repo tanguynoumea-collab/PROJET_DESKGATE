@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: executing
-stopped_at: Completed 08-06-PLAN.md
-last_updated: "2026-12-14T19:07:00.226Z"
+status: verifying
+stopped_at: Completed 08-07-PLAN.md
+last_updated: "2026-12-14T19:25:25.774Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 17
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 22
-  completed_plans: 21
+  completed_plans: 22
   percent: 0
 ---
 
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 Phase: 8 (Triangulation unique et magasin de maillages) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-14
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
@@ -138,6 +138,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 08 P04 | 75min | 3 tasks | 11 files |
 | Phase 08 P05 | 40min | 2 tasks | 4 files |
 | Phase 08 P06 | 1h | 3 tasks | 9 files |
+| Phase 08 P07 | 25min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -218,6 +219,7 @@ Recent decisions affecting current work:
 - [Phase 06]: stages.py: pic d'étape exact seulement si PeakJobMemoryUsed monte pendant l'étape, sinon minorant
 - [Phase 08]: detection_process reste inline par défaut jusqu'à la mesure (08-07)
 - [Phase 08]: Frontière de processus retenue (4 critères tenus) — règle fixe de comparer.py
+- [Phase 08]: Défaut detection_process = "child" (frontière retenue : 4 critères tenus)
 
 ### Roadmap Evolution
 
@@ -246,6 +248,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T19:07:00.219Z
-Stopped at: Completed 08-06-PLAN.md
+Last session: 2026-12-14T19:25:25.768Z
+Stopped at: Completed 08-07-PLAN.md
 Resume file: None

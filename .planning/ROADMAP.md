@@ -102,7 +102,7 @@ Plans:
 - [x] 08-04-PLAN.md — Frontière de processus de détection derrière detection_process (enfant, absorption des étapes)
 - [x] 08-05-PLAN.md — Pannes de l'enfant, arrêt de l'arbre au délai, README du plugin
 - [x] 08-06-PLAN.md — Mesure séries C et D, sorties comparées, comparatif et décision de la frontière
-- [ ] 08-07-PLAN.md — Défaut de detection_process fixé par la mesure, verrou par test, gate complet
+- [x] 08-07-PLAN.md — Défaut de detection_process fixé par la mesure, verrou par test, gate complet
 
 ### Phase 9: Rendu rapide
 **Goal:** Le rendu des images est rapide, reproductible et ne perd aucun triangle visible.
