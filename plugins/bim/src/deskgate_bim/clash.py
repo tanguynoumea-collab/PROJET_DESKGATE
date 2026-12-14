@@ -393,15 +393,28 @@ def render_phase(
                 ready = []
         size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
         out_dir = Path(ctx.work_dir) / "snapshots"
+        conf = read_settings(ctx.settings)
         with rec.stage("images"):
-            out = snapshots.render_all(
+            res = renderpool.render_subjects(
                 ready,
-                lambda g: render.render_topic(
-                    by_guid[g], meshes, out_dir, colors=doc["colors"], size=size, stats=rec
-                ),
+                by_guid,
+                meshes,
+                prepared.store_dir,
+                out_dir,
+                colors=doc["colors"],
+                size=size,
+                engine=conf["render_engine"],
+                png_mode=conf["png_mode"],
+                workers=conf["render_workers"],
                 deadline=deadline,
+                stats=rec,
                 progress=lambda i, n: progress(93 + 2.9 * i / max(n, 1), "rendu des images"),
+                fault=conf["render_test_fault"],
             )
+        out = res.outcome
+        rec.count("images_workers", res.workers)
+        rec.count("images_batches", res.batches)
+        rec.count("images_pool_broken", res.pool_broken)
         for g, rel in out.rendered.items():
             by_guid[g]["snapshots"] = {"only": rel}
         got.meshes.clear()

@@ -70,7 +70,11 @@ V010_DATA_KEYS = {
 
 @pytest.fixture
 def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
-    return {"bcf_executable": str(plugin_envs["bcf_exe"]), "detection_process": "inline"}
+    return {
+        "bcf_executable": str(plugin_envs["bcf_exe"]),
+        "detection_process": "inline",
+        "render_engine": "zbuffer",
+    }
 
 
 def names(timings: dict[str, Any]) -> list[str]:
@@ -246,3 +250,22 @@ def test_deterministe_hors_timings(clash_env: ClashEnv, settings: dict[str, Any]
     png2 = {f.name: f.read_bytes() for f in (clash_env.work_dir / "snapshots").glob("*.png")}
     assert png1 == png2
     assert "timings" in r1["summary"] and "timings" in r2["summary"]
+
+
+def test_compteurs_rendu(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings)
+    assert row.status == "succeeded", row.error_message
+    c = res["summary"]["timings"]["counters"]
+    assert c["images_triangles"] > 0
+    for k in (
+        "images_triangles_culled",
+        "images_triangles_thin",
+        "images_objects_culled",
+        "images_batches",
+        "images_pool_broken",
+    ):
+        assert c[k] >= 0
+    assert c["images_workers"] == 1
+    for k in ("images", "bcf_topics", "meshes", "images_project_s", "conflict_elements"):
+        assert k in c

@@ -131,3 +131,32 @@ def test_ordre_deterministe_sous_budget(clash_env: ClashEnv, settings: dict[str,
     second = _members(clash_env.work_dir / "conflits.bcf")
     assert first.keys() == second.keys()
     assert first == second
+
+
+def test_processus_memes_png(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    import io
+
+    from PIL import Image
+
+    runs: list[dict[str, bytes]] = []
+    for n in (1, 2):
+        _, s = _go(clash_env, {**settings, "render_engine": "zbuffer", "render_workers": n})
+        assert s["snapshots"]["requested"] >= 4
+        assert s["timings"]["counters"]["images_workers"] == n
+        members = _members(clash_env.work_dir / "conflits.bcf")
+        runs.append({k: v for k, v in members.items() if k.endswith("snapshot.png")})
+    assert runs[0].keys() == runs[1].keys() and runs[0]
+    assert runs[0] == runs[1]
+    for data in runs[1].values():
+        assert Image.open(io.BytesIO(data)).mode == "P"
+
+
+def test_processus_pool_casse(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    _, s = _go(clash_env, {**settings, "render_workers": 2, "render_test_fault": "exit_in_worker"})
+    assert (clash_env.work_dir / "conflits.bcf").is_file()
+    skipped = json.dumps(_skipped(clash_env), ensure_ascii=False)
+    assert "processus de rendu" in skipped
+    c = s["snapshots"]
+    assert c["requested"] == sum(c[k] for k in COUNTS[1:])
+    _detail(s, "snapshots_unavailable")
+    assert s["timings"]["counters"]["images_pool_broken"] == 2
