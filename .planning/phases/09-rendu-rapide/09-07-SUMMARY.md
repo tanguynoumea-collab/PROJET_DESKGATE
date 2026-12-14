@@ -69,3 +69,22 @@ Aucun.
 
 - Rapports, test et SUMMARY présents ; commits 113ba42, 081307b, a041573 présents.
 - ruff check, ruff format --check, pyright à 0 erreur ; test_render_default (3), test_render_pool, test_clash_snapshots et test_mesures_anonymes verts.
+
+## Rejeu du banc après la tâche rapide 261214-wex
+
+**Raison.** Le profilage du rendu a montré que le contour d'image coûtait 101 ms sur 179 ms par image. La tâche rapide 261214-wex a rendu `raster.apply_outline` environ 4 fois plus rapide, à octets identiques. Les six commandes de la tâche 2 ont été rejouées dans un nouveau dossier de banc (HEAD a7ab0df), du 2026-12-14 23:31:06 au 2026-12-15 00:04:55 (environ 34 min), sortie 0, six `run.json` à `ok`.
+
+| N | temps (s) | ms par image | pic du Job (Mio) |
+|---|---|---|---|
+| 1 | 512,7 | 55,9 | 207 |
+| 2 | 384,9 | 42,0 | 386 |
+| 4 | 204,3 | 22,3 | 685 |
+| 8 | 132,2 | 14,4 | 1 263 |
+| 12 | 120,1 | 13,1 | 1 847 |
+
+- Octets identiques pour N = 1, 2, 4, 8, 12 : oui ; empreintes des PNG identiques à celles du premier banc.
+- Défaut de render_workers : 4 -> 12. Phrase du générateur : « Défaut de render_workers : 12 (plus petit nombre de processus à 10 % du meilleur temps). » N = 8 (132,2 s) dépasse de peu le seuil de 132,1 s (120,1 x 1,1) : la règle est appliquée telle quelle, sans arrondi.
+- Écart à H5 : « tous les cœurs moins un donneraient 23 processus ; défaut mesuré 12 ».
+- Oracle inchangé : z-buffer 10 sujets, 20 000 échantillons, 0 exclu, 0 erreur d'objet ; peintre 1 424 erreurs d'objet.
+- Constante, ligne `render_workers` du README du plugin et phrase H5 de « Déterminisme et limites » alignées (la phrase ne cite aucun nombre propre à la machine) ; test_render_default, test_render_pool et test_mesures_anonymes verts (30 tests), ruff et pyright à 0 erreur.
+- Commits : 519f6c0 (rapports), 9d083e2 (défaut).
