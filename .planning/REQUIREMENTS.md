@@ -22,7 +22,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### Performance
 
-- [ ] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
+- [x] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
 - [x] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
 - [ ] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
 - [ ] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
@@ -88,7 +88,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 | BCF-01 | Phase 7 | Complete |
 | BCF-02 | Phase 7 | Complete |
 | BCF-03 | Phase 7 | Complete |
-| PERF-01 | Phase 8 | Pending |
+| PERF-01 | Phase 8 | Complete |
 | PERF-02 | Phase 7 | Complete |
 | PERF-03 | Phase 9 | Pending |
 | PERF-04 | Phase 9 | Pending |
