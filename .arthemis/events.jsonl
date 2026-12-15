@@ -107,3 +107,5 @@
 {"ts": "2026-12-15T13:30:00+01:00", "type": "rapport", "ref": "audits/saas-council-2026-12-15.md", "commit": "6972a2d", "note": "saas-council cycle 2 : 0 bloquant, 3 majeurs (SEC-013, ARCH-001, LIV-001), 35 mineurs, 26 info"}
 {"ts": "2026-12-15T13:45:00+01:00", "type": "checkpoint", "ref": "triage", "commit": "26f6821", "note": "Tanguy : « Essentiel avant 0.2 (Recommande) » ; anonymat : « Oui, alias + squash (Recommande) »"}
 {"ts":"2026-12-15T14:00:00+01:00","type":"fermeture","ref":"SEC-012 (.arthemis)","commit":"45f47f6","note":"anonymisation du code du run terrain dans .arthemis (alias RUN-T1), decision de Tanguy du 15/12"}
+{"ts": "2026-12-15T20:00:00+01:00", "type": "fermeture", "ref": "SEC-013", "commit": "13f9bcc", "note": "certifie par saas-securite (re-verifications 1 a 3) : TEN-005, TEN-006/XC-001, SEC-014, SEC-015, SEC-016 fermes"}
+{"ts": "2026-12-15T20:01:00+01:00", "type": "transition", "ref": "AUDIT_COUNCIL->AUDIT_SENIOR", "commit": "13f9bcc", "note": "phase 12.1 close (8 plans), gate vert 1688+35 ; LIV-001 reste ouvert pour la publication"}
