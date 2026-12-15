@@ -55,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Rejeu du post-traitement d'ifc.clash")
     ap.add_argument("--task-dir", required=True, help="dossier de la tâche source (lecture seule)")
     ap.add_argument("--out", required=True, help="dossier de sortie, vide ou absent")
+    ap.add_argument("--input", help="entrée du worker ; défaut : <tâche>/input.json")
     ap.add_argument("--bcf-exe", help="deskgate-bcf.exe, remplace settings.bcf_executable")
     ap.add_argument(
         "--group-radius", type=float, help="rayon de regroupement imposé (0 = 1/conflit)"
@@ -72,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         return _usage("--out doit être vide ou absent")
     try:
-        source = json.loads((task / "input.json").read_text(encoding="utf-8"))
+        input_path = Path(args.input) if args.input else task / "input.json"
+        source = json.loads(input_path.read_text(encoding="utf-8"))
         clashes = json.loads((task / "clashes.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return _usage(f"dossier de tâche illisible ({type(exc).__name__})")

@@ -56,6 +56,10 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Banc de rendu des images d'ifc.clash")
     ap.add_argument("--serie", required=True, help="dossier de série (lecture seule)")
     ap.add_argument("--out", required=True, help="dossier de sortie, vide ou absent")
+    ap.add_argument(
+        "--input",
+        help="entrée du worker commune à toutes les paires ; défaut : <work>/input.json",
+    )
     ap.add_argument("--workers", type=int, help="nombre de processus de rendu (mode rendu)")
     ap.add_argument("--engine", default="zbuffer", choices=["zbuffer", "painter"])
     ap.add_argument("--png-mode", default="palette", choices=["palette", "rgb"])
@@ -80,13 +84,17 @@ def _labels(serie: Path, wanted: list[str] | None) -> list[str]:
 
 
 def _load_pair(
-    serie: Path, label: str
+    serie: Path, label: str, input_path: Path | None = None
 ) -> tuple[dict[str, Any], list[dict[str, Any]], tuple[int, int]]:
     work = _work_dir(serie, label)
     bcf = json.loads((work / "bcf-input.json").read_text(encoding="utf-8"))
-    source = json.loads((work / "input.json").read_text(encoding="utf-8"))
+    source = json.loads((input_path or work / "input.json").read_text(encoding="utf-8"))
     raw = (source.get("settings") or {}).get("snapshot_size", [800, 450])
     return bcf["colors"], list(bcf["topics"]), (int(raw[0]), int(raw[1]))
+
+
+def _entree(args: argparse.Namespace) -> Path | None:
+    return Path(args.input) if args.input else None
 
 
 def _subjects(topics: list[dict[str, Any]], store: Any) -> dict[str, dict[str, Any]]:
@@ -112,7 +120,7 @@ def _mode_rendu(args: argparse.Namespace, serie: Path, out: Path, wanted: list[s
     rows: list[dict[str, Any]] = []
     total = 0.0
     for label in _labels(serie, wanted):
-        colors, topics, size = _load_pair(serie, label)
+        colors, topics, size = _load_pair(serie, label, _entree(args))
         store = meshstore.MeshStore(_work_dir(serie, label) / "meshes")
         try:
             subs = _subjects(topics, store)
@@ -255,7 +263,7 @@ def _mode_references(
     cands: list[tuple[str, str, int]] = []
     try:
         for label in labels:
-            colors, topics, size = _load_pair(serie, label)
+            colors, topics, size = _load_pair(serie, label, _entree(args))
             stores[label] = meshstore.MeshStore(_work_dir(serie, label) / "meshes")
             subs = _subjects(topics, stores[label])
             pairs[label] = (colors, subs, size)

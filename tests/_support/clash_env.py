@@ -28,6 +28,7 @@ class ClashEnv:
         self.db = tmp_path / "home" / "deskgate.db"
         self.last_job_id = ""
         self.work_dir = tmp_path
+        self.control_dir = tmp_path
 
     def place(self, *names: str) -> None:
         for name in names:
@@ -60,6 +61,7 @@ class ClashEnv:
             worker_script=Path(sdk_run.__file__).resolve(),
             poll=0.05,
             grace=1.0,
+            keep_control_dirs=True,
         )
         try:
             job_id = submit(self.db, cfg, "ifc.clash", params, timeout_s=timeout_s)
@@ -68,4 +70,5 @@ class ClashEnv:
             engine.stop()
         self.last_job_id = job_id
         self.work_dir = Path(row.work_dir)
+        self.control_dir = self.db.parent / "control" / job_id
         return row, json.loads(row.result_json or "{}")

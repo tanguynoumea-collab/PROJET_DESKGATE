@@ -42,7 +42,7 @@ def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
 
 
 def replay(
-    plugin_envs: dict[str, Any], task: Path, out: Path, *extra: str
+    plugin_envs: dict[str, Any], clash_env: ClashEnv, task: Path, out: Path, *extra: str
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
@@ -54,6 +54,8 @@ def replay(
             str(task),
             "--out",
             str(out),
+            "--input",
+            str(clash_env.control_dir / "input.json"),
             "--bcf-exe",
             str(plugin_envs["bcf_exe"]),
             *extra,
@@ -89,7 +91,7 @@ def test_rejeu_fidele_octet_a_octet(
     task, _ = run_job(clash_env, settings, "contexte.ifc")
     avant = fingerprint(task)
     out = tmp_path / "rejeu"
-    r = replay(plugin_envs, task, out)
+    r = replay(plugin_envs, clash_env, task, out)
     assert r.returncode == 0, r.stderr[-3000:]
     assert fingerprint(task) == avant
     assert (out / "bcf-input.json").read_bytes() == (task / "bcf-input.json").read_bytes()
@@ -105,7 +107,7 @@ def test_rejeu_sans_detection(
 ) -> None:
     task, _ = run_job(clash_env, settings, "contexte.ifc")
     out = tmp_path / "rejeu"
-    r = replay(plugin_envs, task, out)
+    r = replay(plugin_envs, clash_env, task, out)
     assert r.returncode == 0, r.stderr[-3000:]
     timings = json.loads((out / "timings.json").read_text(encoding="utf-8"))["timings"]
     assert [s["name"] for s in timings["stages"]] == ETAPES
@@ -117,7 +119,7 @@ def test_rejeu_un_sujet_par_conflit(
     task, res = run_job(clash_env, settings, "cinq_gaines.ifc", group_radius=10.0)
     assert res["summary"]["bcf_topics"] == 1
     out = tmp_path / "rejeu"
-    r = replay(plugin_envs, task, out, "--group-radius", "0")
+    r = replay(plugin_envs, clash_env, task, out, "--group-radius", "0")
     assert r.returncode == 0, r.stderr[-3000:]
     report = json.loads((out / "timings.json").read_text(encoding="utf-8"))
     assert report["bcf_topics"] == 5
@@ -131,4 +133,13 @@ def test_out_non_vide_refuse(
     out = tmp_path / "plein"
     out.mkdir()
     (out / "x.txt").write_text("x", encoding="utf-8")
-    assert replay(plugin_envs, task, out).returncode == 2
+    assert replay(plugin_envs, clash_env, task, out).returncode == 2
+
+
+def test_replay_input_absent(
+    clash_env: ClashEnv, settings: dict[str, Any], plugin_envs: dict[str, Any], tmp_path: Path
+) -> None:
+    task, _ = run_job(clash_env, settings, "mur_gaine.ifc")
+    out = tmp_path / "rejeu"
+    r = replay(plugin_envs, clash_env, task, out, "--input", str(tmp_path / "absent.json"))
+    assert r.returncode == 2

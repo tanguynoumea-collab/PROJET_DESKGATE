@@ -44,9 +44,16 @@ def serie(clash_env: ClashEnv, plugin_envs: dict[str, Any], tmp_path: Path) -> P
     return tmp_path / "serie"
 
 
-def bench(plugin_envs: dict[str, Any], *args: str) -> subprocess.CompletedProcess[str]:
+@pytest.fixture
+def entree(serie: Path, clash_env: ClashEnv) -> Path:
+    return clash_env.control_dir / "input.json"
+
+
+def bench(
+    plugin_envs: dict[str, Any], entree: Path, *args: str
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(plugin_envs["bim"]), "-X", "utf8", str(BENCH), *args],
+        [str(plugin_envs["bim"]), "-X", "utf8", str(BENCH), "--input", str(entree), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -56,12 +63,14 @@ def bench(plugin_envs: dict[str, Any], *args: str) -> subprocess.CompletedProces
 
 
 def test_banc_octets_selon_workers(
-    serie: Path, plugin_envs: dict[str, Any], tmp_path: Path
+    serie: Path, entree: Path, plugin_envs: dict[str, Any], tmp_path: Path
 ) -> None:
     docs = []
     for n in (1, 2):
         out = tmp_path / f"w{n}"
-        r = bench(plugin_envs, "--serie", str(serie), "--out", str(out), "--workers", str(n))
+        r = bench(
+            plugin_envs, entree, "--serie", str(serie), "--out", str(out), "--workers", str(n)
+        )
         assert r.returncode == 0, r.stderr[-3000:]
         docs.append(json.loads((out / "banc.json").read_text(encoding="utf-8")))
     a, b = (d["paires"][0] for d in docs)
@@ -71,10 +80,13 @@ def test_banc_octets_selon_workers(
     assert docs[0]["workers_demandes"] == 1 and docs[0]["mode"] == "rendu"
 
 
-def test_banc_references(serie: Path, plugin_envs: dict[str, Any], tmp_path: Path) -> None:
+def test_banc_references(
+    serie: Path, entree: Path, plugin_envs: dict[str, Any], tmp_path: Path
+) -> None:
     out = tmp_path / "ref"
     r = bench(
         plugin_envs,
+        entree,
         "--serie",
         str(serie),
         "--out",
@@ -99,9 +111,11 @@ def test_banc_references(serie: Path, plugin_envs: dict[str, Any], tmp_path: Pat
     assert doc["totaux"]["zbuffer"]["erreurs"] == 0
 
 
-def test_banc_out_non_vide(serie: Path, plugin_envs: dict[str, Any], tmp_path: Path) -> None:
+def test_banc_out_non_vide(
+    serie: Path, entree: Path, plugin_envs: dict[str, Any], tmp_path: Path
+) -> None:
     out = tmp_path / "plein"
     out.mkdir()
     (out / "x.txt").write_text("x", encoding="utf-8")
-    r = bench(plugin_envs, "--serie", str(serie), "--out", str(out), "--workers", "1")
+    r = bench(plugin_envs, entree, "--serie", str(serie), "--out", str(out), "--workers", "1")
     assert r.returncode == 2
