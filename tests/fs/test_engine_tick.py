@@ -16,6 +16,7 @@ from _support.jobs import (
     get,
     make_config,
     submit,
+    worker_input_path,
 )
 from deskgate import store
 from deskgate.core.config import RunnerConfig
@@ -93,12 +94,13 @@ def test_ordre_et_lancement(tmp_path: Path) -> None:
         "utf8",
         str(WORKER),
         "--input",
-        str(Path(work_dir) / "input.json"),
+        str(tmp_path / "control" / a / "input.json"),
     ]
     assert Path(spec.cwd) == Path(work_dir)
     assert Path(spec.log_path) == Path(work_dir) / "job.log"
     assert "DESKGATE_SECRET" not in spec.env
-    raw = Path(work_dir, "input.json").read_text(encoding="utf-8")
+    assert not (Path(work_dir) / "input.json").exists()
+    raw = worker_input_path(spec).read_text(encoding="utf-8")
     parsed = WorkerInput.model_validate_json(raw)
     assert parsed.entry == "deskgate_fakes:sleep"
     assert parsed.params == {"n": 1}

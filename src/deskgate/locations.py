@@ -35,6 +35,14 @@ def db_path(home: Path) -> Path:
     return home / "deskgate.db"
 
 
+def control_dir(home: Path) -> Path:
+    """Dossiers de contrôle des tâches (input.json, fichiers de dialogue des plugins).
+
+    Hors du partage ; créés par l'engine.
+    """
+    return home / "control"
+
+
 def logs_dir(home: Path) -> Path:
     return home / "logs"
 

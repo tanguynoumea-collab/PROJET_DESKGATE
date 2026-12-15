@@ -18,6 +18,7 @@ import contextlib
 import json
 import logging
 import os
+import shutil
 import sys
 import threading
 import time
@@ -145,6 +146,7 @@ class _Running:
     cancel_sent_at: float | None = None
     events_off: int = 0
     memory_mb: int | None = None
+    control_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -178,12 +180,18 @@ class Engine:
         connect: Callable[[Path], store.Connection] = store.connect,
         backoff: Callable[[int], float] = _default_backoff,
         max_db_errors: int = MAX_DB_ERRORS,
+        control_root: Path | None = None,
+        keep_control_dirs: bool = False,
     ) -> None:
         self._connect = connect
         self._backoff = backoff
         self._max_db_errors = max_db_errors
         self._unsettled: list[_Unsettled] = []
         self._db_path = db_path
+        self._control_root = (
+            control_root if control_root is not None else db_path.parent / "control"
+        )
+        self._keep_control_dirs = keep_control_dirs  # réservé aux tests
         self._config = config
         self._worker_script = worker_script
         self._launcher = launcher
@@ -394,8 +402,15 @@ class Engine:
             cpu_share(os.cpu_count(), self._config.execution.max_parallel_jobs)
         )
         work_dir = Path(row.work_dir)
+        created: Path | None = None
         try:
             work_dir.mkdir(parents=True, exist_ok=False)
+            # Dossier de contrôle hors du partage : une jonction ou un reste à cet emplacement
+            # lève FileExistsError (spawn_failed), on n'écrit jamais à travers.
+            self._control_root.mkdir(parents=True, exist_ok=True)
+            control = self._control_root / row.id
+            control.mkdir(exist_ok=False)
+            created = control
             payload = WorkerInput(
                 protocol=PROTOCOL,
                 job_id=row.id,
@@ -405,8 +420,10 @@ class Engine:
                 work_dir=str(work_dir.resolve()).replace("\\", "/"),
                 sys_path=sys_path,
                 settings=settings,
+                control_dir=str(control.resolve()).replace("\\", "/"),
+                deadline_unix=self._wall().timestamp() + row.timeout_s,
             )
-            input_path = work_dir / "input.json"
+            input_path = control / "input.json"
             input_path.write_text(payload.model_dump_json(), encoding="utf-8")
             spec = LaunchSpec(
                 argv=[
@@ -429,6 +446,8 @@ class Engine:
             logger.warning(
                 "Lancement impossible pour la tâche %s : %s.", row.id, type(exc).__name__
             )
+            if created is not None:
+                _remove_tree(created)
             self._fail(
                 conn,
                 row.id,
@@ -444,6 +463,7 @@ class Engine:
             proc=proc,
             deadline=self._clock() + row.timeout_s,
             memory_mb=cap.memory_mb,
+            control_dir=created,
         )
 
     # ------------------------------------------------------------ observation
@@ -469,6 +489,8 @@ class Engine:
             cur.job.close()
         finally:
             self._running.pop(cur.job_id, None)
+            if cur.control_dir is not None and not self._keep_control_dirs:
+                _remove_tree(cur.control_dir)
 
     def _observe_inner(self, conn: store.Connection, cur: _Running) -> None:
         rc = cur.proc.poll()
@@ -749,6 +771,42 @@ class Engine:
                 cur.job.close()
         if not already:
             logger.info("Engine arrêté.")
+
+
+def _remove_tree(path: Path) -> bool:
+    """Efface un dossier de contrôle sans suivre de jonction ; ne lève jamais."""
+    try:
+        shutil.rmtree(path)
+        return True
+    except OSError:
+        pass
+    try:
+        os.rmdir(path)  # jonction posée à la place : retirée sans toucher sa cible
+        return True
+    except OSError as exc:
+        logger.warning("Dossier de contrôle %s non effacé : %s.", path.name, type(exc).__name__)
+        return False
+
+
+def purge_control_root(root: Path) -> int:
+    """Efface les restes d'un arrêt brutal ; renvoie le nombre d'entrées retirées.
+
+    Appelée une fois au démarrage, après recover_interrupted : aucune tâche ne tourne.
+    """
+    if not root.is_dir():
+        return 0
+    removed = 0
+    for entry in root.iterdir():
+        if entry.is_file() and not entry.is_symlink():
+            try:
+                entry.unlink()
+            except OSError as exc:
+                logger.warning("Fichier de contrôle non effacé : %s.", type(exc).__name__)
+                continue
+            removed += 1
+        elif _remove_tree(entry):
+            removed += 1
+    return removed
 
 
 def _params(params_json: str) -> dict[str, object]:

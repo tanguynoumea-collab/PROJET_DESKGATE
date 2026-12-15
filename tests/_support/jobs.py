@@ -221,3 +221,13 @@ class FakeLauncher:
         self.procs.append(proc)
         self.jobs.append(job)
         return job, proc
+
+
+def worker_input_path(spec: LaunchSpec) -> Path:
+    """Chemin de l'entrée du worker (argument qui suit --input)."""
+    return Path(spec.argv[spec.argv.index("--input") + 1])
+
+
+def worker_input(spec: LaunchSpec) -> dict[str, object]:
+    """Entrée du worker lue au lancement (le dossier de contrôle est effacé en fin de tâche)."""
+    return json.loads(worker_input_path(spec).read_text(encoding="utf-8"))  # type: ignore[no-any-return]

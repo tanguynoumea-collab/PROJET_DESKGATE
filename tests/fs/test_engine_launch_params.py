@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from _support.jobs import FakeLauncher, get, make_config, submit
+from _support.jobs import (
+    FakeLauncher,
+    get,
+    make_config,
+    submit,
+    worker_input,
+    worker_input_path,
+)
 from deskgate import store
 from deskgate.core.admission import cpu_share
 from deskgate.engine import Engine, LaunchSpec
@@ -38,7 +45,7 @@ class Env:
         )
 
     def _on_launch(self, spec: LaunchSpec) -> None:
-        self.inputs.append(json.loads(Path(spec.cwd, "input.json").read_text(encoding="utf-8")))
+        self.inputs.append(worker_input(spec))
 
 
 def test_chemin_converti_base_intacte(tmp_path: Path) -> None:
@@ -81,7 +88,7 @@ def test_kind_mcp(tmp_path: Path) -> None:
         {"mcp.call": {"kind": "mcp"}},
         mcp_servers={"demo": server},
     )
-    job = submit(env.db, env.cfg, "mcp.call", {"server": "demo", "tool": "echo", "arguments": {}})
+    submit(env.db, env.cfg, "mcp.call", {"server": "demo", "tool": "echo", "arguments": {}})
     env.engine.tick()
     spec = env.launcher.specs[0]
     assert spec.argv[0] == RUNNER_PY
@@ -98,7 +105,7 @@ def test_kind_mcp(tmp_path: Path) -> None:
             }
         }
     }
-    text = Path(get(env.db, job).work_dir, "input.json").read_text(encoding="utf-8")
+    text = worker_input_path(spec).read_text(encoding="utf-8")
     assert SECRET not in text
     assert spec.env["DESKGATE_MCPENV__DEMO__LANG"] == SECRET
 

@@ -31,8 +31,9 @@ def test_artifact_ok(real_engine: Env) -> None:
     assert row.status == "succeeded", row.error_message
     work = Path(row.work_dir)
     assert work.parent.name == "travail"
-    for name in ("input.json", "job.log", "result.json", "sortie.txt"):
+    for name in ("job.log", "result.json", "sortie.txt"):
         assert (work / name).exists(), name
+    assert not (work / "input.json").exists()
     assert row.result_json is not None
     result = json.loads(row.result_json)
     assert result["artifacts"] == [{"kind": "txt", "path": f"/data/travail/{job_id}/sortie.txt"}]

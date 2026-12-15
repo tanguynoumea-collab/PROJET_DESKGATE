@@ -19,7 +19,7 @@ from deskgate import __version__
 from deskgate.api import create_app
 from deskgate.core.config import ConfigError, load_config
 from deskgate.core.redact import RedactingFilter, RedactingFormatter
-from deskgate.engine import Engine
+from deskgate.engine import Engine, purge_control_root
 from deskgate.instance import (
     acquire_mutex,
     bind_exclusive,
@@ -29,6 +29,7 @@ from deskgate.instance import (
 from deskgate.jobs import JobsService
 from deskgate.locations import (
     config_path,
+    control_dir,
     db_path,
     log_path,
     logs_dir,
@@ -195,12 +196,20 @@ def _serve(home: Path, config_override: Path | None) -> int:
         conn.close()
     if ids:
         logger.warning("%d tâche(s) interrompue(s) par l'arrêt précédent du runner.", len(ids))
+    purged = purge_control_root(control_dir(home))
+    if purged:
+        logger.info("%d dossier(s) de contrôle orphelin(s) effacé(s).", purged)
 
     warnings = cfg.listen_warnings()
     worker = Path(deskgate_sdk.run.__file__).resolve()
 
     def make_engine() -> Engine:
-        return Engine(db_path=db_path(home), config=cfg, worker_script=worker)
+        return Engine(
+            db_path=db_path(home),
+            config=cfg,
+            worker_script=worker,
+            control_root=control_dir(home),
+        )
 
     def make_sender() -> Sender:
         return Sender(db_path=db_path(home), config=cfg)
