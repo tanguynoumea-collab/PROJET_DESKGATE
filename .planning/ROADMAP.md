@@ -133,7 +133,7 @@ Plans:
   1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
   2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
   3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
-**Plans:** 6/12 plans executed
+**Plans:** 7/12 plans executed
 
 Plans:
 - [x] 10-01-PLAN.md — Table [execution] validée au chargement (memory_mb obligatoire si N > 1), admission pure, exemple commenté
@@ -145,7 +145,7 @@ Plans:
 - [x] 10-07-PLAN.md — Usage detect du cache : arbre reconstruit depuis le cache, réglages, compteurs, identité au bit près
 - [ ] 10-08-PLAN.md — Usage render du cache : maillages des conflits relus, PNG identiques, COMP-01, README du plugin
 - [x] 10-09-PLAN.md — Règle fixe EXE-02 dans comparer.py (--cache), deux verdicts, avant la mesure
-- [ ] 10-10-PLAN.md — Banc parallele.py (vrai runner isolé) et règle fixe EXE-01, avant la mesure
+- [x] 10-10-PLAN.md — Banc parallele.py (vrai runner isolé) et règle fixe EXE-01, avant la mesure
 - [ ] 10-11-PLAN.md — Séries F, G, G2, sorties comparées, comparatif et décision du cache par usage
 - [ ] 10-12-PLAN.md — Défauts du cache fixés, scénarios P1/P2/P4, recommandation du nombre de tâches verrouillée, gate complet
 
@@ -179,7 +179,7 @@ Plans:
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
-| 10. Exécution parallèle et géométrie partagée | 6/12 | In Progress|  |
+| 10. Exécution parallèle et géométrie partagée | 7/12 | In Progress|  |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
