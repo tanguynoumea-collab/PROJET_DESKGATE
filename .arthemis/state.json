@@ -22,7 +22,7 @@
   },
   "route": "full",
   "phase": "IMPLEMENTATION",
-  "phase_status": "en_cours",
+  "phase_status": "attente_humaine",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
@@ -197,8 +197,23 @@
       "cycle": 2
     }
   ],
-  "horizon": null,
-  "pending_bloquant": null,
+  "horizon": {
+    "phase": "11",
+    "wave_bloquante": 3,
+    "plan": "11-07",
+    "kind": "human-action",
+    "raison": "B3 : maquettes et input.json des 18 paires du run terrain, détenus par le testeur"
+  },
+  "pending_bloquant": {
+    "plan": "11-07",
+    "task": 1,
+    "kind": "human-action",
+    "resume_signal": "déposé ou indisponible",
+    "completed_tasks": [],
+    "current_task": "Tâche 1 : dépôt des fichiers du testeur (checkpoint B3)",
+    "checkpoint_details": "Maquettes IFC des 18 paires dans terrain/maquettes, 18 input.json dans terrain/taches (recherche-11)",
+    "reponse": null
+  },
   "extension": {
     "web_saas": {
       "contexte_saas": {
@@ -240,7 +255,7 @@
     }
   },
   "maj": {
-    "le": "2026-12-14",
-    "commit": "52f3c00"
+    "le": "2026-12-15",
+    "commit": "93a552a"
   }
 }
