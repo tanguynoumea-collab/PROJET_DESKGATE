@@ -1,8 +1,8 @@
 ---
 phase: 10
 slug: execution-parallele-et-geometrie-partagee
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-15
 ---

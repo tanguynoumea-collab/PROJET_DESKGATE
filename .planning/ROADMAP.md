@@ -133,7 +133,21 @@ Plans:
   1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
   2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
   3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
-**Plans:** TBD
+**Plans:** 12 plans
+
+Plans:
+- [ ] 10-01-PLAN.md — Table [execution] validée au chargement (memory_mb obligatoire si N > 1), admission pure, exemple commenté
+- [ ] 10-02-PLAN.md — Réclamation gardée en base et Engine multi-tâches, FIFO strict par budget mémoire déclaré
+- [ ] 10-03-PLAN.md — DESKGATE_CPU_SHARE dans l'environnement des workers, avertissement de doctor, architecture livrée
+- [ ] 10-04-PLAN.md — Tests obligatoires avec deux tâches réelles en parallèle (délai, annulation, mémoire, redémarrage)
+- [ ] 10-05-PLAN.md — Module geomcache : clé par contenu, segments immuables, lecture memmap, éviction, écriture concurrente
+- [ ] 10-06-PLAN.md — Choix canonique des doublons dans prepare, pool de rendu borné par la part de cœurs
+- [ ] 10-07-PLAN.md — Usage detect du cache : arbre reconstruit depuis le cache, réglages, compteurs, identité au bit près
+- [ ] 10-08-PLAN.md — Usage render du cache : maillages des conflits relus, PNG identiques, COMP-01, README du plugin
+- [ ] 10-09-PLAN.md — Règle fixe EXE-02 dans comparer.py (--cache), deux verdicts, avant la mesure
+- [ ] 10-10-PLAN.md — Banc parallele.py (vrai runner isolé) et règle fixe EXE-01, avant la mesure
+- [ ] 10-11-PLAN.md — Séries F, G, G2, sorties comparées, comparatif et décision du cache par usage
+- [ ] 10-12-PLAN.md — Défauts du cache fixés, scénarios P1/P2/P4, recommandation du nombre de tâches verrouillée, gate complet
 
 ### Phase 11: Chaîne à l'échelle et preuve sur jeu de référence
 **Goal:** Sur le jeu lourd réel, toute la chaîne de post-traitement tient l'échelle, y compris avec des jobs en parallèle, et le gain est prouvé par un rapport comparatif avant/après sans casser n8n.
