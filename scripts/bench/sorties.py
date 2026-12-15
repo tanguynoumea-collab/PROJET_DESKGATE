@@ -3,6 +3,8 @@
 
 Pour chaque paire mesurée dans les deux campagnes, compare à l'octet `clashes.json` et
 `bcf-input.json`, puis chaque image PNG par nom (octets, puis pixels si les octets diffèrent).
+Le BCF (`conflits.bcf`) est comparé par contenu, entrée de zip par entrée (noms et octets), jamais à
+l'octet du zip : l'horodatage des en-têtes n'est pas une différence.
 Écrit `<dest>.md` et `<dest>.json` : uniquement des étiquettes de paires et des comptes, jamais un
 chemin ni un nom de fichier d'image. Avant toute écriture, les deux sorties passent la règle
 d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin apparaît).
@@ -20,6 +22,7 @@ import importlib.util
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +95,39 @@ def _pngs(work: Path) -> dict[str, Path]:
     return {p.name: p for p in sorted(snap.glob("*.png"))}
 
 
+def _entrees_zip(path: Path) -> dict[str, bytes] | None:
+    try:
+        with zipfile.ZipFile(path) as z:
+            return {i.filename: z.read(i) for i in z.infolist()}
+    except (OSError, zipfile.BadZipFile):
+        return None
+
+
+def contenu_bcf(a: Path, b: Path) -> dict[str, Any]:
+    """Compare deux `conflits.bcf` par entrée (noms et octets) ; aucun nom n'est écrit en sortie."""
+    vide: dict[str, Any] = {
+        "bcf_contenu_identique": None,
+        "bcf_entrees": None,
+        "bcf_entrees_differentes": None,
+    }
+    if not a.exists() and not b.exists():
+        return vide
+    ea, eb = _entrees_zip(a), _entrees_zip(b)
+    if ea is None or eb is None:
+        return {
+            "bcf_contenu_identique": False,
+            "bcf_entrees": len(ea or eb or {}),
+            "bcf_entrees_differentes": None,
+        }
+    seul = set(ea) ^ set(eb)
+    diff = sum(1 for n in set(ea) & set(eb) if ea[n] != eb[n])
+    return {
+        "bcf_contenu_identique": not seul and diff == 0,
+        "bcf_entrees": len(set(ea) | set(eb)),
+        "bcf_entrees_differentes": len(seul) + diff,
+    }
+
+
 def compare_pair(w0: Path, w1: Path) -> dict[str, Any]:
     p0, p1 = _pngs(w0), _pngs(w1)
     communs = sorted(set(p0) & set(p1))
@@ -111,6 +147,7 @@ def compare_pair(w0: Path, w1: Path) -> dict[str, Any]:
         "comparee": True,
         "clashes_identique": _same_bytes(w0 / "clashes.json", w1 / "clashes.json"),
         "bcf_input_identique": _same_bytes(w0 / "bcf-input.json", w1 / "bcf-input.json"),
+        **contenu_bcf(w0 / "conflits.bcf", w1 / "conflits.bcf"),
         "png": {
             "temoin": len(p0),
             "essai": len(p1),
@@ -130,6 +167,7 @@ def _pair_identique(r: dict[str, Any]) -> bool:
     return (
         r["clashes_identique"]
         and r["bcf_input_identique"]
+        and r.get("bcf_contenu_identique") in (True, None)
         and png["differents"] == 0
         and png["absents_essai"] == 0
         and png["absents_temoin"] == 0
@@ -165,10 +203,15 @@ def _oui(b: bool) -> str:
     return "oui" if b else "non"
 
 
+def _oui_ou_tiret(b: bool | None) -> str:
+    return "-" if b is None else _oui(b)
+
+
 def render_md(titre: str, comparaisons: list[dict[str, Any]]) -> str:
     md = [f"# {titre}", ""]
     head = (
-        "| paire | conflits identiques | bcf-input identique | PNG identiques "
+        "| paire | conflits identiques | bcf-input identique | BCF identique (contenu) "
+        "| PNG identiques "
         "| PNG différents | pixels max | absents |"
     )
     for c in comparaisons:
@@ -178,16 +221,17 @@ def render_md(titre: str, comparaisons: list[dict[str, Any]]) -> str:
             f"({c['paires_comparees']} paire(s) comparée(s))",
             "",
             head,
-            "|---|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for p in c["pairs"]:
             if not p["comparee"]:
-                md.append(f"| {p['label']} | - | - | - | - | - | - |")
+                md.append(f"| {p['label']} | - | - | - | - | - | - | - |")
                 continue
             png = p["png"]
             md.append(
                 f"| {p['label']} | {_oui(p['clashes_identique'])} "
-                f"| {_oui(p['bcf_input_identique'])} | {png['identiques']} | {png['differents']} "
+                f"| {_oui(p['bcf_input_identique'])} | {_oui_ou_tiret(p['bcf_contenu_identique'])} "
+                f"| {png['identiques']} | {png['differents']} "
                 f"| {png['pixels_max']} | {png['absents_essai'] + png['absents_temoin']} |"
             )
         md.append("")

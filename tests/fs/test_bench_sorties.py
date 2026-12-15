@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -155,3 +156,54 @@ def test_terme_interdit_refuse(tmp_path: Path) -> None:
     assert r.returncode == 3
     assert not Path(f"{dest}.md").exists()
     assert not Path(f"{dest}.json").exists()
+
+
+def _bcf(
+    path: Path, entrees: dict[str, bytes], date_time: tuple[int, int, int, int, int, int]
+) -> None:
+    with zipfile.ZipFile(path, "w") as z:
+        for nom, octets in entrees.items():
+            z.writestr(zipfile.ZipInfo(nom, date_time), octets)
+
+
+def _work(root: Path, lab: str = "paire-01") -> Path:
+    return root / "runs" / lab / "pass-1" / "work"
+
+
+def test_contenu_bcf_identique_malgre_horodatage(tmp_path: Path) -> None:
+    t, e = _campagne(tmp_path / "t"), _campagne(tmp_path / "e")
+    entrees = {"g1/markup.bcf": b"<a/>", "g1/viewpoint.bcfv": b"<b/>"}
+    _bcf(_work(t) / "conflits.bcf", entrees, (2026, 1, 1, 0, 0, 0))
+    _bcf(_work(e) / "conflits.bcf", entrees, (2026, 6, 6, 12, 30, 0))
+    assert (_work(t) / "conflits.bcf").read_bytes() != (_work(e) / "conflits.bcf").read_bytes()
+    r, dest = _run(tmp_path, t, e)
+    assert r.returncode == 0, r.stderr
+    c = _json(dest)
+    assert c["pairs"][0]["bcf_contenu_identique"] is True
+    assert c["pairs"][0]["bcf_entrees"] == 2
+    assert c["identique"] is True
+    assert "Sorties identiques : oui" in Path(f"{dest}.md").read_text(encoding="utf-8")
+
+
+def test_contenu_bcf_entree_differente(tmp_path: Path) -> None:
+    t, e = _campagne(tmp_path / "t"), _campagne(tmp_path / "e")
+    dt = (2026, 1, 1, 0, 0, 0)
+    _bcf(_work(t) / "conflits.bcf", {"g1/markup.bcf": b"<a/>"}, dt)
+    _bcf(_work(e) / "conflits.bcf", {"g1/markup.bcf": b"<b/>"}, dt)
+    r, dest = _run(tmp_path, t, e)
+    assert r.returncode == 0, r.stderr
+    c = _json(dest)
+    assert c["pairs"][0]["bcf_contenu_identique"] is False
+    assert c["pairs"][0]["bcf_entrees_differentes"] == 1
+    assert c["identique"] is False
+
+
+def test_contenu_bcf_absent_d_un_cote(tmp_path: Path) -> None:
+    t, e = _campagne(tmp_path / "t"), _campagne(tmp_path / "e")
+    _bcf(_work(t) / "conflits.bcf", {"g1/markup.bcf": b"<a/>"}, (2026, 1, 1, 0, 0, 0))
+    r, dest = _run(tmp_path, t, e)
+    assert r.returncode == 0, r.stderr
+    c = _json(dest)
+    assert c["pairs"][0]["bcf_contenu_identique"] is False
+    assert c["pairs"][1]["bcf_contenu_identique"] is None
+    assert c["identique"] is False
