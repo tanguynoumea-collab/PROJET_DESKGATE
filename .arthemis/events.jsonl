@@ -105,3 +105,4 @@
 {"ts": "2026-12-15T10:41:50+01:00", "type": "gate", "ref": ".arthemis/reports/gate-2-12.log", "commit": "e731d9b", "note": "gate cycle 2 vert apres quick 261215-ebj : 7/7, 1597+35 tests, 2 skips symlink"}
 {"ts": "2026-12-15T10:45:00+01:00", "type": "transition", "ref": "GATE->AUDIT_COUNCIL", "commit": "5fa4497", "note": "gate vert, impact_ui false : DESIGN_REVIEW sautee"}
 {"ts": "2026-12-15T13:30:00+01:00", "type": "rapport", "ref": "audits/saas-council-2026-12-15.md", "commit": "6972a2d", "note": "saas-council cycle 2 : 0 bloquant, 3 majeurs (SEC-013, ARCH-001, LIV-001), 35 mineurs, 26 info"}
+{"ts": "2026-12-15T13:45:00+01:00", "type": "checkpoint", "ref": "triage", "commit": "26f6821", "note": "Tanguy : « Essentiel avant 0.2 (Recommande) » ; anonymat : « Oui, alias + squash (Recommande) »"}

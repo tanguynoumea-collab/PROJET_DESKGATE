@@ -22,7 +22,7 @@
   },
   "route": "full",
   "phase": "AUDIT_COUNCIL",
-  "phase_status": "attente_humaine",
+  "phase_status": "retour_gsd",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
@@ -59,7 +59,7 @@
   "iterations": {
     "cadrage_tours": 0,
     "design_review": 0,
-    "audit_council": 0,
+    "audit_council": 1,
     "max": 3
   },
   "checkpoints": {
@@ -78,10 +78,10 @@
       "differe": false
     },
     "triage": {
-      "valide": false,
-      "le": null,
-      "commit": null,
-      "preuve": null,
+      "valide": true,
+      "le": "2026-12-15",
+      "commit": "26f6821",
+      "preuve": "audits/saas-council-2026-12-15.md",
       "differe": false
     },
     "go_publication": {
@@ -170,19 +170,19 @@
       "ouvert_le": "2026-12-15",
       "source": "saas-council cycle 2",
       "ref": "audits/saas-council-2026-12-15.md",
-      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
+      "condition_levee": "phase inseree 12.1 : fichiers de controle hors partage, re-verifie par saas-council-role securite"
     },
     {
       "id": "ARCH-001",
       "type": "finding",
       "titre": "clash.py carrefour (1472 l.), sequence ecrite trois fois ; point d'audit 4 non tenu",
       "gravite": "majeur",
-      "statut": "ouvert",
+      "statut": "renonce",
       "proprietaire": "ia",
       "ouvert_le": "2026-12-15",
       "source": "saas-council cycle 2",
       "ref": "audits/saas-council-2026-12-15.md",
-      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
+      "condition_levee": "reporte au backlog au triage du 2026-12-15 (tests et mesure d'abord)"
     },
     {
       "id": "LIV-001",
@@ -194,19 +194,7 @@
       "ouvert_le": "2026-12-15",
       "source": "saas-council cycle 2",
       "ref": "audits/saas-council-2026-12-15.md",
-      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
-    },
-    {
-      "id": "triage-2",
-      "type": "decision",
-      "titre": "triage a faire : 3 majeurs, 35 mineurs ; decisions produit avant v0.2",
-      "gravite": "majeur",
-      "statut": "en_attente_decision",
-      "proprietaire": "humain",
-      "ouvert_le": "2026-12-15",
-      "source": "saas-council cycle 2",
-      "ref": "audits/saas-council-2026-12-15.md",
-      "condition_levee": "checkpoint triage date"
+      "condition_levee": "phase de publication : installation non editable des plugins, procedure de mise a jour"
     }
   ],
   "livraisons": [
