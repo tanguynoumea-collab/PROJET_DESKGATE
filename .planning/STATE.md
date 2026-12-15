@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 11-05-PLAN.md
-last_updated: "2026-12-15T06:20:16.063Z"
+stopped_at: Completed 11-06-PLAN.md
+last_updated: "2026-12-15T07:23:07.319Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 17
   completed_phases: 5
   total_plans: 50
-  completed_plans: 48
+  completed_plans: 49
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 11 (Chaîne à l'échelle et preuve sur jeu de référence) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-15
 
@@ -165,6 +165,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 11 P03 | 35min | 2 tasks | 2 files |
 | Phase 11 P04 | 35min | 3 tasks | 5 files |
 | Phase 11 P05 | 25min | 2 tasks | 3 files |
+| Phase 11 P06 | 70min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -260,6 +261,10 @@ Recent decisions affecting current work:
 - [Phase 10]: Nombre de tâches en parallèle recommandé : 1 (makespan 885 s contre 885 s pour N = 1). — règle fixe de parallele.py; H4 clos, défaut du code 1
 - [Phase 11]: Défaut de render_workers : 12 (code renderpool.DEFAULT_RENDER_WORKERS et README du plugin, commit 9d083e2) ; remplace la ligne « 4 » de la phase 09, périmée — Recherche 11 : le code et le README font foi
 - [Phase 11]: Cache de géométrie à froid hors phase 11, au backlog 999.12 ; défauts geometry_cache et geometry_cache_render restent false ; règle EXE-02 inchangée et non rejouée — Cache de géométrie : surcoût à froid de 12,5 s (détection) et 10,4 s (rendu) non expliqué par l'écriture (0,06 ms par élément mesuré en recherche 11) ; bruit entre séries de 22 à 26 % au même code. Pour un cycle ultérieur : protocole à passages répétés et règle nouvelle, décidés avant la mesure. Gain à chaud mesuré : jeu de 4 paires 856 s → 554 s (départ froid) → 281 s (chaud). Effet de bord à garder en tête : activer le cache rend le BCF étape la plus longue sur paire-03 (G2), donc le correctif BCF est un préalable de toute future activation.
+- [Phase 11]: Échelle PERF-05 (serie-h0) : tenu (exposant du banc BCF 0.92 ; étape la plus longue triangulate_conflicts) — règle fixe de comparer.py, docs/mesures/phase-11-final.md
+- [Phase 11]: Preuve PERF-06 sur le jeu rejouable (serie-h0 et serie-h2) : tenu, 4 paires sous 8 192 Mio et 3 600 s (pic max 6224 Mio, 342.4 s) — PERF-06 reste ouverte jusqu'à 11-07
+- [Phase 11]: Bilan final : durée du jeu 4508.2 s → 759.6 s (H2) et 924.9 s (H0), pic max 8715 → 6224 Mio, paires au-delà de 8 192 Mio : 3 → 0
+- [Phase 11]: parallélisme non rejoué (mémoire libre insuffisante, 10-D1) ; preuve valable pour max_parallel_jobs = 1
 
 ### Roadmap Evolution
 
@@ -289,6 +294,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T06:20:16.057Z
-Stopped at: Completed 11-05-PLAN.md
+Last session: 2026-12-15T07:23:07.312Z
+Stopped at: Completed 11-06-PLAN.md
 Resume file: None
