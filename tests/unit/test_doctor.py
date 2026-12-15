@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from _support.jobs import make_config
 from deskgate import doctor, installer, scheduler
 from deskgate.core.config import RunnerConfig, load_config
 from deskgate.locations import config_path
@@ -277,3 +278,35 @@ def test_run_all_lit_le_dernier_resultat_par_defaut(
     assert "MSIX" in tache[0].message
     assert appels == ["Deskgate"]
     assert doctor.exit_code(checks) == 1
+
+
+def _exec_cfg(tmp_path: Path, n: int, budget: int | None) -> RunnerConfig:
+    execution: dict[str, object] = {"max_parallel_jobs": n}
+    caps: dict[str, dict[str, object]] = {"demo.p": {}}
+    if budget is not None:
+        execution["memory_budget_mb"] = budget
+    if n > 1:
+        caps = {"demo.p": {"memory_mb": 8192}}
+    return make_config(tmp_path, caps, execution=execution)
+
+
+def test_execution_un_seul(tmp_path: Path) -> None:
+    check = doctor.check_execution(_exec_cfg(tmp_path, 1, None), 32768)
+    assert (check.name, check.level) == ("Exécution", "ok")
+    assert "une tâche à la fois" in check.message
+
+
+def test_execution_budget_sous_la_ram(tmp_path: Path) -> None:
+    check = doctor.check_execution(_exec_cfg(tmp_path, 2, 16384), 32768)
+    assert check.level == "ok"
+    assert "2 tâches en parallèle au plus" in check.message
+
+
+def test_execution_budget_au_dessus_de_la_ram(tmp_path: Path) -> None:
+    check = doctor.check_execution(_exec_cfg(tmp_path, 2, 65536), 32768)
+    assert check.level == "avertissement"
+    assert "memory_budget_mb dépasse la mémoire physique" in check.message
+
+
+def test_execution_ram_illisible(tmp_path: Path) -> None:
+    assert doctor.check_execution(_exec_cfg(tmp_path, 2, 65536), None).level == "ok"

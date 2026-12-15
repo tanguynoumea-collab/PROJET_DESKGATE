@@ -5,9 +5,11 @@ Chaque vérification renvoie un niveau et un message français ; aucune ne modif
 
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import socket
+import sys
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -80,6 +82,48 @@ def check_token(cfg: RunnerConfig) -> Check:
             "l'empreinte du jeton est celle du gabarit : lancez `deskgate init --force`",
         )
     return Check("Jeton", "ok", "empreinte de jeton définie")
+
+
+def physical_memory_mb() -> int | None:
+    """Mémoire physique totale en Mio ; `None` hors Windows ou en cas d'échec."""
+    if sys.platform != "win32":
+        return None
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_uint32),
+            ("dwMemoryLoad", ctypes.c_uint32),
+            ("ullTotalPhys", ctypes.c_uint64),
+            ("ullAvailPhys", ctypes.c_uint64),
+            ("ullTotalPageFile", ctypes.c_uint64),
+            ("ullAvailPageFile", ctypes.c_uint64),
+            ("ullTotalVirtual", ctypes.c_uint64),
+            ("ullAvailVirtual", ctypes.c_uint64),
+            ("ullAvailExtendedVirtual", ctypes.c_uint64),
+        ]
+
+    status = MemoryStatus()
+    status.dwLength = ctypes.sizeof(status)
+    try:
+        ok = ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        return None
+    return int(status.ullTotalPhys // 1_048_576) if ok else None
+
+
+def check_execution(cfg: RunnerConfig, total_mb: int | None) -> Check:
+    n = cfg.execution.max_parallel_jobs
+    if n == 1:
+        return Check("Exécution", "ok", "une tâche à la fois (max_parallel_jobs = 1)")
+    budget = cfg.execution.memory_budget_mb
+    if total_mb is not None and budget is not None and budget > total_mb:
+        return Check(
+            "Exécution",
+            "avertissement",
+            f"memory_budget_mb dépasse la mémoire physique ({total_mb} Mio) : "
+            "réglez-le sous la mémoire réellement libre en usage normal",
+        )
+    return Check("Exécution", "ok", f"{n} tâches en parallèle au plus, budget {budget} Mio")
 
 
 def check_port(cfg: RunnerConfig, *, timeout: float = 2.0) -> Check:
@@ -207,6 +251,7 @@ def run_all(
         return checks
     checks += check_dirs(cfg, home)
     checks.append(check_token(cfg))
+    checks.append(check_execution(cfg, physical_memory_mb()))
     if with_task:
         checks += check_task()
     checks.append(check_port(cfg))
