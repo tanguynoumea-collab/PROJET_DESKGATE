@@ -133,12 +133,12 @@ Plans:
   1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
   2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
   3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
-**Plans:** 7/12 plans executed
+**Plans:** 8/12 plans executed
 
 Plans:
 - [x] 10-01-PLAN.md — Table [execution] validée au chargement (memory_mb obligatoire si N > 1), admission pure, exemple commenté
 - [x] 10-02-PLAN.md — Réclamation gardée en base et Engine multi-tâches, FIFO strict par budget mémoire déclaré
-- [ ] 10-03-PLAN.md — DESKGATE_CPU_SHARE dans l'environnement des workers, avertissement de doctor, architecture livrée
+- [x] 10-03-PLAN.md — DESKGATE_CPU_SHARE dans l'environnement des workers, avertissement de doctor, architecture livrée
 - [ ] 10-04-PLAN.md — Tests obligatoires avec deux tâches réelles en parallèle (délai, annulation, mémoire, redémarrage)
 - [x] 10-05-PLAN.md — Module geomcache : clé par contenu, segments immuables, lecture memmap, éviction, écriture concurrente
 - [x] 10-06-PLAN.md — Choix canonique des doublons dans prepare, pool de rendu borné par la part de cœurs
@@ -179,7 +179,7 @@ Plans:
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
-| 10. Exécution parallèle et géométrie partagée | 7/12 | In Progress|  |
+| 10. Exécution parallèle et géométrie partagée | 8/12 | In Progress|  |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
