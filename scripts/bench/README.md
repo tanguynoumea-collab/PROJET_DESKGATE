@@ -233,3 +233,85 @@ uv run python scripts/bench/comparer.py --avant docs/mesures/phase-8-serie-d.jso
   processus : leurs parts peuvent dépasser 100 %.
 - L'élimination retire peu de triangles (2,6 à 4 % mesurés par la recherche) : le gain de l'étape images vient
   surtout du PNG en palette et du parallélisme.
+
+## Mesure de la phase 10
+
+Trois séries (F, G, G2) sur les paires de référence, chacune dans un dossier **hors dépôt** (`<serie-f>`,
+`<serie-g>`, `<serie-g2>`), avec `jeu.json` et `interdits.txt` copiés depuis la campagne de référence. `<serie-e>` est la
+série E de la phase 9. `<cache-g>` est le dossier de cache de la série G (vide au départ). Aucune autre suite de tests
+ne tourne pendant une mesure.
+
+```
+# série F : témoin, cache de géométrie désactivé (même code, même session que G et G2)
+uv run python scripts/bench/campagne.py mesurer --out <serie-f> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting render_engine=zbuffer \
+    --setting geometry_cache=false --setting geometry_cache_render=false
+# série G : cache activé, dossier de cache vide au départ
+uv run python scripts/bench/campagne.py mesurer --out <serie-g> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting render_engine=zbuffer \
+    --setting geometry_cache=true --setting geometry_cache_render=true --setting geometry_cache_dir=<cache-g>
+# série G2 : second passage sur le cache de G (gain plafond, information hors règle)
+uv run python scripts/bench/campagne.py mesurer --out <serie-g2> --python <python du plugin bim> \
+    --bcf-exe <deskgate-bcf.exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 \
+    --param group_radius=0 --setting detection_process=child --setting render_engine=zbuffer \
+    --setting geometry_cache=true --setting geometry_cache_render=true --setting geometry_cache_dir=<cache-g>
+# rapports anonymes (code 3 = fuite : corriger le générateur, jamais le rapport)
+uv run python scripts/bench/rapport.py --out <serie-f> --dest docs/mesures/phase-10-serie-f \
+    --interdits <serie-f>/interdits.txt --titre "Mesure de la phase 10, série F (cache de géométrie désactivé)"
+# idem pour <serie-g> (phase-10-serie-g) et <serie-g2> (phase-10-serie-g2)
+# identité des sorties : F/G, F/G2, puis E/F
+uv run python scripts/bench/sorties.py --comparer serie-f=<serie-f> serie-g=<serie-g> \
+    --comparer serie-f=<serie-f> serie-g2=<serie-g2> --comparer serie-e=<serie-e> serie-f=<serie-f> \
+    --dest docs/mesures/phase-10-sorties --titre "Sorties de la phase 10" --interdits <serie-f>/interdits.txt
+# comparatif par étape et décision du cache par usage
+uv run python scripts/bench/comparer.py --avant docs/mesures/phase-9-serie-e.json \
+    --apres serie-f=docs/mesures/phase-10-serie-f.json --apres serie-g=docs/mesures/phase-10-serie-g.json \
+    --apres serie-g2=docs/mesures/phase-10-serie-g2.json --cache serie-f:serie-g \
+    --sorties docs/mesures/phase-10-sorties.json --dest docs/mesures/phase-10-vs-phase-9 \
+    --titre "Phase 10 contre la série E de la phase 9" --interdits <serie-f>/interdits.txt
+```
+
+### Banc parallèle (plan 10-12)
+
+```
+# trio livré (cache activé par la configuration livrée), budget 1,5 h
+uv run python scripts/bench/parallele.py mesurer --jeu <parallele>/jeu.json --out <parallele> \
+    --python <python du plugin bim> --bcf-exe <deskgate-bcf.exe> --n 1,2,4 --budget-h 1.5
+# P1 et P2 sans cache (information sur l'ordonnancement seul), budget 1 h
+uv run python scripts/bench/parallele.py mesurer --jeu <parallele>/jeu.json --out <parallele-sans-cache> \
+    --python <python du plugin bim> --bcf-exe <deskgate-bcf.exe> --n 1,2 --budget-h 1 \
+    --setting geometry_cache=false --setting geometry_cache_render=false
+uv run python scripts/bench/parallele.py rapport --out <parallele> --sans-cache <parallele-sans-cache> \
+    --dest docs/mesures/phase-10-parallele --interdits <parallele>/interdits.txt
+```
+
+Gardes du banc : pré-vol de la mémoire physique libre ; chien de garde à 1 024 Mio de mémoire physique disponible,
+qui n'arrête que le runner de banc, par son PID (jamais un autre processus, jamais le runner de l'auteur).
+
+### Règles fixes (écrites avant toute mesure, jamais réglées sur des données réelles)
+
+- **EXE-02, cache de géométrie, par usage (détection, rendu)** : quatre critères dans l'ordre, par usage. (1) Sorties
+  identiques entre témoin et essai (`clashes.json`, `bcf-input.json` ; PNG en plus pour le rendu). (2) Somme des
+  étapes de l'usage de l'essai au plus 0,80 fois celle du témoin. (3) Première paire de l'essai au plus 1,05 fois
+  le témoin + 2 s (surcoût à froid). (4) Pic du Job au plus témoin + 256 Mio et sous `memory_mb`. Verdict « retenu »
+  si les quatre tiennent, « écarté » au premier qui échoue, « indéterminé » si une valeur manque. La phrase et son
+  motif sont produits par `comparer.py` (`--cache TEMOIN:ESSAI`), jamais écrits à la main.
+- **EXE-01, nombre de tâches en parallèle** : un N est valide si (a) toutes les tâches finissent `succeeded`, aucune
+  `memory_limit` ; (b) le `clashes.json` de chaque paire est identique octet pour octet à celui de P1 ; (c) la hausse
+  de la mémoire engagée reste au plus égale au budget (N x `memory_mb`) ; (d) la mémoire physique disponible ne
+  descend jamais sous 1 024 Mio. Un scénario « non mesuré » ou « interrompu pour protection » n'est pas valide ; P1
+  non valide donne « indéterminé ». Recommandation : le plus petit N valide dont le makespan est au plus 1,10 fois le
+  meilleur makespan valide.
+
+### Notes
+
+- Chaque série part de son propre dossier de cache (F n'en a pas, G part d'un dossier vide) ; G2 relit celui de G.
+- G2 est une information (gain plafond du cache chaud) : elle n'entre pas dans la règle.
+- F contre E : `clashes.json` et images identiques attendus (seuls le cœur et le choix canonique des doublons ont
+  changé) ; un écart est une donnée, consignée telle quelle.
+- Le pipeline soumet les paires en série : le cache sert d'abord entre la détection et le rendu d'une même paire, et
+  entre deux passages.
+- La recommandation du nombre de tâches vaut pour la configuration livrée (défauts du cache fixés en 10-12) : P1 et
+  P2 sans cache ne sont qu'une information sur l'ordonnancement seul, hors règle.
