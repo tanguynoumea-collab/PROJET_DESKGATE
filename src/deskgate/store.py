@@ -362,7 +362,11 @@ def get_job(conn: sqlite3.Connection, job_id: str) -> JobRow | None:
 
 
 def claim_next(conn: sqlite3.Connection, now: datetime | None = None) -> JobRow | None:
-    """Réclame atomiquement la plus ancienne tâche queued si aucune ne tourne."""
+    """Réclame atomiquement la plus ancienne tâche queued si aucune ne tourne.
+
+    Réclamation exclusive (une seule tâche running), utilisée par les tests et les aides ;
+    l'engine utilise `peek_next` puis `claim_job`.
+    """
     moment = _now(now)
     with tx(conn):
         rows = conn.execute(
@@ -371,6 +375,32 @@ def claim_next(conn: sqlite3.Connection, now: datetime | None = None) -> JobRow 
             "AND NOT EXISTS (SELECT 1 FROM jobs WHERE status='running') "
             "RETURNING *",
             (iso(moment),),
+        ).fetchall()
+        if not rows:
+            return None
+        job = JobRow.from_row(rows[0])
+        _audit(conn, "job.started", job.id, {"capability": job.capability}, moment)
+    return job
+
+
+def peek_next(conn: sqlite3.Connection) -> tuple[str, str] | None:
+    """Tête de file (identifiant, capacité), sans la réclamer."""
+    row = conn.execute(
+        "SELECT id, capability FROM jobs WHERE status='queued' ORDER BY seq LIMIT 1"
+    ).fetchone()
+    return None if row is None else (row["id"], row["capability"])
+
+
+def claim_job(
+    conn: sqlite3.Connection, job_id: str, max_running: int, now: datetime | None = None
+) -> JobRow | None:
+    """Réclame cette tâche si elle est encore queued et si moins de max_running tournent."""
+    moment = _now(now)
+    with tx(conn):
+        rows = conn.execute(
+            "UPDATE jobs SET status='running', started_at=? WHERE id=? AND status='queued' "
+            "AND (SELECT count(*) FROM jobs WHERE status='running') < ? RETURNING *",
+            (iso(moment), job_id, max_running),
         ).fetchall()
         if not rows:
             return None

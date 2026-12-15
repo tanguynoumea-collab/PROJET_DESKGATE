@@ -27,13 +27,13 @@ références.
   serveurs MCP sont lancés en stdio ; ils sont déclarés dans la table `[mcp_servers]` de `runner.toml`
   (`src/deskgate/core/config.py:168` (`class McpServer`), `src/deskgate/core/config.py:215` (`mcp_servers:`)).
 - Une seule tâche `running` à la fois pour tout le runner
-  (`src/deskgate/store.py:371` (`NOT EXISTS (SELECT 1 FROM jobs WHERE status='running')`)) ; la colonne `resource` est
+  (`src/deskgate/store.py:375` (`NOT EXISTS (SELECT 1 FROM jobs WHERE status='running')`)) ; la colonne `resource` est
   enregistrée mais jamais lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).
 - Idempotence : une clé est refusée (409) tant qu'une tâche `queued` ou `running` la porte
   (`src/deskgate/store.py:96-97` (`jobs_idem`)) ; le résultat d'une tâche réussie n'est pas réutilisé.
 - Base SQLite : tables `jobs`, `callbacks` et `audit` ; l'audit est en ajout seul
   (`src/deskgate/store.py:109` (`audit_no_update`)). Au redémarrage, les tâches `running` passent `interrupted`
-  (`src/deskgate/store.py:451` (`def recover_interrupted`)).
+  (`src/deskgate/store.py:481` (`def recover_interrupted`)).
 - Isolation : le sous-processus du plugin est créé suspendu dans un Job Object
   (`src/deskgate/jobobject.py:195` (`CREATE_SUSPENDED`)). L'annulation est d'abord coopérative
   (`src/deskgate/engine.py:451` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
@@ -59,7 +59,7 @@ références.
   (`src/deskgate/cli.py:54` (`def serve`), `src/deskgate/cli.py:76` (`def doctor`),
   `src/deskgate/cli.py:147` (`def init`), `src/deskgate/cli.py:205` (`task_app`)). `deskgate purge --older-than-days N`
   remplace `data` par `{"purged": true}` pour les tâches au rappel final, sans migration
-  (`src/deskgate/cli.py:88` (`def purge`), `src/deskgate/store.py:643` (`def purge_data`)).
+  (`src/deskgate/cli.py:88` (`def purge`), `src/deskgate/store.py:673` (`def purge_data`)).
 - BCF : `deskgate-bcf` n'offre que la sous-commande `write`
   (`plugins/bim/bcf/src/deskgate_bcf/cli.py:50` (`sub.add_parser("write"`)).
 

@@ -134,3 +134,65 @@ def test_audit_sans_secret(tmp_path: Path) -> None:
         assert CALLBACK_URL not in detail
         assert "SECRETSIG" not in detail
         assert "PARAMVAL" not in detail
+
+
+def test_peek_next_ordre(tmp_path: Path) -> None:
+    conn = make_db(tmp_path)
+    assert store.peek_next(conn) is None
+    for n in ("a", "b", "c"):
+        submit(conn, n)
+    assert store.peek_next(conn) == ("a", "demo.sleep")
+    assert store.peek_next(conn) == ("a", "demo.sleep")
+    assert count(conn, "jobs", "status='queued'") == 3
+
+
+def test_claim_job_garde_le_nombre(tmp_path: Path) -> None:
+    conn = make_db(tmp_path)
+    for n in ("a", "b", "c"):
+        submit(conn, n)
+    assert store.claim_job(conn, "a", 2) is not None
+    assert store.claim_job(conn, "b", 2) is not None
+    assert store.claim_job(conn, "c", 2) is None
+    assert count(conn, "jobs", "status='running'") == 2
+    assert count(conn, "jobs", "status='queued'") == 1
+
+
+def test_claim_job_tete_annulee(tmp_path: Path) -> None:
+    conn = make_db(tmp_path)
+    submit(conn, "a")
+    store.request_cancel(conn, "a")
+    assert store.claim_job(conn, "a", 2) is None
+
+
+def test_claim_job_audit_started(tmp_path: Path) -> None:
+    conn = make_db(tmp_path)
+    submit(conn, "a")
+    submit(conn, "b")
+    assert store.claim_job(conn, "a", 1) is not None
+    assert store.claim_job(conn, "b", 1) is None
+    assert count(conn, "audit", "event='job.started'") == 1
+
+
+def test_claim_job_six_threads_parallele(tmp_path: Path) -> None:
+    path = tmp_path / "d.db"
+    conn = store.open_db(path)
+    ids = [f"j{n}" for n in range(6)]
+    for n in ids:
+        submit(conn, n)
+    barrier = threading.Barrier(6)
+
+    def work(job_id: str) -> None:
+        c = store.connect(path)
+        try:
+            barrier.wait()
+            store.claim_job(c, job_id, 2)
+        finally:
+            c.close()
+
+    threads = [threading.Thread(target=work, args=(n,)) for n in ids]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert count(conn, "jobs", "status='running'") == 2
+    conn.close()
