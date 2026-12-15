@@ -92,3 +92,55 @@ def test_running_devient_interrupted_apres_taskkill(jobs_runner: Runner) -> None
         for stream in (second.stdout, second.stderr):
             if stream is not None:
                 stream.close()
+
+
+@pytest.mark.timeout(120)
+def test_running_devient_interrupted_apres_taskkill_parallele(
+    jobs_runner_parallele: Runner,
+) -> None:
+    runner = jobs_runner_parallele
+    ids: list[str] = []
+    for _ in range(2):
+        status, resp = api(
+            runner.port,
+            "POST",
+            "/jobs",
+            {
+                "capability": "demo.spawn_orphan",
+                "params": {"sleep": 120},
+                "callback": {"url": CALLBACK_URL},
+            },
+        )
+        assert status == 202
+        ids.append(resp["job_id"])
+    for job_id in ids:
+        wait_status(runner.port, job_id, {"running"})
+    pids: list[int] = []
+    for job_id in ids:
+        pids.extend(wait_pids(runner.home.parent / "bim" / "travail" / job_id))
+    assert len(set(pids)) == 4
+
+    kill_tree(runner.proc)
+    for pid in pids:
+        assert wait_dead(pid, 10)
+
+    second = start_runner(runner.env)
+    try:
+        wait_health(runner.port, second)
+        for job_id in ids:
+            job = wait_status(runner.port, job_id, {"interrupted"}, timeout=10)
+            assert job["error"]["code"] == "runner_restarted"
+        conn = sqlite3.connect(runner.home / "deskgate.db")
+        try:
+            for job_id in ids:
+                rows = conn.execute(
+                    "SELECT state FROM callbacks WHERE job_id=?", (job_id,)
+                ).fetchall()
+                assert rows == [("pending",)]
+        finally:
+            conn.close()
+    finally:
+        kill_tree(second)
+        for stream in (second.stdout, second.stderr):
+            if stream is not None:
+                stream.close()

@@ -49,10 +49,10 @@ class DummySender:
 
 
 class Env:
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, cfg: RunnerConfig | None = None) -> None:
         self.db = tmp_path / "d.db"
         store.open_db(self.db).close()
-        self.cfg: RunnerConfig = make_config(tmp_path)
+        self.cfg: RunnerConfig = cfg if cfg is not None else make_config(tmp_path)
         self.launcher = FakeLauncher()
         self.clock = FakeClock(0.0)
         self.gave_up = 0
@@ -136,6 +136,28 @@ def env(tmp_path: Path) -> Iterator[Env]:
         yield e
     finally:
         e.close()
+
+
+def test_engine_mort_recree_parallele(tmp_path: Path) -> None:
+    caps: dict[str, dict[str, object]] = {"demo.sleep": {"memory_mb": 512}}
+    cfg = make_config(tmp_path, caps, execution={"max_parallel_jobs": 2, "memory_budget_mb": 2048})
+    env = Env(tmp_path, cfg)
+    try:
+        ids = [submit(env.db, env.cfg, "demo.sleep") for _ in range(2)]
+        engine1 = env.holder.engine
+        assert isinstance(engine1, Engine)
+        engine1.tick()
+        assert [get(env.db, j).status for j in ids] == ["running", "running"]
+        engine1.failed = True
+        env.sup.check()
+        assert len(env.launcher.jobs) == 2
+        assert all(job.terminated >= 1 for job in env.launcher.jobs)
+        for job_id in ids:
+            row = get(env.db, job_id)
+            assert (row.status, row.error_code) == ("interrupted", "runner_restarted")
+            assert env.callback_state(job_id) == "pending"
+    finally:
+        env.close()
 
 
 def wait_until(cond: Callable[[], bool], timeout: float = 5.0) -> bool:

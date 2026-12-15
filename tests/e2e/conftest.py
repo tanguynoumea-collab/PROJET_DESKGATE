@@ -39,6 +39,7 @@ def write_config(
     *,
     capabilities: Mapping[str, Mapping[str, object]] | None = None,
     callback: Mapping[str, object] | None = None,
+    execution: Mapping[str, object] | None = None,
     **overrides: object,
 ) -> Path:
     """Écrit `runner.toml` ; `overrides` remplace des clés de premier niveau (TOML brut)."""
@@ -70,8 +71,12 @@ def write_config(
             f"entry = '{options['entry']}'",
             f"timeout_max = {options['timeout_max']}",
             f"pythonpath = ['{FAKE_PLUGINS.as_posix()}']",
-            "",
         ]
+        if "memory_mb" in options:
+            lines.append(f"memory_mb = {options['memory_mb']}")
+        lines.append("")
+    if execution:
+        lines += ["[execution]", *(f"{k} = {v}" for k, v in execution.items()), ""]
     if callback:
         lines += ["[callback]", *(f"{k} = {v}" for k, v in callback.items()), ""]
     home.mkdir(parents=True, exist_ok=True)
@@ -209,6 +214,29 @@ def wait_status(
 @pytest.fixture
 def jobs_runner(data_home: Path, instance_name: str, free_port: int) -> Iterator[Runner]:
     write_config(data_home, free_port, capabilities=FAKE_CAPS)
+    env = runner_env(data_home, instance_name)
+    proc = start_runner(env)
+    r = Runner(proc, free_port, data_home, env)
+    try:
+        wait_health(free_port, proc)
+        yield r
+    finally:
+        kill_tree(r.proc)
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                stream.close()
+
+
+@pytest.fixture
+def jobs_runner_parallele(data_home: Path, instance_name: str, free_port: int) -> Iterator[Runner]:
+    """Comme `jobs_runner`, avec deux tâches simultanées et `memory_mb` sur chaque capacité."""
+    caps = {cap: {**options, "memory_mb": 512} for cap, options in FAKE_CAPS.items()}
+    write_config(
+        data_home,
+        free_port,
+        capabilities=caps,
+        execution={"max_parallel_jobs": 2, "memory_budget_mb": 2048},
+    )
     env = runner_env(data_home, instance_name)
     proc = start_runner(env)
     r = Runner(proc, free_port, data_home, env)
