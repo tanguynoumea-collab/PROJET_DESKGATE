@@ -37,8 +37,10 @@ class ChildCtx:
         params: dict[str, Any],
         *,
         control_dir: str | None = None,
+        deadline: float | None = None,
     ) -> None:
         self.work_dir = work_dir
+        self.deadline = deadline
         self.control_dir = control_dir or work_dir
         self.settings = settings
         self.params = params
@@ -76,7 +78,15 @@ def main(argv: list[str]) -> NoReturn:
     inp = json.loads(Path(parser.parse_args(argv).input).read_text(encoding="utf-8"))
     work = Path(inp["work_dir"])
     private = Path(inp.get("control_dir") or inp["work_dir"])
-    ctx = ChildCtx(str(work), inp["settings"], inp["params"], control_dir=str(private))
+    raw_deadline = inp.get("task_deadline_unix")
+    deadline = (
+        float(raw_deadline)
+        if isinstance(raw_deadline, int | float) and not isinstance(raw_deadline, bool)
+        else None
+    )
+    ctx = ChildCtx(
+        str(work), inp["settings"], inp["params"], control_dir=str(private), deadline=deadline
+    )
     files = clash.DETECT_FILES
     write_json(
         private / files["pid"],
@@ -127,8 +137,33 @@ def main(argv: list[str]) -> NoReturn:
         if fault == "exit_after_result":
             os._exit(18)
         if doc is not None and p.snapshots:
-            progress(93, "rendu des images", force=True)
-            _triangulate(p, ctx, det, doc, rec, progress, private / files["harvest"])
+            # Après le point de reprise : jamais d'échec du résultat, le parent livre sans images.
+            try:
+                progress(93, "rendu des images", force=True)
+                _triangulate(p, ctx, det, doc, rec, progress, private / files["harvest"])
+            except Exception as exc:  # y compris MemoryError
+                ctx.log(
+                    f"Préparation des images interrompue après le point de reprise : "
+                    f"{type(exc).__name__}."
+                )
+                with suppress(Exception):
+                    write_json(
+                        private / files["harvest"],
+                        {
+                            "schema": 1,
+                            "error": type(exc).__name__,
+                            "chosen": [],
+                            "capped": [],
+                            "failed": {},
+                            "over_budget": [],
+                            "failed_elements": {},
+                            "breaker": False,
+                            "meshes": [],
+                            "budget_used_s": 0.0,
+                            "progress_pct": progress.last_pct,
+                        },
+                        atomic=True,
+                    )
     except ClashError as exc:
         write_json(private / files["result"], _failure(exc.error_code, str(exc)), atomic=True)
     except MemoryError:
@@ -190,7 +225,7 @@ def _triangulate(
             budget_used_s=prepared.budget_used_s,
         )
     out["progress_pct"] = progress.last_pct
-    write_json(dest, out)
+    write_json(dest, out, atomic=True)
 
 
 if __name__ == "__main__":

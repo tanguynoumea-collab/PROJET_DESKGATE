@@ -595,6 +595,14 @@ def _plan(p: ClashParams, groups: list[dict[str, Any]]) -> tuple[list[str], list
     return snapshots.select(order, p.max_snapshots)
 
 
+def _time_left(ctx: Any) -> float | None:
+    """Secondes avant l'échéance de la tâche, `None` sans échéance transmise."""
+    d = getattr(ctx, "deadline", None)
+    if isinstance(d, bool) or not isinstance(d, int | float):
+        return None
+    return float(d) - time.time()
+
+
 def triangulate_phase(
     p: ClashParams,
     ctx: Any,
@@ -609,7 +617,10 @@ def triangulate_phase(
     chosen, capped = _plan(p, groups)
     elements = {t["guid"]: [*t["guids_a"], *t["guids_b"]] for t in doc["topics"]}
     t0 = time.monotonic()
-    deadline = None if p.snapshot_budget_s is None else t0 + p.snapshot_budget_s
+    budget, _ = snapshots.remaining_budget(
+        p.snapshot_budget_s, 0.0, _time_left(ctx), snapshots.bcf_reserve_s(len(doc["topics"]))
+    )
+    deadline = None if budget is None else t0 + budget
     store_dir = Path(ctx.work_dir) / meshstore.STORE_DIR
     writer = meshstore.MeshStoreWriter(
         store_dir,
@@ -662,6 +673,7 @@ def render_phase(
     *,
     deadline: float | None,
     keep_meshes: bool,
+    deadline_from_task: bool = False,
 ) -> dict[str, int]:
     """Images depuis le magasin de maillages, avertissements et rapport des sujets sans image."""
     topics = doc["topics"]
@@ -741,7 +753,14 @@ def render_phase(
                 "puis GUID). Liste complète : snapshots-skipped.json.",
             )
         late = [*got.over_budget, *out.over_budget]
-        if late:
+        if late and (deadline_from_task or p.snapshot_budget_s is None):
+            warn(
+                "snapshots_budget_exceeded",
+                f"Échéance de la tâche : {len(late)} sujet(s) sans image pour garder "
+                f"{snapshots.bcf_reserve_s(len(topics)):g} s à l'écriture du BCF. "
+                f"Premiers : {_head(late)}. Liste complète : snapshots-skipped.json.",
+            )
+        elif late:
             warn(
                 "snapshots_budget_exceeded",
                 f"Budget d'images de {p.snapshot_budget_s:g} s atteint : {len(late)} sujet(s) "
@@ -792,11 +811,13 @@ def _render_snapshots(
         released = True
         with rec.stage("release_ifc"):
             release_ifc(opened)
-        deadline = (
-            None
-            if p.snapshot_budget_s is None
-            else time.monotonic() + max(0.0, p.snapshot_budget_s - prepared.budget_used_s)
+        budget, by_task = snapshots.remaining_budget(
+            p.snapshot_budget_s,
+            prepared.budget_used_s,
+            _time_left(ctx),
+            snapshots.bcf_reserve_s(len(doc["topics"])),
         )
+        deadline = None if budget is None else time.monotonic() + budget
         return render_phase(
             p,
             ctx,
@@ -807,6 +828,7 @@ def _render_snapshots(
             rec,
             deadline=deadline,
             keep_meshes=keep_meshes,
+            deadline_from_task=by_task,
         )
     except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
         gc.collect()
@@ -1245,6 +1267,11 @@ def _snapshots_fallback(
         "snapshots_unavailable",
         f"Images des points de vue indisponibles : {type_name}",
     )
+    warn(
+        "snapshots_aborted",
+        f"Repli global des images après {type_name} : {requested - done} sujet(s) sans image, "
+        "BCF livré.",
+    )
     return {
         "requested": requested,
         "rendered": done,
@@ -1297,6 +1324,11 @@ def _child_snapshots(
             f"(code de sortie {rc}) : BCF livré sans images."
         )
         guids = [str(t["guid"]) for t in doc["topics"]]
+        warn(
+            "snapshots_aborted",
+            f"Repli global des images après interruption du sous-processus : {len(guids)} "
+            "sujet(s) sans image, BCF livré.",
+        )
         got = snapshots.Harvest(
             meshes={},
             failed=dict.fromkeys(guids, REASON_INTERRUPTED),
@@ -1334,11 +1366,13 @@ def _child_snapshots(
             breaker=bool(h["breaker"]),
         )
         prepared = Prepared(list(h["chosen"]), capped, got, float(h["budget_used_s"]), store_dir)
-        deadline = (
-            None
-            if p.snapshot_budget_s is None
-            else time.monotonic() + max(0.0, p.snapshot_budget_s - prepared.budget_used_s)
+        budget, by_task = snapshots.remaining_budget(
+            p.snapshot_budget_s,
+            prepared.budget_used_s,
+            _time_left(ctx),
+            snapshots.bcf_reserve_s(len(doc["topics"])),
         )
+        deadline = None if budget is None else time.monotonic() + budget
         return render_phase(
             p,
             ctx,
@@ -1349,6 +1383,7 @@ def _child_snapshots(
             rec,
             deadline=deadline,
             keep_meshes=keep_meshes,
+            deadline_from_task=by_task,
         )
     except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
         gc.collect()
@@ -1380,6 +1415,7 @@ def _run_child(
             "sampler_hz": _sampler_hz(ctx.settings),
             "last_pct": progress.last_pct,
             "fault": conf.get("detection_test_fault"),
+            "task_deadline_unix": getattr(ctx, "deadline", None),
         },
     )
     argv = [sys.executable, "-X", "utf8", "-P", "-m", "deskgate_bim.detection", "--input", str(inp)]

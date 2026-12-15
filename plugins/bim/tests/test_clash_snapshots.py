@@ -106,6 +106,38 @@ def test_budget_desactive(clash_env: ClashEnv, settings: dict[str, Any]) -> None
     assert all(a["kind"] != "snapshots_skipped" for a in res["artifacts"])
 
 
+def test_echeance_de_la_tache_borne_les_images(
+    clash_env: ClashEnv, settings: dict[str, Any]
+) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    row, res = clash_env.run(BASE, settings=settings, timeout_s=60)
+    assert row.status == "succeeded", row.error_message
+    s = res["summary"]
+    assert s["snapshots"]["requested"] > 0
+    assert s["snapshots"]["over_budget"] == s["snapshots"]["requested"]
+    assert s["snapshots"]["rendered"] == 0
+    assert (clash_env.work_dir / "conflits.bcf").is_file()
+    assert "Échéance de la tâche" in _detail(s, "snapshots_budget_exceeded")
+
+
+def test_echeance_sans_budget_d_images(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    row, res = clash_env.run({**BASE, "snapshot_budget_s": None}, settings=settings, timeout_s=60)
+    assert row.status == "succeeded", row.error_message
+    s = res["summary"]
+    assert s["snapshots"]["rendered"] == 0
+    assert "Échéance de la tâche" in _detail(s, "snapshots_budget_exceeded")
+
+
+def test_budget_inchange_loin_de_l_echeance(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    row, res = clash_env.run(BASE, settings=settings, timeout_s=3600)
+    assert row.status == "succeeded", row.error_message
+    s = res["summary"]
+    assert s["snapshots"]["rendered"] == s["snapshots"]["requested"] > 0
+    assert "snapshots_budget_exceeded" not in s["warnings"]
+
+
 def test_erreur_image_non_fatale(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("cinq_gaines.ifc")
     row, res = clash_env.run(BASE, settings={**settings, "snapshot_size": [0, 0]})

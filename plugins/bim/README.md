@@ -164,6 +164,8 @@ Avertissements possibles : `clashes_truncated`, `data_pairs_omitted`, `data_grou
 `selection_a_empty`, `selection_b_empty`, `snapshots_capped`, `snapshots_budget_exceeded`,
 `params_obsolete`, `bcf_skipped_no_clash`. `snapshots_unavailable` couvre « sans géométrie » et « erreur de
 préparation ou de rendu, manque de mémoire compris » : aucune erreur d'image ne fait échouer le job.
+`snapshots_aborted` : repli global : la préparation ou le rendu des images s'est arrêté pour tous les sujets
+restants.
 
 ## Magasin de maillages
 
@@ -199,6 +201,10 @@ La variable `DESKGATE_CPU_SHARE`, posée par le runner, borne `render_workers` e
 cœurs réservée à la tâche.
 
 ## Déterminisme et limites
+
+Le budget des images est aussi borné par l'échéance de la tâche moins une réserve pour le BCF
+(`max(60 s, 0,02 s par sujet)`) : près de l'échéance, les sujets restants partent sans image et le BCF est
+livré.
 
 Mêmes entrées, même binaire, même machine : mêmes images tant que le budget `snapshot_budget_s` n'est pas
 atteint ; au-delà, l'ensemble des sujets imagés dépend de la vitesse de la machine. En mode `child`, un
@@ -271,7 +277,7 @@ ajoutés ; les changements de comportement sont listés ici.
 |---|---|---|
 | `summary` | `timings` ajouté (schéma 1 : `stages`, `counters`, `derived`) | ajout |
 | `summary` | `snapshots` ajouté (`requested`, `rendered`, `no_geometry`, `failed`, `capped`, `over_budget`) | ajout |
-| `summary.warnings` | codes ajoutés : `snapshots_capped`, `snapshots_budget_exceeded`, `params_obsolete` ; `snapshots_unavailable` couvre aussi une erreur d'image non fatale | ajout de valeurs |
+| `summary.warnings` | codes ajoutés : `snapshots_capped`, `snapshots_budget_exceeded`, `snapshots_aborted`, `params_obsolete` ; `snapshots_unavailable` couvre aussi une erreur d'image non fatale | ajout de valeurs |
 | `summary.warnings` | `context_unavailable` n'est plus produit (plus de point de vue « contexte ») ; le code reste réservé | retrait d'un cas |
 | `data`, `clashes.json` | clés de haut niveau, de groupe, de conflit et de `counts` identiques à v0.1.0 | aucun |
 | `data`, `clashes.json` | doublon inverse d'une paire : la paire conservée est la plus petite selon le JSON trié | comportement |

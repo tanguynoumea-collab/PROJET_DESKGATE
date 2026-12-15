@@ -223,6 +223,7 @@ def test_enfant_mort_apres_reprise(clash_env: ClashEnv, settings: dict[str, Any]
     assert snap["rendered"] == 0
     assert snap["failed"] == snap["requested"] > 0
     assert "snapshots_unavailable" in res["summary"]["warnings"]
+    assert "snapshots_aborted" in res["summary"]["warnings"]
     skipped = json.loads((work / "snapshots-skipped.json").read_text(encoding="utf-8"))
     assert {f["reason"] for f in skipped["failed"]} == {"préparation : processus interrompu"}
     assert not (work / "meshes").exists()
