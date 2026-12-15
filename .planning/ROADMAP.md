@@ -331,3 +331,12 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.14: Relecture dev-senior du cycle 2 : propositions non bloquantes (BACKLOG)
+
+**Goal:** [Captured for future planning] Source : .arthemis/reports/dev-senior-2-1.md. P2-04 verrous SQLite au repos (lire avant BEGIN IMMEDIATE dans claim_due_callback, journaliser le mode journal effectif ; DS2-ARCH-1, item sqlite-verrou-repos) ; P2-05 GET /jobs/{id}/logs sans suivre de lien (DS2-ARCH-2) ; P2-06 module control.py et core/launch.py, purge après recréation de l'engine (DS2-ARCH-3, DS2-ARCH-4) ; P2-07 convert_params unique, core/exit_codes.py, ROLLBACK sur COMMIT en échec, docstrings ctypes (DS2-DUP-1, DS2-MAINT-5) ; DS2-PERF-1 attente bloquante de 7 s par conclusion ; DS2-SCAL-1 purge des dossiers de tâche ; DS2-SCAL-2 400/422 réessayés 24 h.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
