@@ -179,7 +179,7 @@ Plans:
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
-| 10. Exécution parallèle et géométrie partagée | 12/12 | Complete   | 2026-12-15 |
+| 10. Exécution parallèle et géométrie partagée | 12/12 | Complete    | 2026-12-15 |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
