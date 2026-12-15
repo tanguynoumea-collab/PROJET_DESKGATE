@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
-stopped_at: Completed 11-07-PLAN.md
-last_updated: "2026-12-15T08:56:16.106Z"
+stopped_at: "Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1"
+last_updated: "2026-12-15T11:10:12.232Z"
 last_activity: 2026-12-15
 progress:
-  total_phases: 17
+  total_phases: 18
   completed_phases: 6
-  total_plans: 50
+  total_plans: 55
   completed_plans: 50
   percent: 0
 ---
@@ -298,6 +298,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T08:53:27.479Z
-Stopped at: Completed 11-07-PLAN.md
-Resume file: None
+Last session: 2026-12-15T11:10:12.225Z
+Stopped at: Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1
+Resume file: .planning/phases/12.1-corrections-d-audit-du-cycle-2-fichiers-de-contr-le-hors-du-partage-images-jamais-fatales-anonymisation/12.1-01-PLAN.md
