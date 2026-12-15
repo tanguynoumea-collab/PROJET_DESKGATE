@@ -806,6 +806,43 @@ def render_md(
                 f"Triangles écartés avant dessin : {lo} %"
                 + ("" if lo == hi else f" à {hi} % selon la paire.")
             )
+    ca = d.get("cache")
+    if ca:
+        md += ["", "## Cache de géométrie (phase 10)", ""]
+        md += [ca["detection"]["phrase"], ca["rendu"]["phrase"], ""]
+        head = [
+            "paire",
+            "étapes témoin (s)",
+            "étapes essai (s)",
+            "ratio",
+            "pic témoin (Mio)",
+            "pic essai (Mio)",
+        ]
+        for usage, titre in (("detection", "Usage détection"), ("rendu", "Usage rendu")):
+            rows = [
+                [
+                    p["label"],
+                    f(p["etapes_temoin_s"], 1),
+                    f(p["etapes_essai_s"], 1),
+                    f(p["ratio"], 2),
+                    f(p["pic_temoin_mb"], 0),
+                    f(p["pic_essai_mb"], 0),
+                ]
+                for p in ca[usage]["paires"]
+            ]
+            md += [f"### {titre}", "", table(head, rows), ""]
+        md.append(
+            "Seuils : sorties identiques, étapes de l'essai ≤ 0,80 fois le témoin, "
+            "première paire de l'essai ≤ 1,05 fois le témoin + 2 s, "
+            "pic du Job ≤ témoin + 256 Mio et sous le plafond."
+        )
+        md.append("")
+        md.append(
+            "Écart au conseil d'approche : le cache disque avait été écarté sur la prémisse que "
+            "l'arbre ne se nourrit que de l'itérateur ; prémisse réfutée par la recherche de la "
+            "phase 10 (arbre reconstruit depuis des tableaux, conflits identiques au bit près). "
+            "Regroupement `pairs[]` écarté : changement de contrat (COMP-01) et travail sérialisé."
+        )
     md.append("")
     return "\n".join(md)
 
@@ -852,6 +889,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--titre", default="Comparatif par étape")
     ap.add_argument("--interdits")
     ap.add_argument("--frontiere", metavar="TEMOIN:ESSAI")
+    ap.add_argument("--cache", metavar="TEMOIN:ESSAI")
     ap.add_argument("--sorties")
     ap.add_argument("--moteur", metavar="ESSAI")
     ap.add_argument("--banc")
@@ -882,9 +920,28 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         front = frontiere(by_label(series[t_lab]), by_label(series[e_lab]), sorties, (t_lab, e_lab))
-    elif args.sorties:
-        print("--sorties n'a de sens qu'avec --frontiere", file=sys.stderr)
+    elif args.sorties and not args.cache:
+        print("--sorties n'a de sens qu'avec --frontiere ou --cache", file=sys.stderr)
         return 2
+    cach: dict[str, Any] | None = None
+    if args.cache:
+        c_t, sep, c_e = args.cache.partition(":")
+        sorties = _load_json(args.sorties) if args.sorties else None
+        if not sep or sorties is None or c_t not in series or c_e not in series:
+            print(
+                "--cache TEMOIN:ESSAI exige --sorties lisible et deux étiquettes de --apres",
+                file=sys.stderr,
+            )
+            return 2
+        essai_rep = series[c_e]
+        paires_essai = essai_rep.get("pairs") or []
+        premiere = None
+        if paires_essai and isinstance(paires_essai[0], dict):
+            premiere = str(paires_essai[0].get("label"))
+        memoire_c = num(((essai_rep.get("environment") or {}).get("limits") or {}).get("memory_mb"))
+        cach = cache_geometrie(
+            by_label(series[c_t]), by_label(essai_rep), sorties, (c_t, c_e), memoire_c, premiere
+        )
     mot: dict[str, Any] | None = None
     if args.moteur:
         banc = _load_json(args.banc) if args.banc else None
@@ -906,6 +963,8 @@ def main(argv: list[str] | None = None) -> int:
         cmp["decisions"]["frontiere"] = front
     if mot is not None:
         cmp["decisions"]["moteur"] = mot
+    if cach is not None:
+        cmp["decisions"]["cache"] = cach
     md = render_md(args.titre, avant, series, cmp)
     js = json.dumps(
         build_json(args.titre, avant, series, cmp),

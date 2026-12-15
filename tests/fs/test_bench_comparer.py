@@ -653,3 +653,53 @@ def test_cache_indetermine() -> None:
     res = _cache(echec, essai, _sorties_cache())
     assert res["detection"]["motif"] == "aucune paire mesurée dans les deux séries"
     assert res["rendu"]["verdict"] == "indéterminé"
+
+
+def _run_cache(
+    tmp_path: Path, *extra: str, sorties: bool = True
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    sorties_json = _sorties_cache()
+    sorties_json["comparaisons"][0].update({"temoin": "serie-f", "essai": "serie-g"})
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", _avant())),
+        "--apres",
+        f"serie-f={_write(tmp_path / 'f.json', _report(list(_serie_cache(100.0, 20.0).values())))}",
+        "--apres",
+        f"serie-g={_write(tmp_path / 'g.json', _report(list(_serie_cache(50.0, 10.0).values())))}",
+        "--dest",
+        str(dest),
+        *extra,
+    ]
+    if sorties:
+        cmd += ["--sorties", str(_write(tmp_path / "s.json", sorties_json))]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def test_cache_cli(tmp_path: Path) -> None:
+    r, dest = _run_cache(tmp_path, "--cache", "serie-f:serie-g")
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "## Cache de géométrie (phase 10)" in md
+    assert "Cache de géométrie, usage détection : retenu (4 critères tenus)." in md
+    assert "Cache de géométrie, usage rendu : retenu (4 critères tenus)." in md
+    data = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))
+    assert data["decisions"]["cache"]["detection"]["verdict"] == "retenu"
+    assert data["decisions"]["cache"]["rendu"]["verdict"] == "retenu"
+
+
+def test_cache_cli_sans_sorties(tmp_path: Path) -> None:
+    r, _ = _run_cache(tmp_path, "--cache", "serie-f:serie-g", sorties=False)
+    assert r.returncode == 2
+    r, dest = _run_cache(tmp_path, "--cache", "serie-f:inconnue")
+    assert r.returncode == 2
+    assert not Path(f"{dest}.md").exists()
+
+
+def test_sorties_avec_frontiere_ou_cache(tmp_path: Path) -> None:
+    r, _ = _run_cache(tmp_path)
+    assert r.returncode == 2
+    assert "--sorties n'a de sens qu'avec --frontiere ou --cache" in r.stderr
