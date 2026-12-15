@@ -184,6 +184,54 @@
       "source": "saas-council cycle 2",
       "ref": "audits/saas-council-2026-12-15.md",
       "condition_levee": "phase de publication : installation non editable des plugins, procedure de mise a jour"
+    },
+    {
+      "id": "DS2-MAINT-1",
+      "type": "finding",
+      "titre": "doc promet pour v0.2 des fonctions absentes (LIV-007) : a ajouter a la publication",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "dev-senior cycle 2",
+      "ref": ".arthemis/reports/dev-senior-2-1.md",
+      "condition_levee": "traite en phase de publication"
+    },
+    {
+      "id": "DS2-ARCH-5",
+      "type": "finding",
+      "titre": "repli silencieux sur work_dir si runner 0.1.0 : avertissement + doctor + mise a jour runner d'abord",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "dev-senior cycle 2",
+      "ref": ".arthemis/reports/dev-senior-2-1.md",
+      "condition_levee": "traite en phase de publication"
+    },
+    {
+      "id": "DS2-MAINT-2",
+      "type": "finding",
+      "titre": "runner installe hors lock (uv tool install .) : contraintes du lock ou derogation P5",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "dev-senior cycle 2",
+      "ref": ".arthemis/reports/dev-senior-2-1.md",
+      "condition_levee": "traite en phase de publication"
+    },
+    {
+      "id": "derogation-p4-p5",
+      "type": "decision",
+      "titre": "derogation P4 (plugin non reprenable, ARCH-001 reporte) et sort de sqlite-verrou-repos",
+      "gravite": "majeur",
+      "statut": "en_attente_decision",
+      "proprietaire": "humain",
+      "ouvert_le": "2026-12-15",
+      "source": "dev-senior cycle 2",
+      "ref": ".arthemis/reports/dev-senior-2-1.md",
+      "condition_levee": "decision de l'auteur consignee avant go_publication"
     }
   ],
   "livraisons": [

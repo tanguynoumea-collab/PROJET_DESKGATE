@@ -109,3 +109,4 @@
 {"ts":"2026-12-15T14:00:00+01:00","type":"fermeture","ref":"SEC-012 (.arthemis)","commit":"45f47f6","note":"anonymisation du code du run terrain dans .arthemis (alias RUN-T1), decision de Tanguy du 15/12"}
 {"ts": "2026-12-15T20:00:00+01:00", "type": "fermeture", "ref": "SEC-013", "commit": "13f9bcc", "note": "certifie par saas-securite (re-verifications 1 a 3) : TEN-005, TEN-006/XC-001, SEC-014, SEC-015, SEC-016 fermes"}
 {"ts": "2026-12-15T20:01:00+01:00", "type": "transition", "ref": "AUDIT_COUNCIL->AUDIT_SENIOR", "commit": "13f9bcc", "note": "phase 12.1 close (8 plans), gate vert 1688+35 ; LIV-001 reste ouvert pour la publication"}
+{"ts": "2026-12-15T21:00:00+01:00", "type": "rapport", "ref": ".arthemis/reports/dev-senior-2-1.md", "commit": "25adabc", "note": "dev-senior cycle 2 : 0 bloquant ; P3 tenu, P1 P2 tenus avec reserves, P4 P5 non tenus a HEAD (6 conditions de publication)"}
