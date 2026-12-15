@@ -52,7 +52,8 @@ références.
   conclusion de la tâche et purgé au démarrage (`src/deskgate/engine.py:818` (`def purge_control_root`)). La racine
   `control` est refusée si c'est une jonction ou un lien (lancement en `spawn_failed`, purge sans effet,
   `src/deskgate/engine.py:804` (`def _is_reparse_point`)) et la purge n'efface que des noms d'identifiant de tâche ;
-  ce dossier est aussi le dossier courant du worker (`src/deskgate/engine.py:443` (`cwd=str(control.resolve())`)) :
+  ce dossier est aussi le dossier courant du worker (`src/deskgate/engine.py:443` (`cwd=str(control.resolve())`)) et du serveur MCP stdio
+  (`src/deskgate/workers/mcp_call.py:78` (`control_dir`)) :
   aucun processus enfant (`python -c` de `multiprocessing` `spawn`, `python -m`) ne charge de code depuis le dossier
   de travail ;
   `deskgate doctor` avertit s'il est sous une racine autorisée
@@ -67,7 +68,7 @@ références.
   remplace `summary` et `data` par `{"truncated": true}`, sauf une valeur déjà réduite à un marqueur de repli, transmise
   telle quelle avec son chemin (`src/deskgate/core/payload.py:62` (`def minimal`)). `mcp.call` déporte une réponse
   > 900 000 octets dans `mcp-result.json` ; `data` vaut alors `{"truncated": true, "artifact": "mcp_result"}` et le
-  chemin est celui de l'entrée `artifacts` de ce type (`src/deskgate/workers/mcp_call.py:130` (`"artifact": "mcp_result"`)).
+  chemin est celui de l'entrée `artifacts` de ce type (`src/deskgate/workers/mcp_call.py:132` (`"artifact": "mcp_result"`)).
   `data` n'est pas masqué. `GET /jobs/{id}` porte le même `data` (`src/deskgate/jobs.py:50` (`def job_view`)).
 - Sender : une erreur propre à un rappel (corps illisible…) est un essai en échec `internal_error` de cette ligne
   (`src/deskgate/sender.py:155` (`def _record_internal_error`)) ; seules les erreurs de base comptent pour l'arrêt du
@@ -206,8 +207,9 @@ reste le plan B.
   `cancel.flag` et `job.log` restent dans le dossier de travail : leur altération ne donne au conteneur que ce que
   l'API lui donne déjà (résultat et progression de sa tâche, chemins d'artefacts revalidés, annulation).
   Le dossier courant du worker est le dossier de contrôle, jamais le dossier de travail : un plugin écrit ses
-  sorties sous `ctx.work_dir` par chemin absolu. Un serveur MCP stdio garde `cwd = work_dir` (commande fixée par
-  l'administrateur) : lancer un serveur Python avec `-P` ou `-I`.
+  sorties sous `ctx.work_dir` par chemin absolu.
+  Le serveur MCP stdio démarre lui aussi dans le dossier de contrôle privé : un serveur lancé par `python -m` ne
+  charge aucun code depuis le dossier de travail.
 
 ### Contexte passé au plugin (`ctx`)
 
