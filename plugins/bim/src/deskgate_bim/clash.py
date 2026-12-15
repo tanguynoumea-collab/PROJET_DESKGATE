@@ -205,9 +205,8 @@ class JobCache:
         readers.clear()
         if written:
             self.rec.count("geometry_cache_bytes_written", written)
-        if self.errors:
-            self.rec.count("geometry_cache_errors", self.errors)
-            self.errors = 0
+        self.rec.count("geometry_cache_errors", self.errors)
+        self.errors = 0
 
     def close_detect(self) -> None:
         """Publie les segments écrits et ferme les lecteurs ; ne lève jamais."""

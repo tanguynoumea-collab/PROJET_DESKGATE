@@ -187,6 +187,38 @@ def test_compat_v010(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     json.dumps(timings, allow_nan=False)
 
 
+def test_compat_cache_actif(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    actif = {
+        **settings,
+        "geometry_cache": True,
+        "geometry_cache_render": True,
+        "geometry_cache_dir": str(clash_env.tmp_path / "cache"),
+    }
+    row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=actif)
+    assert row.status == "succeeded", row.error_message
+    summary, data = res["summary"], res["data"]
+    assert set(summary) >= V010_SUMMARY_KEYS
+    assert set(summary) - V010_SUMMARY_KEYS == {"timings", "snapshots"}
+    assert set(data) == V010_DATA_KEYS
+    t = summary["timings"]
+    attendu = ["geometry_cache_key", *ORDRE]
+    attendu.insert(attendu.index("detect") + 1, "geometry_cache_write")
+    assert names(t) == attendu
+    c = t["counters"]
+    for cle in (
+        "geometry_cache_hits_a",
+        "geometry_cache_misses_a",
+        "geometry_cache_hits_b",
+        "geometry_cache_misses_b",
+        "geometry_cache_bytes_written",
+        "geometry_cache_errors",
+        "render_cache_hits",
+        "render_cache_misses",
+    ):
+        assert cle in c, cle
+
+
 def test_compteurs(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("mur_gaine.ifc")
     row, res = clash_env.run({**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings)
