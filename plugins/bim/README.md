@@ -183,6 +183,20 @@ ombrage quantifié en 64 niveaux) ; l'écart de 210 000 pixels de la phase 8 ven
 le z-buffer supprime. Un processus de rendu qui meurt donne des sujets sans image (« processus de rendu »),
 jamais un job en échec. Le défaut de `render_workers` vient du banc de la phase 9 : le plus petit nombre de processus à 10 % du meilleur temps, bien en deçà de l'hypothèse H5 (tous les cœurs moins un), car le gain s'arrête avant et la mémoire du Job croît avec le nombre de processus.
 
+### Mesure de la phase 9
+
+Sur quatre paires de référence (1 114, 2 742, 3 690 et 1 627 conflits, identiques à la référence), l'étape
+`images` passe de 139,8 / 315,1 / 36,8 / 188,9 s (série D, peintre) à 23,2 / 59,7 / 6,2 / 40,4 s (série E,
+z-buffer, palette, 12 processus), soit 20,8 / 21,8 / 1,7 / 24,8 ms par image, et la durée totale par paire de
+246,9 / 465,5 / 338,9 / 280,7 s à 152,0 / 234,9 / 306,9 / 147,3 s. Le contour d'image, rendu environ 4 fois plus
+rapide à octets identiques avant cette mesure, est compris dans ces chiffres. Avec 3 processus (série E2), les
+images restent identiques à l'octet mais l'étape dure environ 2 fois plus (44,3 / 113,5 / 12,0 / 69,8 s). Le défaut
+de `render_workers` est 12, bien en deçà de l'hypothèse H5 (23 processus, tous les cœurs moins un).
+Moteur : « Moteur de rendu : z-buffer retenu (3 critères tenus). » Triangles écartés avant dessin : 2,3 % à
+4,4 % selon la paire. Note honnête : l'élimination retire peu de triangles parce que la caméra est cadrée sur le
+conflit ; le gain vient du PNG en palette, du contour plus rapide et du parallélisme. Détail dans
+`docs/mesures/phase-9-vs-phase-8.md` et `docs/mesures/phase-9-banc-rendu.md`.
+
 ## Conventions BCF
 
 Un sujet par groupe de conflits (un seul conflit par défaut ; son GUID est celui du groupe), de type `Clash`,
