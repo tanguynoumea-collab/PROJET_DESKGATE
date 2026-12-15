@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: executing
-stopped_at: Completed 09-08-PLAN.md
-last_updated: "2026-12-14T23:52:16.140Z"
-last_activity: 2026-12-14
+status: verifying
+stopped_at: Completed 09-09-PLAN.md
+last_updated: "2026-12-15T00:00:36.243Z"
+last_activity: 2026-12-15
 progress:
   total_phases: 17
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 31
-  completed_plans: 30
+  completed_plans: 31
   percent: 0
 ---
 
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 Phase: 9 (Rendu rapide) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
-Last activity: 2026-12-14
+Status: Phase complete — ready for verification
+Last activity: 2026-12-15
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -147,6 +147,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 09 P06 | 30min | 2 tasks | 4 files |
 | Phase 09 P07 | 75min | 3 tasks | 6 files |
 | Phase 09 P08 | 40min | 2 tasks | 8 files |
+| Phase 09 P09 | 25min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -233,6 +234,7 @@ Recent decisions affecting current work:
 - [Phase 09]: 09-04 : après un bris de pool, tous les lots non consommés sont rejoués dans un seul nouveau pool (consommation strictement ordonnée)
 - [Phase 09]: Défaut de render_workers : 4 (plus petit nombre de processus à 10 % du meilleur temps).
 - [Phase 09]: Moteur de rendu z-buffer retenu (3 critères tenus) — règle fixe de comparer.py, docs/mesures/phase-9-vs-phase-8.md
+- [Phase 09]: Défaut render_engine = zbuffer, verrouillé par test sur le comparatif de la phase 9
 
 ### Roadmap Evolution
 
@@ -262,6 +264,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-14T23:52:16.135Z
-Stopped at: Completed 09-08-PLAN.md
+Last session: 2026-12-15T00:00:36.238Z
+Stopped at: Completed 09-09-PLAN.md
 Resume file: None

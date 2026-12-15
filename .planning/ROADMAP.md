@@ -123,7 +123,7 @@ Plans:
 - [x] 09-06-PLAN.md — Banc de rendu seul et sujets de référence, rapport du banc et règle du défaut de render_workers
 - [x] 09-07-PLAN.md — Protocole, banc (balayage 1 à 12 et références), défaut de render_workers fixé et verrouillé
 - [x] 09-08-PLAN.md — Séries E et E2, sorties comparées, comparatif et décision du moteur
-- [ ] 09-09-PLAN.md — Défaut du moteur fixé par la mesure, verrou par test, README chiffré, gate complet
+- [x] 09-09-PLAN.md — Défaut du moteur fixé par la mesure, verrou par test, README chiffré, gate complet
 
 ### Phase 10: Exécution parallèle et géométrie partagée
 **Goal:** Plusieurs jobs tournent en parallèle sans dépasser la mémoire allouée, et un même IFC n'est plus triangulé à chaque paire.
