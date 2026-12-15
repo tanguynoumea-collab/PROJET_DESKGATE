@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: Completed 10-09-PLAN.md
-last_updated: "2026-12-15T01:33:02.848Z"
+stopped_at: Completed 10-02-PLAN.md
+last_updated: "2026-12-15T01:45:28.081Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 17
   completed_phases: 4
   total_plans: 43
-  completed_plans: 35
+  completed_plans: 36
   percent: 0
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 10 (Exécution parallèle et géométrie partagée) — EXECUTING
-Plan: 5 of 12
+Plan: 6 of 12
 Status: Ready to execute
 Last activity: 2026-12-15
 
@@ -152,6 +152,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 10 P05 | 20 min | 2 tasks | 3 files |
 | Phase 10 P06 | 20min | 2 tasks | 5 files |
 | Phase 10 P09 | 25min | 2 tasks | 2 files |
+| Phase 10 P02 | 25min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -239,6 +240,7 @@ Recent decisions affecting current work:
 - [Phase 09]: Défaut de render_workers : 4 (plus petit nombre de processus à 10 % du meilleur temps).
 - [Phase 09]: Moteur de rendu z-buffer retenu (3 critères tenus) — règle fixe de comparer.py, docs/mesures/phase-9-vs-phase-8.md
 - [Phase 09]: Défaut render_engine = zbuffer, verrouillé par test sur le comparatif de la phase 9
+- [Phase 10]: 10-02 : tête de file qui ne tient pas dans le budget bloque les plus récentes (FIFO strict) ; défaut max_parallel_jobs = 1
 
 ### Roadmap Evolution
 
@@ -268,6 +270,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T01:33:02.842Z
-Stopped at: Completed 10-09-PLAN.md
+Last session: 2026-12-15T01:45:28.075Z
+Stopped at: Completed 10-02-PLAN.md
 Resume file: None
