@@ -1,0 +1,165 @@
+{
+ "comparaisons": [],
+ "contrats": [
+  {
+   "etiquette": "jeu-auteur",
+   "motif": "10 paire(s) contrôlée(s)",
+   "pairs": [
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 2742,
+     "label": "paire-01",
+     "paires": 2742,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 2742
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1627,
+     "label": "paire-02",
+     "paires": 1627,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1627
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 3690,
+     "label": "paire-03",
+     "paires": 3690,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 3690
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1114,
+     "label": "paire-04",
+     "paires": 1114,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1114
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 0,
+     "label": "paire-05",
+     "paires": 0,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": null,
+     "sujets": null
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 9,
+     "label": "paire-06",
+     "paires": 9,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 9
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1454,
+     "label": "paire-07",
+     "paires": 1454,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1454
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 9,
+     "label": "paire-08",
+     "paires": 9,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 9
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1080,
+     "label": "paire-09",
+     "paires": 1080,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1080
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1696,
+     "label": "paire-10",
+     "paires": 1696,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1696
+    }
+   ],
+   "phrase": "Contrat du pipeline (jeu-auteur) : respecté (10 paire(s) contrôlée(s)).",
+   "verdict": "respecté"
+  }
+ ],
+ "schema": 1,
+ "titre": "Contrat du pipeline : jeu de l'auteur, 3 modèles, sans sanitaire, sprinklers ni électricité ; pas les 18 paires du run du testeur"
+}
