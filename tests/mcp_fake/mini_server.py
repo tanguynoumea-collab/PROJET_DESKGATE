@@ -1,4 +1,4 @@
-"""Serveur MCP de test (D-12) : echo, add, big, sleep, erreur, spawn_orphan, env, fichiers."""
+"""Serveur MCP de test (D-12) : echo, add, big, sleep, erreur, spawn_orphan, env, fichiers, cwd."""
 
 from __future__ import annotations
 
@@ -55,6 +55,11 @@ def env(names: list[str]) -> dict[str, Any]:
         "values": {n: os.environ.get(n) for n in names},
         "deskgate": sorted(k for k in os.environ if k.upper().startswith("DESKGATE")),
     }
+
+
+@mcp.tool()
+def cwd() -> str:
+    return os.getcwd()
 
 
 @mcp.tool()

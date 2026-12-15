@@ -10,9 +10,10 @@ import deskgate_sdk.run as sdk_run
 from _support.jobs import make_config
 from deskgate import store
 from deskgate.core.config import RunnerConfig
-from deskgate.engine import Engine
+from deskgate.engine import Engine, Launcher, default_launcher
 
 MINI = Path(__file__).resolve().parents[1] / "mcp_fake" / "mini_server.py"
+MCP_FAKE = MINI.parent
 SECRET = "valeur-secrete-mcp-42"  # noqa: S105  valeur de test
 ALL_TOOLS = (
     "echo",
@@ -24,6 +25,7 @@ ALL_TOOLS = (
     "env",
     "read_file",
     "write_file",
+    "cwd",
 )
 
 
@@ -50,7 +52,9 @@ def mcp_config(
     )
 
 
-def mcp_engine(tmp_path: Path, cfg: RunnerConfig) -> tuple[Engine, Path]:
+def mcp_engine(
+    tmp_path: Path, cfg: RunnerConfig, launcher: Launcher | None = None
+) -> tuple[Engine, Path]:
     db = tmp_path / "home" / "deskgate.db"
     store.open_db(db).close()
     engine = Engine(
@@ -59,5 +63,6 @@ def mcp_engine(tmp_path: Path, cfg: RunnerConfig) -> tuple[Engine, Path]:
         worker_script=Path(sdk_run.__file__).resolve(),
         poll=0.05,
         grace=1.0,
+        launcher=launcher or default_launcher,
     )
     return engine, db
