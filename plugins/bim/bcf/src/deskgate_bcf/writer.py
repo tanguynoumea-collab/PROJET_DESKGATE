@@ -22,6 +22,7 @@ from typing import Any
 import bcf.v2.model as mdl
 from bcf.v2.bcfxml import BcfXml
 from bcf.v2.visinfo import VisualizationInfoHandler
+from bcf.xml_parser import XmlParserSerializer
 from xsdata.models.datatype import XmlDateTime
 
 
@@ -133,7 +134,10 @@ def _build(doc: dict[str, Any], target: Path, base: Path | None = None) -> None:
     version = doc["schema_version"]
     world = version >= 2
     created = XmlDateTime.from_datetime(datetime.datetime.fromisoformat(doc["created_at"]))
-    bcf = BcfXml.create_new(doc["project"])
+    # Un seul XmlContext xsdata pour tout le BCF : les métadonnées de classe ne sont plus
+    # reconstruites à chaque point de vue.
+    handler = XmlParserSerializer()
+    bcf = BcfXml.create_new(doc["project"], xml_handler=handler)
     bcf.project_info.project.project_id = str(
         uuid.uuid5(uuid.NAMESPACE_URL, "deskgate:" + doc["project"])
     )
@@ -169,6 +173,7 @@ def _build(doc: dict[str, Any], target: Path, base: Path | None = None) -> None:
             vh = VisualizationInfoHandler(
                 mdl.VisualizationInfo(guid=g, components=make(t, doc["colors"]), **cam),
                 snapshot=octets,
+                xml_handler=handler,
             )
             if not world:
                 th.add_visinfo_handler(vh)
