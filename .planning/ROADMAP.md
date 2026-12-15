@@ -158,14 +158,14 @@ Plans:
   2. Sur le jeu CVC d'exécution d'environ 25 000 éléments, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s.
   3. Un rapport comparatif par étape, mesure de référence (avant optimisation) contre mesure finale sur ce même jeu, est consigné dans le dépôt.
   4. `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, tout changement documenté.
-**Plans:** 4/7 plans executed
+**Plans:** 5/7 plans executed
 
 Plans:
 - [x] 11-01-PLAN.md — Règles fixes de comparer.py avant toute mesure : --echelle (PERF-05), --preuve (PERF-06), --final (bilan MES-03)
 - [x] 11-02-PLAN.md — sorties.py : contenu du BCF comparé par entrée et contrôle --contrat du pipeline
 - [x] 11-03-PLAN.md — deskgate-bcf : gestionnaire XML partagé, empreinte de contenu figée avant le correctif
 - [x] 11-04-PLAN.md — Compteur titles_spatial_s, compatibilité v0.1.0 imbriquée, contrat consommateur, section Compatibilité
-- [ ] 11-05-PLAN.md — campagne.py inventaire --source --toutes-paires (outillage des 18 paires)
+- [x] 11-05-PLAN.md — campagne.py inventaire --source --toutes-paires (outillage des 18 paires)
 - [ ] 11-06-PLAN.md — Mesure finale sur les 4 paires (H2, H0, banc BCF), sorties, bilan contre la référence
 - [ ] 11-07-PLAN.md — Preuve sur les 18 paires du run terrain (bloquant B3 : fichiers du testeur)
 
@@ -189,7 +189,7 @@ Plans:
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
 | 10. Exécution parallèle et géométrie partagée | 12/12 | Complete    | 2026-12-15 |
-| 11. Chaîne à l'échelle et preuve sur jeu de référence | 4/7 | In Progress|  |
+| 11. Chaîne à l'échelle et preuve sur jeu de référence | 5/7 | In Progress|  |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
 ## Backlog
