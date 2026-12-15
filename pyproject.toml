@@ -25,7 +25,8 @@ default-groups = ["dev"]
 members = ["plugins/bim", "plugins/bim/bcf"]
 
 [dependency-groups]
-dev = ["pytest>=9.1,<10", "pytest-timeout>=2.4", "psutil>=7.2", "ruff>=0.17,<0.18", "pyright>=1.1.414"]
+# numpy, pillow : tests de modules purs du plugin BIM (importlib) et scripts/bench/sorties.py ; jamais deskgate-bim ici
+dev = ["pytest>=9.1,<10", "pytest-timeout>=2.4", "psutil>=7.2", "ruff>=0.17,<0.18", "pyright>=1.1.414", "numpy>=2.4,<3", "pillow==13.0.0"]
 
 [tool.ruff]
 line-length = 100
