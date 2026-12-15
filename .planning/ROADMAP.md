@@ -158,7 +158,16 @@ Plans:
   2. Sur le jeu CVC d'exécution d'environ 25 000 éléments, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s.
   3. Un rapport comparatif par étape, mesure de référence (avant optimisation) contre mesure finale sur ce même jeu, est consigné dans le dépôt.
   4. `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, tout changement documenté.
-**Plans:** TBD
+**Plans:** 7 plans
+
+Plans:
+- [ ] 11-01-PLAN.md — Règles fixes de comparer.py avant toute mesure : --echelle (PERF-05), --preuve (PERF-06), --final (bilan MES-03)
+- [ ] 11-02-PLAN.md — sorties.py : contenu du BCF comparé par entrée et contrôle --contrat du pipeline
+- [ ] 11-03-PLAN.md — deskgate-bcf : gestionnaire XML partagé, empreinte de contenu figée avant le correctif
+- [ ] 11-04-PLAN.md — Compteur titles_spatial_s, compatibilité v0.1.0 imbriquée, contrat consommateur, section Compatibilité
+- [ ] 11-05-PLAN.md — campagne.py inventaire --source --toutes-paires (outillage des 18 paires)
+- [ ] 11-06-PLAN.md — Mesure finale sur les 4 paires (H2, H0, banc BCF), sorties, bilan contre la référence
+- [ ] 11-07-PLAN.md — Preuve sur les 18 paires du run terrain (bloquant B3 : fichiers du testeur)
 
 ### Phase 12: Gate, audits et publication 0.2.0
 **Goal:** Le cycle est vérifié, audité et publié en version 0.2.0, avec retour arrière prévu et vérification sur la machine cible.
