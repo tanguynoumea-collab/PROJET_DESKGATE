@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import itertools
+import json
 import math
 import random
 import sys
@@ -87,6 +88,38 @@ def test_prepare_independant_de_l_ordre_et_de_l_orientation():
             assert keys == sorted(keys)
             ref = ref or out
             assert out == ref
+
+
+def _inverses() -> list[dict]:
+    x = dict(clash("X1", "Y1"), p1=[0.0, 0.0, 0.0], p2=[0.0, 0.0, 0.2], distance=0.010)
+    y = dict(clash("Y1", "X1"), p1=[1.0, 1.0, 1.0], p2=[2.0, 2.0, 2.0], distance=0.012)
+    return [x, y]
+
+
+def test_prepare_canonique_doublons_inverses():
+    raw = _inverses()
+    sel = {"X1", "Y1"}
+    out = g.prepare(raw, sel, sel)
+    assert len(out) == 1
+    assert out == g.prepare(list(reversed(raw)), sel, sel)
+
+
+def test_prepare_canonique_minimum():
+    sel = {"X1", "Y1"}
+    cands = []
+    for raw in _inverses():
+        cands.append(g.prepare([raw], sel, sel)[0])
+    kept = g.prepare(_inverses(), sel, sel)[0]
+    dump = [json.dumps(c, sort_keys=True, ensure_ascii=False) for c in cands]
+    assert json.dumps(kept, sort_keys=True, ensure_ascii=False) == min(dump)
+
+
+def test_prepare_canonique_permutations():
+    base = [clash("A1", "B1", 1.0), clash("A2", "B2", 2.0), *_inverses()]
+    sel = {"A1", "A2", "X1", "Y1", "B1", "B2"}
+    ref = g.prepare(base, sel, sel)
+    for perm in itertools.permutations(base):
+        assert g.prepare(list(perm), sel, sel) == ref
 
 
 @pytest.mark.parametrize(("radius", "attendu"), [(0, 5), (1.0, 5), (10.0, 1)])

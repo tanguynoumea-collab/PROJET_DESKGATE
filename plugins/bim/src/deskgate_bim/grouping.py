@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import itertools
+import json
 import math
 import uuid
 from collections.abc import Iterable
@@ -39,10 +40,18 @@ def sort_key(c: dict[str, Any]) -> tuple[str, str]:
     return (c["a_global_id"], c["b_global_id"])
 
 
+def _canon(c: dict[str, Any]) -> str:
+    return json.dumps(c, sort_keys=True, ensure_ascii=False)
+
+
 def prepare(
     clashes: Iterable[dict[str, Any]], sel_a: set[str], sel_b: set[str]
 ) -> list[dict[str, Any]]:
-    """Copie, filtre a == b, dédoublonne, normalise, arrondit et trie de façon déterministe."""
+    """Copie, filtre a == b, normalise, arrondit, dédoublonne de façon canonique et trie.
+
+    Entre deux doublons inverses d'une paire, le plus petit selon `_canon` est gardé : le résultat
+    ne dépend pas de l'ordre brut des conflits.
+    """
     out: dict[frozenset[str], dict[str, Any]] = {}
     for raw in clashes:
         if raw["a_global_id"] == raw["b_global_id"]:
@@ -50,13 +59,13 @@ def prepare(
         c = dict(raw)
         c["p1"], c["p2"] = list(c["p1"]), list(c["p2"])
         key = frozenset((c["a_global_id"], c["b_global_id"]))
-        if key in out:
-            continue
         normalise(c, sel_a, sel_b)
         c["distance"] = round(float(c["distance"]), 6)
         c["p1"] = [round(float(x), 6) for x in c["p1"]]
         c["p2"] = [round(float(x), 6) for x in c["p2"]]
-        out[key] = c
+        prev = out.get(key)
+        if prev is None or _canon(c) < _canon(prev):
+            out[key] = c
     return sorted(out.values(), key=sort_key)
 
 
