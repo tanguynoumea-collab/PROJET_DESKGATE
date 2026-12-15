@@ -1,6 +1,10 @@
 """Contrat de fichiers runner <-> worker (input.json, events.jsonl, result.json).
 
 Les fichiers sont le transport (D-09). Le SDK côté plugin duplique ``CONTRACT`` en littéral.
+
+Champs facultatifs de ``WorkerInput`` ajoutés en 12.1 (protocole 1 inchangé) : ``control_dir`` est
+le dossier privé de la tâche, hors du partage, effacé en fin de tâche ; ``deadline_unix`` est
+l'échéance de la tâche en secondes Unix (UTC), calculée avant le lancement.
 """
 
 from __future__ import annotations
@@ -30,6 +34,8 @@ class WorkerInput(_Strict):
     work_dir: str
     sys_path: list[str]
     settings: dict[str, Any] = Field(default_factory=dict)
+    control_dir: str | None = None
+    deadline_unix: float | None = None
 
 
 class ProgressEvent(_Strict):

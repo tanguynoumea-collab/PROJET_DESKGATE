@@ -1,7 +1,7 @@
 """Worker Deskgate : exécuté par chemin, bibliothèque standard seule (D-09).
 
-Lancé par ``<python du plugin> <chemin>/run.py --input <work_dir>/input.json``. Le contrat de
-fichiers est dupliqué en littéral : ce module ne doit rien importer du cœur.
+Lancé par ``<python du plugin> <chemin>/run.py --input <dossier de contrôle>/input.json``.
+Le contrat de fichiers est dupliqué en littéral : ce module ne doit rien importer du cœur.
 """
 
 from __future__ import annotations
@@ -27,6 +27,8 @@ CONTRACT: dict[str, Any] = {
     },
     "input_keys": [
         "capability",
+        "control_dir",
+        "deadline_unix",
         "entry",
         "job_id",
         "params",
@@ -71,6 +73,11 @@ class Ctx:
         self.work_dir: str = inp["work_dir"]
         self.params: dict[str, Any] = inp["params"]
         self.settings: dict[str, Any] = inp.get("settings") or {}
+        self.control_dir: str = inp.get("control_dir") or inp["work_dir"]
+        raw = inp.get("deadline_unix")
+        self.deadline: float | None = (
+            float(raw) if isinstance(raw, int | float) and not isinstance(raw, bool) else None
+        )
         self.artifacts: list[dict[str, str]] = []
         self._events = open(  # noqa: SIM115  fermé à la fin du processus
             os.path.join(self.work_dir, "events.jsonl"), "ab", buffering=0

@@ -135,3 +135,13 @@ def hog(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
             os._exit(3221225477)
         raise
     return {"summary": {"mb": len(blocks)}}
+
+
+def ctx_echo(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
+    return {
+        "summary": {
+            "work_dir": ctx.work_dir,
+            "control_dir": ctx.control_dir,
+            "deadline": ctx.deadline,
+        }
+    }

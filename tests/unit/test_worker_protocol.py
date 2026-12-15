@@ -154,3 +154,31 @@ def test_entier_enorme_accepte() -> None:
 )
 def test_event_non_fini_refuse(line: bytes) -> None:
     assert parse_event(line) is None
+
+
+def test_entree_champs_ajoutes_facultatifs() -> None:
+    base = {
+        "protocol": 1,
+        "job_id": "a1b2c3d4e5f6",
+        "capability": "demo",
+        "entry": "m:f",
+        "params": {},
+        "work_dir": "C:/w",
+        "sys_path": [],
+    }
+    sans = WorkerInput.model_validate(base)
+    assert sans.control_dir is None
+    assert sans.deadline_unix is None
+    avec = WorkerInput.model_validate({**base, "control_dir": "C:/x", "deadline_unix": 1.5e9})
+    assert avec.control_dir == "C:/x"
+    assert avec.deadline_unix == 1.5e9
+    assert "control_dir" in CONTRACT["input_keys"]
+    assert "deadline_unix" in CONTRACT["input_keys"]
+    assert CONTRACT["input_keys"] == sorted(CONTRACT["input_keys"])
+    assert sorted(CONTRACT["files"].values()) == [
+        "cancel.flag",
+        "events.jsonl",
+        "input.json",
+        "job.log",
+        "result.json",
+    ]

@@ -159,3 +159,67 @@ def test_aucune_variable_deskgate_vue_par_le_plugin(tmp_path: Path, monkeypatch)
     assert isinstance(res, ResultOk)
     assert res.summary["deskgate_env"] == []
     assert res.summary["pythonutf8"] == "1"
+
+
+def _lancer_controle(tmp_path: Path, extra: dict[str, Any]) -> tuple[Path, Path, Any, Any]:
+    work = tmp_path / "travail"
+    ctrl = tmp_path / "controle"
+    work.mkdir()
+    ctrl.mkdir()
+    (ctrl / "input.json").write_text(
+        json.dumps(
+            {
+                "protocol": 1,
+                "job_id": "a1b2c3d4e5f6",
+                "capability": "demo",
+                "entry": "deskgate_fakes:ctx_echo",
+                "params": {},
+                "work_dir": str(work),
+                "sys_path": [str(FAKES)],
+                **extra,
+            }
+        ),
+        encoding="utf-8",
+    )
+    job = create_job()
+    p = spawn_in_job(
+        job,
+        [sys.executable, "-X", "utf8", str(RUN_PY), "--input", str(ctrl / "input.json")],
+        cwd=str(work),
+        log_path=str(work / "job.log"),
+        env=build_env(os.environ),
+    )
+    return work, ctrl, job, p
+
+
+def test_entree_hors_du_dossier_de_travail(tmp_path: Path) -> None:
+    work, ctrl, job, p = _lancer_controle(
+        tmp_path, {"control_dir": str(tmp_path / "controle"), "deadline_unix": 1700000000.5}
+    )
+    try:
+        assert p.wait(30) == 0
+    finally:
+        job.terminate()
+        job.close()
+    res = _resultat(work)
+    assert isinstance(res, ResultOk)
+    assert res.summary == {
+        "work_dir": str(work),
+        "control_dir": str(ctrl),
+        "deadline": 1700000000.5,
+    }
+    assert (work / "events.jsonl").exists()
+    assert [x.name for x in ctrl.iterdir()] == ["input.json"]
+
+
+def test_entree_sans_champs_ajoutes(tmp_path: Path) -> None:
+    work, _ctrl, job, p = _lancer_controle(tmp_path, {})
+    try:
+        assert p.wait(30) == 0
+    finally:
+        job.terminate()
+        job.close()
+    res = _resultat(work)
+    assert isinstance(res, ResultOk)
+    assert res.summary["control_dir"] == res.summary["work_dir"]
+    assert res.summary["deadline"] is None
