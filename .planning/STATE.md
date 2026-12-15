@@ -273,6 +273,7 @@ Recent decisions affecting current work:
 - Milestone v0.2 : phases 6 à 12, ordre fixé par l'auteur (mesure d'abord, filet de sécurité BCF/garde-fous, triangulation unique, rendu rapide, preuve à l'échelle, parallélisme en dernier) ; révisé après le conseil d'approche (llm-council-2) : 7 garde-fous et libération mémoire, 8 magasin de maillages, 9 rendu, 10 parallélisme, 11 preuve à l'échelle, 12 clôture
 
 - Phase 05.1 inserted after Phase 5: BCF exploitable dans BIMcollab et nommage des sujets (URGENT)
+- Phase 12.1 inserted after Phase 12: Corrections d'audit du cycle 2 : fichiers de contrôle hors du partage, images jamais fatales, anonymisation (URGENT)
 - Phase 05.2 inserted after Phase 5: corrections audit council 1 : reprise du runner, chemins MCP, installation MSIX (URGENT)
 - Phase 05.3 inserted after Phase 5: corrections audit council 1 passe 2 : superviseur, refus MSIX de task install, messages et test doctor (URGENT)
 - Phase 05.4 inserted after Phase 5: corrections audit senior 1 : contrat data exposé (DS-ARCH-1), sender isolé par rappel (DS-ARCH-2), NaN/Infinity refusés (DS-ARCH-3), rétention de data (DS-SCAL-1), ARCHITECTURE.md livré/cible (DS-MAINT-1) (URGENT)
