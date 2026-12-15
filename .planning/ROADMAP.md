@@ -36,7 +36,7 @@ reportés attendent dans le backlog ci-dessous.
 - [x] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire (completed 2026-12-14)
 - [x] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap (completed 2026-12-14)
 - [x] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible (completed 2026-12-15)
-- [ ] **Phase 10: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée
+- [x] **Phase 10: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée (completed 2026-12-15)
 - [ ] **Phase 11: Chaîne à l'échelle et preuve sur jeu de référence** - Titres, références et BCF tiennent des milliers de sujets ; rapport comparatif avant/après sur le jeu CVC lourd
 - [ ] **Phase 12: Gate, audits et publication 0.2.0** - Gate vert, council et dev-senior, version 0.2.0 publiée et vérifiée sur la machine cible
 
@@ -133,7 +133,7 @@ Plans:
   1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
   2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
   3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
-**Plans:** 11/12 plans executed
+**Plans:** 12/12 plans complete
 
 Plans:
 - [x] 10-01-PLAN.md — Table [execution] validée au chargement (memory_mb obligatoire si N > 1), admission pure, exemple commenté
@@ -147,7 +147,7 @@ Plans:
 - [x] 10-09-PLAN.md — Règle fixe EXE-02 dans comparer.py (--cache), deux verdicts, avant la mesure
 - [x] 10-10-PLAN.md — Banc parallele.py (vrai runner isolé) et règle fixe EXE-01, avant la mesure
 - [x] 10-11-PLAN.md — Séries F, G, G2, sorties comparées, comparatif et décision du cache par usage
-- [ ] 10-12-PLAN.md — Défauts du cache fixés, scénarios P1/P2/P4, recommandation du nombre de tâches verrouillée, gate complet
+- [x] 10-12-PLAN.md — Défauts du cache fixés, scénarios P1/P2/P4, recommandation du nombre de tâches verrouillée, gate complet
 
 ### Phase 11: Chaîne à l'échelle et preuve sur jeu de référence
 **Goal:** Sur le jeu lourd réel, toute la chaîne de post-traitement tient l'échelle, y compris avec des jobs en parallèle, et le gain est prouvé par un rapport comparatif avant/après sans casser n8n.
@@ -179,7 +179,7 @@ Plans:
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
-| 10. Exécution parallèle et géométrie partagée | 11/12 | In Progress|  |
+| 10. Exécution parallèle et géométrie partagée | 12/12 | Complete   | 2026-12-15 |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 

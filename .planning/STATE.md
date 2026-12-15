@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: executing
-stopped_at: Completed 10-11-PLAN.md
-last_updated: "2026-12-15T03:28:00.098Z"
+status: verifying
+stopped_at: Completed 10-12-PLAN.md
+last_updated: "2026-12-15T04:13:31.274Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 17
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 43
-  completed_plans: 42
+  completed_plans: 43
   percent: 0
 ---
 
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 Phase: 10 (Exécution parallèle et géométrie partagée) — EXECUTING
 Plan: 12 of 12
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-15
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
@@ -159,6 +159,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 10 P08 | 45 min | 2 tasks | 6 files |
 | Phase 10 P04 | 25min | 2 tasks | 7 files |
 | Phase 10 P11 | 35min | 3 tasks | 11 files |
+| Phase 10 P12 | 2h | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -251,6 +252,7 @@ Recent decisions affecting current work:
 - [Phase 10]: 10-03 : part de cœurs statique DESKGATE_CPU_SHARE ; doctor avertit si memory_budget_mb dépasse la RAM
 - [Phase 10]: Cache de géométrie, usage détection écarté (critère 3, règle fixe de comparer.py, docs/mesures/phase-10-vs-phase-9.md)
 - [Phase 10]: Cache de géométrie, usage rendu écarté (critère 3, règle fixe de comparer.py, docs/mesures/phase-10-vs-phase-9.md)
+- [Phase 10]: Nombre de tâches en parallèle recommandé : 1 (makespan 885 s contre 885 s pour N = 1). — règle fixe de parallele.py; H4 clos, défaut du code 1
 
 ### Roadmap Evolution
 
@@ -280,6 +282,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T03:28:00.092Z
-Stopped at: Completed 10-11-PLAN.md
+Last session: 2026-12-15T04:13:31.268Z
+Stopped at: Completed 10-12-PLAN.md
 Resume file: None
