@@ -82,3 +82,21 @@ def test_annulation_tache_en_file(real_engine: Env) -> None:
     _demander_annulation(db, premiere)
     run_until_terminal(engine, db, premiere, timeout=10)
     assert not Path(get(db, seconde).work_dir).exists()
+
+
+def test_annulation_parallele(real_engine_parallele: Env) -> None:
+    engine, db, cfg = real_engine_parallele
+    a = submit(db, cfg, "demo.sleep", {"n": 30})
+    b = submit(db, cfg, "demo.sleep", {"n": 4})
+    limite = time.monotonic() + 15
+    while time.monotonic() < limite and len(engine.running_job_ids) < 2:
+        engine.tick()
+        time.sleep(0.05)
+    assert set(engine.running_job_ids) == {a, b}
+    _demander_annulation(db, a)
+    row_a = run_until_terminal(engine, db, a, timeout=10)
+    assert row_a.status == "cancelled"
+    assert get(db, b).status == "running"
+    row_b = run_until_terminal(engine, db, b, timeout=20)
+    assert row_b.status == "succeeded", row_b.error_message
+    assert not (Path(row_b.work_dir) / "cancel.flag").exists()

@@ -12,6 +12,7 @@ import pytest
 import deskgate_sdk.run as sdk_run
 from _support.jobs import get, make_config, run_until_terminal, submit
 from deskgate import store
+from deskgate.core.config import RunnerConfig
 from deskgate.core.env import build_env
 from deskgate.engine import Engine
 from deskgate.jobobject import create_job, spawn_in_job
@@ -83,3 +84,13 @@ def test_peak_memory_du_job_reel(tmp_path: Path) -> None:
     finally:
         job.terminate()
         job.close()
+
+
+def test_memory_limit_parallele(real_engine_parallele: tuple[Engine, Path, RunnerConfig]) -> None:
+    engine, db, cfg = real_engine_parallele
+    a = submit(db, cfg, "demo.hog", {})
+    b = submit(db, cfg, "demo.sleep", {"n": 3})
+    row_a = run_until_terminal(engine, db, a, timeout=50)
+    row_b = run_until_terminal(engine, db, b, timeout=30)
+    assert (row_a.status, row_a.error_code) == ("failed", "memory_limit")
+    assert row_b.status == "succeeded", row_b.error_message

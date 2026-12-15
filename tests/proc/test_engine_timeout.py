@@ -74,3 +74,24 @@ def test_plugin_hors_processus_du_runner(real_engine: Env) -> None:
     engine.stop()
     assert wait_dead(plugin, 5)
     assert wait_dead(orphan, 5)
+
+
+def test_delai_tue_l_arbre_parallele(real_engine_parallele: Env) -> None:
+    engine, db, cfg = real_engine_parallele
+    a = submit(db, cfg, "demo.spawn_orphan", {"sleep": 60}, timeout_s=2)
+    b = submit(db, cfg, "demo.sleep", {"n": 4}, timeout_s=30)
+    deux_ensemble = False
+    limite = time.monotonic() + 40
+    while time.monotonic() < limite:
+        engine.tick()
+        deux_ensemble = deux_ensemble or len(engine.running_job_ids) == 2
+        if all(get(db, j).status not in ("queued", "running") for j in (a, b)):
+            break
+        time.sleep(0.05)
+    assert deux_ensemble
+    row_a, row_b = get(db, a), get(db, b)
+    assert (row_a.status, row_a.error_code) == ("timeout", "timeout")
+    assert row_b.status == "succeeded", row_b.error_message
+    work = Path(row_a.work_dir)
+    assert wait_dead(_pid(work, "orphan.pid"), 5)
+    assert wait_dead(_pid(work, "plugin.pid"), 5)
