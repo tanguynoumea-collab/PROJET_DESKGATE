@@ -169,9 +169,11 @@ préparation ou de rendu, manque de mémoire compris » : aucune erreur d'image 
 
 Les objets en conflit sont triangulés une seule fois, puis écrits dans le dossier `meshes/` de la tâche
 (format `docs/contrats/deskgate-meshes-v1.md`). Le magasin n'est jamais un artefact : il est effacé en fin
-de job, sauf avec `keep_meshes`. Le mode `child` laisse aussi des fichiers de travail `detect-*.json` (non
-déclarés). Le rendu par lots écrit aussi `render-subjects.json` (fichier de travail non déclaré, effacé en
-fin d'étape). Depuis 12.1, `input.json` vit dans le dossier de contrôle privé du runner : passer `--input <fichier>` à `replay_post.py` et `render_bench.py` pour une tâche du runner ; les séries de `run_in_job.py` gardent `work/input.json`.
+de job, sauf avec `keep_meshes`. Les fichiers de dialogue du mode `child` (`detect-*.json`) et
+`render-subjects.json` sont écrits dans le dossier de contrôle privé de la tâche (`ctx.control_dir`, hors du
+partage), effacé par le runner à la fin de la tâche ; avec un runner qui ne fournit pas ce dossier (v0.1.0), ils
+restent dans le dossier de la tâche. Le document de sujets est validé avant le rendu ; un PNG n'est écrit ou
+supprimé que dans `snapshots/`. Depuis 12.1, `input.json` vit dans le dossier de contrôle privé du runner : passer `--input <fichier>` à `replay_post.py` et `render_bench.py` pour une tâche du runner ; les séries de `run_in_job.py` gardent `work/input.json`.
 
 ## Cache de géométrie
 
@@ -275,7 +277,8 @@ ajoutés ; les changements de comportement sont listés ici.
 | `data`, `clashes.json` | doublon inverse d'une paire : la paire conservée est la plus petite selon le JSON trié | comportement |
 | `data`, `clashes.json` | sans `group_radius`, un groupe par conflit (v0.1.0 : 2,0), donc plus de groupes | comportement |
 | artefacts | `snapshots-skipped.json` (`kind: snapshots_skipped`), seulement si des sujets n'ont pas d'image | ajout |
-| dossier de la tâche | `stages.jsonl` et `detect-*.json`, non déclarés comme artefacts | ajout interne |
+| dossier de la tâche | `stages.jsonl`, non déclaré comme artefact | ajout interne |
+| dossier de contrôle | `detect-*.json` et `render-subjects.json` déplacés hors du partage (`ctx.control_dir`) | interne |
 | BCF | un seul point de vue par sujet (`viewpoint.bcfv`, `snapshot.png`), contrat `bcf-write-v3` | changement voulu |
 | paramètres | `max_snapshots` et `snapshot_budget_s` ajoutés ; `context_radius` et `max_context` acceptés et ignorés avec `params_obsolete` | ajout et obsolescence |
 | réglages de capacité | `detection_process`, `keep_meshes`, `render_engine`, `render_workers`, `png_mode`, `geometry_cache*`, `timings_sampler_hz` ajoutés | ajout |

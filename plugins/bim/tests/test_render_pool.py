@@ -35,6 +35,16 @@ def test_octets_selon_workers(probe: dict[str, Any]) -> None:
     assert probe["batches_pool"] >= 2
 
 
+def test_sujets_dans_le_dossier_prive(probe: dict[str, Any]) -> None:
+    assert probe["sujets_repli"] is True
+    assert probe["sujets_prive"] is True
+    assert probe["octets_avec_controle"] is True
+    assert probe["sujets_pendant"]["appels"] > 0
+    assert probe["sujets_pendant"]["dans_prive"] is True
+    assert probe["sujets_pendant"]["dans_images_parent"] is False
+    assert probe["sujets_apres"] == {"parent": False, "prive": False}
+
+
 def test_deux_executions_pool(probe: dict[str, Any]) -> None:
     assert probe["deux_executions"] is True
 

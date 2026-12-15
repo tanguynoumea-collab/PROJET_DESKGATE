@@ -9,6 +9,7 @@ import hashlib
 import json
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -27,12 +28,18 @@ BASE = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=np.float64)
 COLORS = {"a": "FFE53935", "b": "FF1E88E5"}
 SIZE = (320, 180)
 N = 14
+SUBJECTS = renderpool.SUBJECTS_FILE
 
 
 def box(x: float, y: float, z: float, sx: float, sy: float, sz: float) -> tuple[Any, Any]:
     low = np.column_stack([BASE * [sx, sy] + [x, y], np.full(4, z)])
     high = np.column_stack([BASE * [sx, sy] + [x, y], np.full(4, z + sz)])
     return np.vstack([low, high]), FACES
+
+
+def subject(i: int) -> str:
+    """GUID de sujet au format UUID, déterministe (le rendu refuse tout autre nom de PNG)."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"deskgate-test/T{i:02d}"))
 
 
 def guid(kind: str, i: int) -> str:
@@ -48,7 +55,7 @@ def build(root: Path) -> tuple[list[str], dict[str, dict[str, Any]], Path]:
         x = i * 10.0
         writer.add(guid("A", i), *box(x, 0, 0, 1 + 0.1 * i, 1, 1))
         writer.add(guid("B", i), *box(x + 0.5, 0.3, 0.2, 1, 0.5, 0.6 + 0.02 * i))
-        name = f"T{i:02d}"
+        name = subject(i)
         topics[name] = {
             "guid": name,
             "guids_a": [guid("A", i)],
@@ -56,7 +63,7 @@ def build(root: Path) -> tuple[list[str], dict[str, dict[str, Any]], Path]:
             "camera": camera_pose([x + 0.75, 0.5, 0.5], 1.5),
         }
     writer.close()
-    return [f"T{i:02d}" for i in range(N)], topics, store_dir
+    return [subject(i) for i in range(N)], topics, store_dir
 
 
 def files(snaps: Path) -> dict[str, str]:
@@ -153,6 +160,26 @@ def main() -> None:
             fault="memory_in_worker",
         )  # fmt: skip
 
+        # Sujets du pool dans le dossier privé : repli, octets, présence pendant le rendu.
+        ctrl = root / "controle"
+        ctrl.mkdir()
+        vus: list[tuple[bool, bool]] = []
+
+        def noter(_i: int, _n: int) -> None:
+            vus.append(
+                (
+                    (root / "prive" / SUBJECTS).exists(),
+                    (ctrl / SUBJECTS).exists(),
+                )
+            )
+
+        prive, pr_dir = run_case(
+            root, "prive", order, topics, store_dir, workers=3, meshes=store,
+            control_dir=ctrl, progress=noter,
+        )  # fmt: skip
+        f_prive = files(pr_dir)
+        pr_parent = pr_dir.parent
+
         vide = root / "vide"
         vide.mkdir()
         sans, _ = run_case(root, "sans", order, topics, vide, workers=3, meshes={})
@@ -177,6 +204,21 @@ def main() -> None:
                     "workers_serie": serie.workers,
                     "workers_pool": pool.workers,
                     "batches_pool": pool.batches,
+                    "sujets_repli": renderpool.subjects_path(p_dir, None)
+                    == p_dir.parent / SUBJECTS,
+                    "sujets_prive": renderpool.subjects_path(p_dir, ctrl) == ctrl / SUBJECTS,
+                    "octets_avec_controle": prive.workers == 3
+                    and bool(f_prive)
+                    and f_prive == f_pool,
+                    "sujets_pendant": {
+                        "appels": len(vus),
+                        "dans_images_parent": any(a for a, _ in vus),
+                        "dans_prive": any(b for _, b in vus),
+                    },
+                    "sujets_apres": {
+                        "parent": (pr_parent / SUBJECTS).exists(),
+                        "prive": (ctrl / SUBJECTS).exists(),
+                    },
                     "deux_executions": bool(f_pool) and f_pool == f_pool2 and pool2.workers == 3,
                     "petit_job": {
                         "workers": petit.workers,

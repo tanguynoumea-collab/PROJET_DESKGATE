@@ -32,7 +32,7 @@ def test_vue_objets_rouge_et_bleu(probe: dict[str, Any]) -> None:
 
 
 def test_render_topic_un_png(probe: dict[str, Any]) -> None:
-    assert probe["topic_rel"] == "snaps/T1.png"
+    assert probe["topic_rel"] == f"snaps/{probe['topic_guid']}.png"
     assert probe["topic_same_bytes"] is True
 
 

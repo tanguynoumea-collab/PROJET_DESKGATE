@@ -27,7 +27,7 @@ from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
 from . import bcfjob, geomcache, meshstore, render, renderpool, snapshots, triangulate
-from .bcfdoc import build_doc
+from .bcfdoc import build_doc, check_document
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
 from .naming import DEFAULT_TEMPLATE, incomplete_message, missing_message
@@ -694,7 +694,7 @@ def render_phase(
                     got.failed[g] = f"magasin : {type(exc).__name__}"
                 ready = []
         size = tuple(ctx.settings.get("snapshot_size", (800, 450)))
-        out_dir = Path(ctx.work_dir) / "snapshots"
+        out_dir = snapshots.safe_out_dir(ctx.work_dir)
         conf = read_settings(ctx.settings)
         with rec.stage("images"):
             res = renderpool.render_subjects(
@@ -712,6 +712,7 @@ def render_phase(
                 stats=rec,
                 progress=lambda i, n: progress(93 + 2.9 * i / max(n, 1), "rendu des images"),
                 fault=conf["render_test_fault"],
+                control_dir=control_dir_of(ctx),
             )
         out = res.outcome
         rec.count("images_workers", res.workers)
@@ -1424,6 +1425,13 @@ def _run_child(
             _skip_bcf_no_clash(warnings, details, ctx)
         else:
             doc = json.loads((private / DETECT_FILES["doc"]).read_text(encoding="utf-8"))
+            # Le mode inline ne relit aucun document du disque : validation propre au mode child.
+            try:
+                check_document(doc)
+            except ValueError as exc:
+                raise ClashError(
+                    "detection_failed", f"Document de sujets invalide : {exc}"
+                ) from None
             counts = dict.fromkeys(SNAPSHOT_KEYS, 0)
             if p.snapshots:
                 counts = _child_snapshots(

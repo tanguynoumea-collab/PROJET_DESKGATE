@@ -18,6 +18,7 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,14 @@ SUBJECTS_FILE = "render-subjects.json"
 
 
 CPU_SHARE_VAR = "DESKGATE_CPU_SHARE"
+
+
+def subjects_path(
+    out_dir: str | os.PathLike[str], control_dir: str | os.PathLike[str] | None = None
+) -> Path:
+    """Fichier des sujets lu par les processus de rendu : dossier privé, sinon parent des images."""
+    base = Path(control_dir) if control_dir is not None else Path(out_dir).parent
+    return base / SUBJECTS_FILE
 
 
 def cpu_share(environ: Mapping[str, str] | None = None) -> int | None:
@@ -200,6 +209,7 @@ def render_subjects(
     fault: str | None = None,
     clock: Callable[[], float] = time.monotonic,
     cpu_count: int | None = None,
+    control_dir: str | os.PathLike[str] | None = None,
 ) -> RenderResult:
     """Rend les sujets dans l'ordre de priorité ; mêmes garde-fous que `snapshots.render_all`."""
     out_path = Path(out_dir)
@@ -242,6 +252,7 @@ def render_subjects(
         progress=progress,
         fault=fault,
         clock=clock,
+        control_dir=control_dir,
     )
 
 
@@ -271,9 +282,10 @@ def _pooled(
     progress: Callable[[int, int], None] | None,
     fault: str | None,
     clock: Callable[[], float],
+    control_dir: str | os.PathLike[str] | None = None,
 ) -> RenderResult:
     lots = make_batches(order, batch_size(len(order), n0))
-    subjects_path = out_dir.parent / SUBJECTS_FILE
+    subjects_file = subjects_path(out_dir, control_dir)
     doc = {
         "schema": 1,
         "colors": dict(colors),
@@ -292,8 +304,8 @@ def _pooled(
     consecutive = 0  # MemoryError consécutives
     pool_broken = 0
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    subjects_path.write_text(json.dumps(doc, allow_nan=False), encoding="utf-8")
+    subjects_file.parent.mkdir(parents=True, exist_ok=True)
+    subjects_file.write_text(json.dumps(doc, allow_nan=False), encoding="utf-8")
 
     def consume(lot: list[str], res: Mapping[str, Any]) -> bool:
         """Intègre un lot dans l'ordre ; True si le disjoncteur se déclenche."""
@@ -338,7 +350,7 @@ def _pooled(
                 max_workers=n,
                 mp_context=multiprocessing.get_context("spawn"),
                 initializer=_init,
-                initargs=(str(store_dir), str(subjects_path), str(out_dir)),
+                initargs=(str(store_dir), str(subjects_file), str(out_dir)),
                 max_tasks_per_child=MAX_TASKS_PER_CHILD,
             )
             queue = deque(todo)
@@ -409,7 +421,8 @@ def _pooled(
                 todo = []
         if tripped:
             for g in order[consumed:]:
-                (out_dir / f"{g}.png").unlink(missing_ok=True)
+                with suppress(snapshots.UnsafeSnapshotPath):
+                    snapshots.png_path(out_dir, g).unlink(missing_ok=True)
     finally:
-        subjects_path.unlink(missing_ok=True)
+        subjects_file.unlink(missing_ok=True)
     return RenderResult(out, n0, len(lots), pool_broken)

@@ -168,10 +168,11 @@ def render_topic(
     ]
     if not opaque:
         return None
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = snapshots.png_path(out_dir, topic["guid"])  # refus avant tout rendu
     data = snapshots.check_png(
         render_view(topic["camera"], opaque, size, stats=stats, engine=engine, png_mode=png_mode)
     )
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"{topic['guid']}.png").write_bytes(data)
+    target.write_bytes(data)
     return f"{out_dir.name}/{topic['guid']}.png"

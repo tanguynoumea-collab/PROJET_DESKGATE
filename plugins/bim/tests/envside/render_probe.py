@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import tempfile
+import uuid
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ FACES = np.array(
     ],
     dtype=np.int32,
 )  # fmt: skip
+GUID_T1 = str(uuid.uuid5(uuid.NAMESPACE_URL, "deskgate-test/T1"))
 BASE = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=np.float64)
 
 
@@ -127,11 +129,11 @@ def main() -> None:
         except ValueError:
             errors[key] = True
 
-    TOPIC = {"guid": "T1", "guids_a": [GA], "guids_b": [GB], "camera": cam}
+    TOPIC = {"guid": GUID_T1, "guids_a": [GA], "guids_b": [GB], "camera": cam}
     with tempfile.TemporaryDirectory() as tmp:
         snaps = Path(tmp) / "snaps"
         rel = render.render_topic(TOPIC, {GA: A, GB: B}, snaps, colors=COLORS, engine=ZB)
-        same = rel is not None and (snaps / "T1.png").read_bytes() == p1
+        same = rel is not None and (snaps / f"{GUID_T1}.png").read_bytes() == p1
         none = render.render_topic(TOPIC, {}, Path(tmp) / "vide", colors=COLORS, engine=ZB)
         none_ok = none is None and not (Path(tmp) / "vide").exists()
         big = Path(tmp) / "gros"
@@ -154,6 +156,7 @@ def main() -> None:
                 "sha_1_bis": hashlib.sha256(p1b).hexdigest(),
                 "bad_size_error": bad,
                 "topic_rel": rel,
+                "topic_guid": GUID_T1,
                 "topic_same_bytes": same,
                 "topic_none": none_ok,
                 "topic_too_large_raised": raised,
