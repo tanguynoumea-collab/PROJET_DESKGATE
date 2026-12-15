@@ -108,6 +108,10 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 | `threads` | entier | min(4, CPU) | Threads de calcul de la géométrie, si le paramètre `threads` est absent |
 | `snapshot_size` | `[largeur, hauteur]` | `[800, 450]` | Taille des images |
 | `timings_sampler_hz` | nombre | `10` | Fréquence de l'échantillonneur mémoire (0 = sans, maximum 50) |
+| `geometry_cache` | booléen | `false` (fixé par la mesure de la phase 10) | Cache disque de géométrie pour l'arbre de détection : un fichier déjà maillé n'est plus retriangulé |
+| `geometry_cache_render` | booléen | `false` (fixé par la mesure de la phase 10) | Cache des maillages des objets en conflit, relus à la place de la triangulation avant les images |
+| `geometry_cache_dir` | chemin absolu | `<dossier des tâches>/_cache/geometrie` | Dossier du cache ; réglage de la capacité, jamais un paramètre de tâche |
+| `geometry_cache_max_mb` | entier | `8192` | Plafond souple, éviction des clés les moins récemment utilisées au début de chaque job |
 | `bcf_executable` | chemin absolu | obligatoire avec `bcf` | Exécutable `deskgate-bcf` |
 | `data_max_bytes` | entier | taille du rappel | Seuil au-delà duquel les paires partent dans l'artefact |
 
@@ -164,6 +168,22 @@ Les objets en conflit sont triangulés une seule fois, puis écrits dans le doss
 de job, sauf avec `keep_meshes`. Le mode `child` laisse aussi des fichiers de travail `detect-*.json` (non
 déclarés). Le rendu par lots écrit aussi `render-subjects.json` (fichier de travail non déclaré, effacé en
 fin d'étape).
+
+## Cache de géométrie
+
+Deux usages indépendants, chacun désactivé par défaut : `geometry_cache` (arbre de détection) et
+`geometry_cache_render` (maillages des objets en conflit). La clé d'un fichier est l'empreinte SHA-256 de son
+contenu, la version d'IfcOpenShell, les réglages de géométrie et l'usage : jamais le chemin ni la date, donc
+un fichier renommé ou copié reste reconnu. Les segments sont immuables et publiés d'un bloc ; des jobs
+parallèles n'ont besoin d'aucun verrou. Les sorties sont identiques octet pour octet, cache désactivé, froid
+ou chaud (`clashes.json`, images, `bcf-input.json`). Un cache illisible, corrompu ou plein n'arrête jamais le
+job : l'élément est simplement retriangulé et `geometry_cache_errors` le compte. Le résumé ne gagne que des
+champs (`geometry_cache_*`, `render_cache_*` dans `timings.counters`, étapes `geometry_cache_key` et
+`geometry_cache_write`). Le dossier du cache peut être supprimé à la main à tout moment, runner arrêté ou non
+(un fichier ouvert par un job en cours est simplement gardé) ; aucune commande de purge dans cette version.
+
+La variable `DESKGATE_CPU_SHARE`, posée par le runner, borne `render_workers` et `threads` à la part de
+cœurs réservée à la tâche.
 
 ## Déterminisme et limites
 
