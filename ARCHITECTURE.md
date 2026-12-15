@@ -39,7 +39,7 @@ références.
   (`src/deskgate/store.py:481` (`def recover_interrupted`)).
 - Isolation : le sous-processus du plugin est créé suspendu dans un Job Object
   (`src/deskgate/jobobject.py:195` (`CREATE_SUSPENDED`)). L'annulation est d'abord coopérative
-  (`src/deskgate/engine.py:479` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
+  (`src/deskgate/engine.py:483` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
   (`src/deskgate/jobobject.py:120` (`TerminateJobObject`)).
 - Frontière worker en JSON strict : `NaN`, `Infinity` et `1e999` sont refusés, la tâche finit
   `failed/invalid_result` (`src/deskgate/core/worker_protocol.py:82` (`def _loads_strict`)).
@@ -47,7 +47,7 @@ références.
   (`src/deskgate/core/payload.py:38` (`def result_parts`),
   `src/deskgate/core/payload.py:67` (`def build_callback`)). Plafond de 1 Mio (`src/deskgate/core/payload.py:18` (`CALLBACK_MAX_BYTES`)) : au-delà,
   `data` puis `summary` sont déportés dans `data.json` puis `summary.json` du dossier de la tâche, la clé valant
-  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:583` (`def _cap_result`)). Après un 413, le renvoi minimal
+  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:587` (`def _cap_result`)). Après un 413, le renvoi minimal
   remplace `summary` et `data` par `{"truncated": true}`, sauf une valeur déjà réduite à un marqueur de repli, transmise
   telle quelle avec son chemin (`src/deskgate/core/payload.py:62` (`def minimal`)). `mcp.call` déporte une réponse
   > 900 000 octets dans `mcp-result.json` ; `data` vaut alors `{"truncated": true, "artifact": "mcp_result"}` et le

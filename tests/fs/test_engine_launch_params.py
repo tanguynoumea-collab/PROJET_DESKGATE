@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from _support.jobs import FakeLauncher, get, make_config, submit
 from deskgate import store
+from deskgate.core.admission import cpu_share
 from deskgate.engine import Engine, LaunchSpec
 
 pytestmark = pytest.mark.fs
@@ -158,3 +160,42 @@ def test_mcp_serveur_inconnu_aucun_env(tmp_path: Path) -> None:
     submit(env.db, env.cfg, "mcp.call", _call("zz", "echo", {}))
     env.engine.tick()
     assert not [k for k in env.launcher.specs[0].env if k.startswith("DESKGATE_MCPENV__")]
+
+
+def test_cpu_share_defaut(tmp_path: Path) -> None:
+    env = Env(tmp_path, {"demo.p": {}})
+    submit(env.db, env.cfg, "demo.p")
+    env.engine.tick()
+    spec = env.launcher.specs[0]
+    assert spec.env["DESKGATE_CPU_SHARE"] == str(cpu_share(os.cpu_count(), 1))
+
+
+def test_cpu_share_parallele(tmp_path: Path) -> None:
+    env = Env(
+        tmp_path,
+        {"demo.p": {"memory_mb": 8192}},
+        execution={"max_parallel_jobs": 2, "memory_budget_mb": 16384},
+    )
+    submit(env.db, env.cfg, "demo.p")
+    env.engine.tick()
+    spec = env.launcher.specs[0]
+    assert spec.env["DESKGATE_CPU_SHARE"] == str(cpu_share(os.cpu_count(), 2))
+
+
+def test_cpu_share_liste_blanche(tmp_path: Path) -> None:
+    env = Env(tmp_path, {"demo.p": {}})
+    env.engine._base_env = {"PATH": "x", "DESKGATE_SECRET": SECRET}
+    submit(env.db, env.cfg, "demo.p")
+    env.engine.tick()
+    spec_env = env.launcher.specs[0].env
+    assert "DESKGATE_SECRET" not in spec_env
+    assert spec_env["PYTHONUTF8"] == "1"
+
+
+def test_cpu_share_mcp(tmp_path: Path) -> None:
+    env = _two_servers(tmp_path)
+    submit(env.db, env.cfg, "mcp.call", _call("a", "echo", {}))
+    env.engine.tick()
+    spec_env = env.launcher.specs[0].env
+    assert spec_env["DESKGATE_CPU_SHARE"] == str(cpu_share(os.cpu_count(), 1))
+    assert spec_env["DESKGATE_MCPENV__A__CLE_A"] == "va"

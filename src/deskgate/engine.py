@@ -28,7 +28,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from deskgate import store
-from deskgate.core.admission import admissible
+from deskgate.core.admission import admissible, cpu_share
 from deskgate.core.config import RunnerConfig
 from deskgate.core.env import build_env, mcp_env_var
 from deskgate.core.health import (
@@ -82,6 +82,7 @@ logger = logging.getLogger("deskgate.engine")
 EVENTS_READ_MAX = 1_048_576
 WAIT_AFTER_KILL_S = 5.0
 MAX_DB_ERRORS = 5
+CPU_SHARE_VAR = "DESKGATE_CPU_SHARE"
 
 
 def _default_backoff(errors: int) -> float:
@@ -389,6 +390,9 @@ class Engine:
             sys_path = list(cap.pythonpath)
             settings = dict(cap.settings)
             extra_env = {}
+        extra_env[CPU_SHARE_VAR] = str(
+            cpu_share(os.cpu_count(), self._config.execution.max_parallel_jobs)
+        )
         work_dir = Path(row.work_dir)
         try:
             work_dir.mkdir(parents=True, exist_ok=False)
