@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
 stopped_at: "Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1"
-last_updated: "2026-12-15T11:10:12.232Z"
+last_updated: "2026-12-15T12:42:24.857Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 18
@@ -267,6 +267,7 @@ Recent decisions affecting current work:
 - [Phase 11]: Bilan final : durée du jeu 4508.2 s → 759.6 s (H2) et 924.9 s (H0), pic max 8715 → 6224 Mio, paires au-delà de 8 192 Mio : 3 → 0
 - [Phase 11]: parallélisme non rejoué (mémoire libre insuffisante, 10-D1) ; preuve valable pour max_parallel_jobs = 1
 - [Phase 11]: Fichiers du testeur indisponibles (15/12) : la preuve PERF-06 de 11-07 porte sur le jeu de l'auteur (maquettes réelles disponibles : CVC multi-lots, ARC, façade), paires du pipeline dont les paires internes à la CVC par lot — Décision de l'auteur : tester avec ses propres maquettes faute des fichiers du testeur
+- [Phase 12.1]: Historique git public non réécrit (15/12) : les noms réels déjà publiés sur main restent dans l'historique ; la phase 12.1 nettoie l'état courant et ajoute une garde d'anonymat. Exception tolérée : prénom de l'auteur dans la copie gérée .claude/skills/gsd-file-manuelle/SKILL.md (empreinte contrôlée par ARTHEMIS). Décision de l'auteur.
 
 ### Roadmap Evolution
 
