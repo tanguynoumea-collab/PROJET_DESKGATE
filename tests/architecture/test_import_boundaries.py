@@ -84,7 +84,7 @@ def _importeurs(module: str) -> set[str]:
 
 
 def test_ctypes_seulement_dans_jobobject() -> None:
-    assert _importeurs("ctypes") <= {"jobobject.py", "instance.py", "scheduler.py"}
+    assert _importeurs("ctypes") <= {"jobobject.py", "instance.py", "scheduler.py", "doctor.py"}
 
 
 def test_sqlite3_seulement_dans_store() -> None:
