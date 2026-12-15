@@ -1,0 +1,232 @@
+{
+ "comparaisons": [
+  {
+   "essai": "serie-h0",
+   "identique": true,
+   "paires_comparees": 4,
+   "pairs": [
+    {
+     "bcf_contenu_identique": true,
+     "bcf_entrees": 4458,
+     "bcf_entrees_differentes": 0,
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-01",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1114,
+      "differents": 0,
+      "essai": 1114,
+      "identiques": 1114,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 1114
+     }
+    },
+    {
+     "bcf_contenu_identique": true,
+     "bcf_entrees": 10970,
+     "bcf_entrees_differentes": 0,
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-02",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 2742,
+      "differents": 0,
+      "essai": 2742,
+      "identiques": 2742,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 2742
+     }
+    },
+    {
+     "bcf_contenu_identique": true,
+     "bcf_entrees": 14762,
+     "bcf_entrees_differentes": 0,
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-03",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 3690,
+      "differents": 0,
+      "essai": 3690,
+      "identiques": 3690,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 3690
+     }
+    },
+    {
+     "bcf_contenu_identique": true,
+     "bcf_entrees": 6510,
+     "bcf_entrees_differentes": 0,
+     "bcf_input_identique": true,
+     "clashes_identique": true,
+     "comparee": true,
+     "label": "paire-04",
+     "png": {
+      "absents_essai": 0,
+      "absents_temoin": 0,
+      "communs": 1627,
+      "differents": 0,
+      "essai": 1627,
+      "identiques": 1627,
+      "pixels_max": 0,
+      "pixels_total": 0,
+      "temoin": 1627
+     }
+    }
+   ],
+   "temoin": "serie-f"
+  }
+ ],
+ "contrats": [
+  {
+   "etiquette": "serie-h0",
+   "motif": "4 paire(s) contrôlée(s)",
+   "pairs": [
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1114,
+     "label": "paire-01",
+     "paires": 1114,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1114
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 2742,
+     "label": "paire-02",
+     "paires": 2742,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 2742
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 3690,
+     "label": "paire-03",
+     "paires": 3690,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 3690
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 1627,
+     "label": "paire-04",
+     "paires": 1627,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 1627
+    }
+   ],
+   "phrase": "Contrat du pipeline (serie-h0) : respecté (4 paire(s) contrôlée(s)).",
+   "verdict": "respecté"
+  },
+  {
+   "etiquette": "serie-h2",
+   "motif": "4 paire(s) contrôlée(s)",
+   "pairs": [
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 152,
+     "label": "paire-01",
+     "paires": 1114,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 152
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 520,
+     "label": "paire-02",
+     "paires": 2742,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 520
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 526,
+     "label": "paire-03",
+     "paires": 3690,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 526
+    },
+    {
+     "controlee": true,
+     "ecarts": {
+      "regle_1": 0,
+      "regle_2": 0,
+      "regle_3": 0
+     },
+     "groupes": 490,
+     "label": "paire-04",
+     "paires": 1627,
+     "regle_1": true,
+     "regle_2": true,
+     "regle_3": true,
+     "sujets": 490
+    }
+   ],
+   "phrase": "Contrat du pipeline (serie-h2) : respecté (4 paire(s) contrôlée(s)).",
+   "verdict": "respecté"
+  }
+ ],
+ "schema": 1,
+ "titre": "Sorties de la phase 11"
+}
