@@ -32,6 +32,10 @@ références.
   `memory_budget_mb`, dans l'ordre d'arrivée strict (`src/deskgate/core/admission.py:12` (`def admissible`)) ; la base
   garde l'invariant (`src/deskgate/store.py:394` (`def claim_job`)). La colonne `resource` est enregistrée mais jamais
   lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).
+- Part de cœurs : chaque worker reçoit `DESKGATE_CPU_SHARE` = cœurs logiques divisés par `max_parallel_jobs`
+  (`src/deskgate/engine.py:85` (`DESKGATE_CPU_SHARE`)) ; le plugin `ifc.clash` borne par elle ses processus de
+  rendu et l'itérateur. `deskgate doctor` avertit si `memory_budget_mb` dépasse la mémoire physique
+  (`src/deskgate/doctor.py:114` (`def check_execution`)).
 - Idempotence : une clé est refusée (409) tant qu'une tâche `queued` ou `running` la porte
   (`src/deskgate/store.py:96-97` (`jobs_idem`)) ; le résultat d'une tâche réussie n'est pas réutilisé.
 - Base SQLite : tables `jobs`, `callbacks` et `audit` ; l'audit est en ajout seul
@@ -145,8 +149,8 @@ Schéma cible (v0.3). Livré en v0.1 : voir « État livré en v0.1 ».
   `interrupted` reçu par n8n). Pas de service Windows : un
   service ne voit pas le bureau et ne peut pas piloter de logiciel graphique.
 - **Configuration** : `runner.toml` (port, racines autorisées, correspondance des chemins,
-  capacités et serveurs MCP, un jeton `token_sha256` ; concurrence par ressource et dossier des plugins :
-  cible v0.2).
+  capacités, serveurs MCP, `[execution]` (nombre de tâches en parallèle et budget mémoire),
+  un jeton `token_sha256` ; concurrence par ressource et dossier des plugins : cible v0.2).
 
 ## 3. File de tâches et ordonnancement
 
@@ -157,7 +161,7 @@ reste le plan B.
 
 - Cycle de vie : `queued → running → succeeded | failed | timeout | cancelled | interrupted`.
 - Cible v0.2 : chaque plugin déclare une **ressource** ; chaque ressource a une **concurrence maximale** :
-  `gui-session` = 1, `cpu-heavy` = 1 (défaut), `light` = N. En v0.1 : une tâche à la fois.
+  `gui-session` = 1, `cpu-heavy` = 1 (défaut), `light` = N. Livré : au plus `max_parallel_jobs` tâches (défaut 1), admises dans l'ordre d'arrivée sous `memory_budget_mb`.
 - **Idempotence** : en v0.1, une clé est refusée (409) tant qu'une tâche `queued`/`running` la porte. Cible v0.2 :
   renvoi du résultat d'une tâche réussie sans recalcul (désactivable par le client).
 - Plafonds : la mémoire d'une tâche est plafonnée par son Job Object (`memory_mb` de la capacité dans

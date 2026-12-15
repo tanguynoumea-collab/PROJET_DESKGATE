@@ -31,10 +31,7 @@ ABSENTS_V01: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
     ("keyring", (re.compile(r"\bkeyring\b", re.I),)),
     ("gestionnaire d'identifiants", (re.compile(r"gestionnaire d.identifiants", re.I),)),
     ("callback.headers", (re.compile(r'"headers"|callback\.headers', re.I),)),
-    (
-        "plafond de threads par variable d'environnement",
-        (re.compile(r"\bthreads?\b", re.I), re.compile(r"variables? d.environnement", re.I)),
-    ),
+    ("OMP_NUM_THREADS", (re.compile(r"OMP_NUM_THREADS"),)),
 )
 
 
@@ -153,6 +150,12 @@ def test_livre_contrat_data() -> None:
         "NaN",
         "internal_error",
     ):
+        assert attendu in livre, f"la partie livrée ne documente pas {attendu!r}"
+
+
+def test_livre_mentionne_execution() -> None:
+    livre = _livre(_section(_texte()))
+    for attendu in ("max_parallel_jobs", "DESKGATE_CPU_SHARE"):
         assert attendu in livre, f"la partie livrée ne documente pas {attendu!r}"
 
 
