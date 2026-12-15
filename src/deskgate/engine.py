@@ -84,6 +84,7 @@ logger = logging.getLogger("deskgate.engine")
 
 EVENTS_READ_MAX = 1_048_576
 WAIT_AFTER_KILL_S = 5.0
+RELEASE_WAIT_S = 2.0  # attente des processus du Job avant d'effacer leur dossier courant
 MAX_DB_ERRORS = 5
 CPU_SHARE_VAR = "DESKGATE_CPU_SHARE"
 
@@ -438,7 +439,8 @@ class Engine:
                     "--input",
                     str(input_path),
                 ],
-                cwd=str(work_dir),
+                # dossier courant privé : aucun enfant (python -c, spawn) ne charge du partage
+                cwd=str(control.resolve()),
                 log_path=str(work_dir / "job.log"),
                 env=build_env(
                     self._base_env if self._base_env is not None else os.environ, extra_env
@@ -489,6 +491,10 @@ class Engine:
                 self._release(cur)
 
     def _release(self, cur: _Running) -> None:
+        limit = time.monotonic() + RELEASE_WAIT_S
+        with contextlib.suppress(Exception):
+            while cur.job.active_processes() > 0 and time.monotonic() < limit:
+                time.sleep(0.05)
         try:
             cur.job.close()
         finally:

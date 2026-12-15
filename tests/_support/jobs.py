@@ -29,6 +29,11 @@ DEFAULT_CAPS = (
 )
 
 
+def work_dir_of(spec: LaunchSpec) -> Path:
+    """Dossier de travail de la tâche (job.log y est écrit ; cwd est le dossier de contrôle)."""
+    return Path(spec.log_path).parent
+
+
 def _slash(p: str | Path) -> str:
     return str(p).replace("\\", "/")
 

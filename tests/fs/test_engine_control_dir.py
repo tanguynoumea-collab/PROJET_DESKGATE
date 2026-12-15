@@ -10,7 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from _support.jobs import FakeLauncher, get, make_config, submit, worker_input_path
+from _support.jobs import (
+    FakeLauncher,
+    get,
+    make_config,
+    submit,
+    work_dir_of,
+    worker_input_path,
+)
 from deskgate import store
 from deskgate.core.paths import is_under
 from deskgate.core.worker_protocol import WorkerInput
@@ -23,7 +30,7 @@ WALL = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
 
 def _ok(spec: LaunchSpec) -> None:
     result = {"protocol": 1, "ok": True, "summary": {}, "data": {}, "artifacts": []}
-    Path(spec.cwd, "result.json").write_text(json.dumps(result), encoding="utf-8")
+    (work_dir_of(spec) / "result.json").write_text(json.dumps(result), encoding="utf-8")
 
 
 class Env:
@@ -63,6 +70,8 @@ def test_input_hors_du_partage(tmp_path: Path) -> None:
     path = worker_input_path(spec)
     assert path == env.control_root / job / "input.json"
     assert not any(is_under(str(path), str(r)) for r in env.cfg.paths.allowed_roots)
+    assert Path(spec.cwd) == (env.control_root / job).resolve()
+    assert not any(is_under(spec.cwd, str(r)) for r in env.cfg.paths.allowed_roots)
     assert not (Path(get(env.db, job).work_dir) / "input.json").exists()
     parsed = WorkerInput.model_validate_json(path.read_text(encoding="utf-8"))
     assert parsed.control_dir == str((env.control_root / job).resolve()).replace("\\", "/")

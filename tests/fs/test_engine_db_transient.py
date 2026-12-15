@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from _support.jobs import FakeClock, FakeLauncher, get, make_config, submit
+from _support.jobs import FakeClock, FakeLauncher, get, make_config, submit, work_dir_of
 from deskgate import store
 from deskgate.core.config import RunnerConfig
 from deskgate.engine import Engine
@@ -78,7 +78,7 @@ def test_verrou_pendant_le_suivi_ne_tue_pas_le_job(tmp_path: Path) -> None:
         env.engine.tick()
         assert env.engine.running_job_id == job_id
         job, proc = env.launcher.jobs[0], env.launcher.procs[0]
-        events = Path(env.launcher.specs[0].cwd, "events.jsonl")
+        events = work_dir_of(env.launcher.specs[0]) / "events.jsonl"
         events.write_text(
             '{"type":"progress","pct":50,"message":"mi-parcours"}\n', encoding="utf-8"
         )
@@ -88,7 +88,7 @@ def test_verrou_pendant_le_suivi_ne_tue_pas_le_job(tmp_path: Path) -> None:
         assert env.engine.running_job_id == job_id
         assert get(env.db, job_id).status == "running"
         proc.exit_code = 0
-        Path(env.launcher.specs[0].cwd, "result.json").write_text(
+        (work_dir_of(env.launcher.specs[0]) / "result.json").write_text(
             '{"protocol":1,"ok":true,"summary":{},"data":{},"artifacts":[]}', encoding="utf-8"
         )
         env.engine.tick()

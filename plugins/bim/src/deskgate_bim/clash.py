@@ -1422,7 +1422,7 @@ def _run_child(
     t0 = time.perf_counter()
     proc = subprocess.Popen(  # noqa: S603 - liste fixe, sans shell ; jamais de breakaway : reste dans le Job
         argv,
-        cwd=ctx.work_dir,
+        cwd=str(private),
         env=child_env(os.environ),
         stdin=subprocess.DEVNULL,
         creationflags=bcfjob.NO_WINDOW,

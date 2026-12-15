@@ -16,6 +16,7 @@ from _support.jobs import (
     get,
     make_config,
     submit,
+    work_dir_of,
     worker_input_path,
 )
 from deskgate import store
@@ -63,7 +64,7 @@ class Env:
 
 
 def write_result(spec: LaunchSpec, obj: object) -> None:
-    Path(spec.cwd, "result.json").write_text(json.dumps(obj), encoding="utf-8")
+    (work_dir_of(spec) / "result.json").write_text(json.dumps(obj), encoding="utf-8")
 
 
 def ok_result(artifacts: list[dict[str, str]] | None = None) -> dict[str, object]:
@@ -96,7 +97,7 @@ def test_ordre_et_lancement(tmp_path: Path) -> None:
         "--input",
         str(tmp_path / "control" / a / "input.json"),
     ]
-    assert Path(spec.cwd) == Path(work_dir)
+    assert Path(spec.cwd) == (tmp_path / "control" / a).resolve()
     assert Path(spec.log_path) == Path(work_dir) / "job.log"
     assert "DESKGATE_SECRET" not in spec.env
     assert not (Path(work_dir) / "input.json").exists()
@@ -140,7 +141,7 @@ def test_progression_ligne_incomplete(tmp_path: Path) -> None:
 
 def test_artefact_valide_en_chemin_conteneur(tmp_path: Path) -> None:
     def on_launch(spec: LaunchSpec) -> None:
-        Path(spec.cwd, "sortie.txt").write_text("x", encoding="utf-8")
+        (work_dir_of(spec) / "sortie.txt").write_text("x", encoding="utf-8")
         write_result(spec, ok_result([{"kind": "txt", "path": "sortie.txt"}]))
 
     env = Env(tmp_path, FakeLauncher(on_launch))
@@ -195,7 +196,7 @@ def test_erreur_du_plugin(tmp_path: Path) -> None:
 
 def test_result_trop_gros(tmp_path: Path) -> None:
     def on_launch(spec: LaunchSpec) -> None:
-        Path(spec.cwd, "result.json").write_bytes(b" " * (1_048_576 + 10))
+        (work_dir_of(spec) / "result.json").write_bytes(b" " * (1_048_576 + 10))
 
     env = Env(tmp_path, FakeLauncher(on_launch))
     a = env.submit()

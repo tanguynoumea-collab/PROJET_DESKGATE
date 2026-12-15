@@ -8,7 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from _support.jobs import FakeClock, FakeLauncher, get, make_config, run_until_terminal, submit
+from _support.jobs import (
+    FakeClock,
+    FakeLauncher,
+    get,
+    make_config,
+    run_until_terminal,
+    submit,
+    work_dir_of,
+)
 from deskgate import store
 from deskgate.core.worker_protocol import RESULT_MAX_BYTES
 from deskgate.engine import Engine, LaunchSpec
@@ -41,7 +49,7 @@ class Env:
     def _launch(self, spec: LaunchSpec) -> None:
         if self.before is not None:
             self.before(spec)
-        Path(spec.cwd, "result.json").write_text(
+        (work_dir_of(spec) / "result.json").write_text(
             json.dumps(self.result, separators=(",", ":")), encoding="utf-8"
         )
 
@@ -104,7 +112,7 @@ def test_resume_seul_gros_data_vide_non_ecrit(tmp_path: Path) -> None:
 
 def test_echec_ecriture_data(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     def block(spec: LaunchSpec) -> None:
-        Path(spec.cwd, "data.json").mkdir()
+        (work_dir_of(spec) / "data.json").mkdir()
 
     env = Env(tmp_path, before_launch=block, callback_max_bytes=2048)
     env.result = _result2({"n": 1}, {"t": "SECRET-DATA" * 1000})
@@ -152,7 +160,7 @@ def test_borne_reelle_un_mio(tmp_path: Path) -> None:
 
 def test_echec_ecriture_garde_succeeded(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     def block(spec: LaunchSpec) -> None:
-        Path(spec.cwd, "summary.json").mkdir()
+        (work_dir_of(spec) / "summary.json").mkdir()
 
     env = Env(tmp_path, before_launch=block, callback_max_bytes=2048)
     env.result = _result({"text": "SECRET-CONTENU" * 1000})
