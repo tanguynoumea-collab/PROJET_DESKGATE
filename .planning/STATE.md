@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
-status: verifying
+status: executing
 stopped_at: "Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1"
-last_updated: "2026-12-15T12:42:24.857Z"
-last_activity: 2026-12-15
+last_updated: "2026-12-15T12:49:56.420Z"
+last_activity: 2026-12-15 -- Phase 12.1 execution started
 progress:
   total_phases: 18
   completed_phases: 6
-  total_plans: 55
+  total_plans: 56
   completed_plans: 50
   percent: 0
 ---
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** n8n délègue une tâche longue au PC Windows et reprend fiablement quand elle se termine, quel que soit le résultat (succès, échec, délai dépassé, annulation, redémarrage du runner).
-**Current focus:** Phase 11 — Chaîne à l'échelle et preuve sur jeu de référence
+**Current focus:** Phase 12.1 — Corrections d'audit du cycle 2
 
 ## Current Position
 
-Phase: 999.1
-Plan: Not started
-Status: Phase complete — ready for verification
-Last activity: 2026-12-15
+Phase: 12.1 (Corrections d'audit du cycle 2) — EXECUTING
+Plan: 1 of 6
+Status: Executing Phase 12.1
+Last activity: 2026-12-15 -- Phase 12.1 execution started
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
