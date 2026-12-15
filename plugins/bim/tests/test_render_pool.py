@@ -82,6 +82,14 @@ def test_magasin_sans_manifeste(probe: dict[str, Any]) -> None:
 
 def test_resolve_et_lots(probe: dict[str, Any]) -> None:
     assert probe["resolve"] == [8, 3, 1, 1]
+
+
+def test_resolve_share(probe: dict[str, Any]) -> None:
+    assert probe["resolve_share"] == [12, 12, 11, 5, 1, 1]
+
+
+def test_cpu_share_env(probe: dict[str, Any]) -> None:
+    assert probe["cpu_share"] == [6, None, None, None, None]
     assert probe["lots"] == [16, 4, [["a", "b"], ["c", "d"], ["e"]]]
 
 

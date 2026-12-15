@@ -228,6 +228,21 @@ def main() -> None:
                         renderpool.resolve_workers(8, 1),
                         renderpool.resolve_workers(1, 24),
                     ],
+                    "resolve_share": [
+                        renderpool.resolve_workers(12, 24, share=None),
+                        renderpool.resolve_workers(12, 24, share=24),
+                        renderpool.resolve_workers(12, 24, share=12),
+                        renderpool.resolve_workers(12, 24, share=6),
+                        renderpool.resolve_workers(1, 24, share=6),
+                        renderpool.resolve_workers(8, 4, share=1),
+                    ],
+                    "cpu_share": [
+                        renderpool.cpu_share({"DESKGATE_CPU_SHARE": "6"}),
+                        renderpool.cpu_share({}),
+                        renderpool.cpu_share({"DESKGATE_CPU_SHARE": "x"}),
+                        renderpool.cpu_share({"DESKGATE_CPU_SHARE": "0"}),
+                        renderpool.cpu_share({"DESKGATE_CPU_SHARE": "-3"}),
+                    ],
                     "lots": [
                         renderpool.batch_size(1114, 8),
                         renderpool.batch_size(20, 8),

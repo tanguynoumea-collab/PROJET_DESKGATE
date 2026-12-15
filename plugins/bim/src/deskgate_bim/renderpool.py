@@ -38,9 +38,25 @@ RENDER_FAULTS = ("exit_in_worker", "memory_in_worker")
 SUBJECTS_FILE = "render-subjects.json"
 
 
-def resolve_workers(requested: int, cpu_count: int | None) -> int:
-    """Nombre de processus effectif ; point d'entrée unique (la phase 10 le bornera)."""
-    return max(1, min(requested, max(1, (cpu_count or 1) - 1)))
+CPU_SHARE_VAR = "DESKGATE_CPU_SHARE"
+
+
+def cpu_share(environ: Mapping[str, str] | None = None) -> int | None:
+    """Part de cœurs du job transmise par le runner ; None si absente ou invalide."""
+    raw = (os.environ if environ is None else environ).get(CPU_SHARE_VAR)
+    try:
+        value = int(raw) if raw is not None else 0
+    except ValueError:
+        return None
+    return value if value >= 1 else None
+
+
+def resolve_workers(requested: int, cpu_count: int | None, share: int | None = None) -> int:
+    """Nombre de processus effectif : cœurs du job (part si présente) moins un pour le parent."""
+    cores = cpu_count or 1
+    if share is not None:
+        cores = min(cores, share)
+    return max(1, min(requested, max(1, cores - 1)))
 
 
 def batch_size(n_subjects: int, workers: int) -> int:
@@ -188,7 +204,9 @@ def render_subjects(
     """Rend les sujets dans l'ordre de priorité ; mêmes garde-fous que `snapshots.render_all`."""
     out_path = Path(out_dir)
     store_path = Path(store_dir)
-    n0 = resolve_workers(workers, cpu_count if cpu_count is not None else os.cpu_count())
+    n0 = resolve_workers(
+        workers, cpu_count if cpu_count is not None else os.cpu_count(), share=cpu_share()
+    )
     if (
         n0 == 1
         or len(order) < SERIAL_FACTOR * n0
