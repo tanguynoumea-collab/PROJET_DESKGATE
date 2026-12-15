@@ -146,7 +146,11 @@ Un réglage invalide donne l'erreur `invalid_settings`.
   `mesh_duplicates`, `triangulate_iterators`, `mesh_vertices`, `mesh_triangles`, `mesh_store_bytes`,
   `detection_process_s`, `detection_overhead_s`, `detection_start_commit_mb`, `detection_peak_commit_mb`,
   `images_triangles`, `images_triangles_culled`, `images_triangles_thin`, `images_objects_culled`,
-  `images_workers`, `images_batches`, `images_pool_broken` (avec plusieurs processus, `images_project_s`,
+  `images_workers`, `images_batches`, `images_pool_broken`, `titles_spatial_s` (temps des références
+  spatiales : étages, bâtiment, en-têtes de fichier ; compris dans l'étape `titles`) et, avec le cache de
+  géométrie actif, `geometry_cache_hits_a`, `geometry_cache_misses_a`, `geometry_cache_hits_b`,
+  `geometry_cache_misses_b`, `geometry_cache_bytes_written`, `geometry_cache_errors`, `render_cache_hits`,
+  `render_cache_misses` (avec plusieurs processus, `images_project_s`,
   `images_draw_s` et `images_png_s` sont des sommes sur les processus) ; `derived` : `image_ms`,
   `bcf_ms_per_topic`. Les valeurs ne sont pas déterministes. En mode `child`, `peak_job_mb` lu par le plugin est un maximum
   par processus (Job du lanceur du venv) : le pic du Job qui fait foi est celui du runner ou du pilote de banc.
@@ -254,6 +258,32 @@ GlobalId de son `IfcProject`. Les caméras sont en coordonnées monde IFC. Les i
 | `memory_limit` | Attribué par le runner quand le plafond `memory_mb` du Job Object est atteint |
 
 Déclarer aussi `required_files = ["bcf_executable"]` dans la capacité : `deskgate doctor` signale alors un exécutable absent avant le premier calcul.
+
+## Compatibilité v0.1.0 → v0.2
+
+Aucun champ de `summary`, `data`, `clashes.json` ni du rappel n'est retiré ni renommé ; le corps du rappel est inchangé
+(`job_id`, `capability`, `status`, `duration_s`, `summary`, `data`, `artifacts`, `error`). Seuls des champs sont
+ajoutés ; les changements de comportement sont listés ici.
+
+| Surface | Changement | Nature |
+|---|---|---|
+| `summary` | `timings` ajouté (schéma 1 : `stages`, `counters`, `derived`) | ajout |
+| `summary` | `snapshots` ajouté (`requested`, `rendered`, `no_geometry`, `failed`, `capped`, `over_budget`) | ajout |
+| `summary.warnings` | codes ajoutés : `snapshots_capped`, `snapshots_budget_exceeded`, `params_obsolete` ; `snapshots_unavailable` couvre aussi une erreur d'image non fatale | ajout de valeurs |
+| `summary.warnings` | `context_unavailable` n'est plus produit (plus de point de vue « contexte ») ; le code reste réservé | retrait d'un cas |
+| `data`, `clashes.json` | clés de haut niveau, de groupe, de conflit et de `counts` identiques à v0.1.0 | aucun |
+| `data`, `clashes.json` | doublon inverse d'une paire : la paire conservée est la plus petite selon le JSON trié | comportement |
+| `data`, `clashes.json` | sans `group_radius`, un groupe par conflit (v0.1.0 : 2,0), donc plus de groupes | comportement |
+| artefacts | `snapshots-skipped.json` (`kind: snapshots_skipped`), seulement si des sujets n'ont pas d'image | ajout |
+| dossier de la tâche | `stages.jsonl` et `detect-*.json`, non déclarés comme artefacts | ajout interne |
+| BCF | un seul point de vue par sujet (`viewpoint.bcfv`, `snapshot.png`), contrat `bcf-write-v3` | changement voulu |
+| paramètres | `max_snapshots` et `snapshot_budget_s` ajoutés ; `context_radius` et `max_context` acceptés et ignorés avec `params_obsolete` | ajout et obsolescence |
+| réglages de capacité | `detection_process`, `keep_meshes`, `render_engine`, `render_workers`, `png_mode`, `geometry_cache*`, `timings_sampler_hz` ajoutés | ajout |
+| `runner.toml` | section `[execution]` ajoutée (`max_parallel_jobs`, budget mémoire), défaut 1 | ajout |
+
+Pour retrouver le regroupement de v0.1.0 : `group_radius = 2.0`.
+
+`clashes.json` reste complet même quand `data` est allégé : le lire pour toutes les paires.
 
 ## Licence
 
