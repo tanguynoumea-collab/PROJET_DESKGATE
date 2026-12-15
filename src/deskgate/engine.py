@@ -1,4 +1,4 @@
-"""Thread `engine` : une tâche à la fois, lancée dans un Job Object, observée à chaque tour.
+"""Thread `engine` : jusqu'à `max_parallel_jobs` tâches, chacune dans son Job Object.
 
 L'engine est le seul écrivain des transitions `running -> *` (la recovery au démarrage écrit
 `running -> interrupted`). `tick()` fait un tour complet et se teste sans thread, avec un
@@ -28,6 +28,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from deskgate import store
+from deskgate.core.admission import admissible
 from deskgate.core.config import RunnerConfig
 from deskgate.core.env import build_env, mcp_env_var
 from deskgate.core.health import (
@@ -180,7 +181,7 @@ class Engine:
         self._connect = connect
         self._backoff = backoff
         self._max_db_errors = max_db_errors
-        self._unsettled: _Unsettled | None = None
+        self._unsettled: list[_Unsettled] = []
         self._db_path = db_path
         self._config = config
         self._worker_script = worker_script
@@ -194,7 +195,7 @@ class Engine:
         self._runner_python = runner_python or sys.executable
         self._callback_max_bytes = callback_max_bytes
         self._conn: store.Connection | None = None
-        self._cur: _Running | None = None
+        self._running: dict[str, _Running] = {}
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
@@ -204,9 +205,13 @@ class Engine:
         self._started_at: float | None = None
 
     @property
+    def running_job_ids(self) -> tuple[str, ...]:
+        return tuple(self._running)
+
+    @property
     def running_job_id(self) -> str | None:
-        cur = self._cur
-        return None if cur is None else cur.job_id
+        """Première tâche en cours (ordre de lancement), None si aucune."""
+        return next(iter(tuple(self._running)), None)
 
     # ------------------------------------------------------------------ tour
 
@@ -222,18 +227,47 @@ class Engine:
             self._conn = None
 
     def tick(self) -> None:
-        """Un tour : réclamer si rien ne tourne, puis observer la tâche en cours."""
+        """Un tour : rejouer les verdicts, remplir les places libres, observer chaque tâche."""
         self.last_tick_at = self._clock()
         conn = self._connection()
-        if self._unsettled is not None:
-            self._settle(conn)
+        if self._unsettled:
+            self._settle_all(conn)
             return
-        if self._cur is None:
-            row = store.claim_next(conn, self._wall())
-            if row is not None:
-                self._launch(conn, row)
-        if self._cur is not None:
-            self._observe(conn)
+        self._fill(conn)
+        busy: store.OperationalError | None = None
+        for cur in list(self._running.values()):
+            try:
+                self._observe(conn, cur)
+            except store.OperationalError as exc:
+                # Les autres tâches sont suivies quand même : chaque verdict non écrit est gardé.
+                busy = busy or exc
+        if busy is not None:
+            raise busy
+
+    def _fill(self, conn: store.Connection) -> None:
+        """Lance dans l'ordre d'arrivée strict tant que places et budget le permettent."""
+        ex = self._config.execution
+        last_refused: str | None = None
+        while len(self._running) < ex.max_parallel_jobs:
+            head = store.peek_next(conn)
+            if head is None:
+                return
+            job_id, cap_id = head
+            cap = self._config.capabilities.get(cap_id)
+            if cap is not None and not admissible(
+                [r.memory_mb for r in self._running.values()],
+                cap.memory_mb,
+                ex.max_parallel_jobs,
+                ex.memory_budget_mb,
+            ):
+                return  # la tête attend ; jamais de plus récente à sa place
+            row = store.claim_job(conn, job_id, ex.max_parallel_jobs, self._wall())
+            if row is None:
+                if last_refused == job_id:  # garde en base (lignes running orphelines)
+                    return
+                last_refused = job_id
+                continue  # annulée entre-temps : regarder la nouvelle tête
+            self._launch(conn, row)
 
     # -------------------------------------------------------------- lancement
 
@@ -254,31 +288,29 @@ class Engine:
         except store.StaleTransition:
             logger.warning("Transition obsolète pour la tâche %s.", job_id)
         except store.OperationalError:
-            self._unsettled = _Unsettled(job_id, outcome, result_json)
+            self._unsettled.append(_Unsettled(job_id, outcome, result_json))
             logger.warning(
                 "Verdict de la tâche %s non écrit (base occupée) : nouvel essai au prochain tour.",
                 job_id,
             )
             raise
 
-    def _settle(self, conn: store.Connection) -> None:
-        pending = self._unsettled
-        if pending is None:
-            return
-        try:
-            store.finish(
-                conn,
-                pending.job_id,
-                from_status=RUNNING,
-                to_status=pending.outcome.status,
-                result_json=pending.result_json,
-                error_code=pending.outcome.error_code,
-                error_message=pending.outcome.error_message,
-                now=self._wall(),
-            )
-        except store.StaleTransition:
-            logger.warning("Transition obsolète pour la tâche %s.", pending.job_id)
-        self._unsettled = None
+    def _settle_all(self, conn: store.Connection) -> None:
+        for pending in list(self._unsettled):
+            try:
+                store.finish(
+                    conn,
+                    pending.job_id,
+                    from_status=RUNNING,
+                    to_status=pending.outcome.status,
+                    result_json=pending.result_json,
+                    error_code=pending.outcome.error_code,
+                    error_message=pending.outcome.error_message,
+                    now=self._wall(),
+                )
+            except store.StaleTransition:
+                logger.warning("Transition obsolète pour la tâche %s.", pending.job_id)
+            self._unsettled.remove(pending)
 
     def _fail(self, conn: store.Connection, job_id: str, code: str, message: str) -> None:
         self._store_verdict(conn, job_id, Verdict(FAILED, code, message), None)
@@ -290,7 +322,7 @@ class Engine:
             raise
         except Exception:
             logger.exception("Erreur interne au lancement de la tâche %s.", row.id)
-            self._cur = None
+            self._running.pop(row.id, None)
             self._fail(conn, row.id, ENGINE_ERROR, "Erreur interne de l'engine.")
 
     def _launch_inner(self, conn: store.Connection, row: store.JobRow) -> None:
@@ -400,7 +432,7 @@ class Engine:
                 f"Lancement du plugin impossible : {type(exc).__name__}.",
             )
             return
-        self._cur = _Running(
+        self._running[row.id] = _Running(
             job_id=row.id,
             capability=row.capability,
             work_dir=work_dir,
@@ -412,16 +444,13 @@ class Engine:
 
     # ------------------------------------------------------------ observation
 
-    def _observe(self, conn: store.Connection) -> None:
-        cur = self._cur
-        if cur is None:
-            return
+    def _observe(self, conn: store.Connection, cur: _Running) -> None:
         try:
             self._observe_inner(conn, cur)
         except store.OperationalError:
             raise
         except Exception:
-            if self._cur is None:  # la conclusion elle-même a échoué : erreur d'infrastructure
+            if cur.job_id not in self._running:  # conclusion échouée : erreur d'infrastructure
                 raise
             logger.exception("Erreur interne pendant le suivi de la tâche %s.", cur.job_id)
             with contextlib.suppress(Exception):
@@ -435,8 +464,7 @@ class Engine:
         try:
             cur.job.close()
         finally:
-            if self._cur is cur:
-                self._cur = None
+            self._running.pop(cur.job_id, None)
 
     def _observe_inner(self, conn: store.Connection, cur: _Running) -> None:
         rc = cur.proc.poll()
@@ -696,7 +724,7 @@ class Engine:
         thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
-        """Arrête la boucle et tue le Job en cours ; la ligne reste `running` (recovery).
+        """Arrête la boucle et tue les Job en cours ; les lignes restent `running` (recovery).
 
         Idempotent : appelé par le lifespan puis par le `finally` de `serve`.
         """
@@ -708,8 +736,7 @@ class Engine:
             thread.join(timeout)
         if thread is None or not thread.is_alive():
             self._drop_connection()
-        cur = self._cur
-        if cur is not None:
+        for cur in list(self._running.values()):
             with contextlib.suppress(Exception):
                 cur.job.terminate(1)
             with contextlib.suppress(Exception):

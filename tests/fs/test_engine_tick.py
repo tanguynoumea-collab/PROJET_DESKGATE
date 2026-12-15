@@ -29,10 +29,15 @@ GRACE = 2.0
 
 
 class Env:
-    def __init__(self, tmp_path: Path, launcher: FakeLauncher | None = None) -> None:
+    def __init__(
+        self,
+        tmp_path: Path,
+        launcher: FakeLauncher | None = None,
+        cfg: RunnerConfig | None = None,
+    ) -> None:
         self.db = tmp_path / "d.db"
         store.open_db(self.db).close()
-        self.cfg: RunnerConfig = make_config(tmp_path)
+        self.cfg: RunnerConfig = cfg or make_config(tmp_path)
         self.launcher = launcher or FakeLauncher()
         self.clock = FakeClock()
         self.engine = Engine(
@@ -214,9 +219,7 @@ def test_echec_de_lancement_puis_suivante(tmp_path: Path) -> None:
     assert row.status == "failed"
     assert row.error_code == "spawn_failed"
     assert "OSError" in (row.error_message or "")
-    assert env.row(b).status == "queued"
-    env.engine.tick()
-    assert env.row(b).status == "running"
+    assert env.row(b).status == "running"  # la place libérée par l'échec sert dans le même tour
 
 
 def test_capacite_retiree(tmp_path: Path) -> None:
@@ -370,3 +373,104 @@ def test_fakes_coherents() -> None:
     job = FakeJob(proc)
     job.terminate()
     assert proc.poll() == 1
+
+
+def _par_config(tmp_path: Path, n: int = 2, budget: int = 16384) -> RunnerConfig:
+    caps = {
+        "demo.sleep": {"entry": "deskgate_fakes:sleep", "memory_mb": 4096},
+        "demo.mid": {"entry": "deskgate_fakes:sleep", "memory_mb": 8192},
+        "demo.big": {"entry": "deskgate_fakes:sleep", "memory_mb": 12288},
+    }
+    return make_config(
+        tmp_path, caps, execution={"max_parallel_jobs": n, "memory_budget_mb": budget}
+    )
+
+
+def test_parallele_deux_lancees_troisieme_attend(tmp_path: Path) -> None:
+    env = Env(tmp_path, cfg=_par_config(tmp_path))
+    a = env.submit("demo.mid")
+    b = env.submit("demo.mid")
+    c = env.submit("demo.mid")
+    env.engine.tick()
+    assert env.row(a).status == "running"
+    assert env.row(b).status == "running"
+    assert env.row(c).status == "queued"
+    assert len(env.launcher.specs) == 2
+    assert len(env.launcher.jobs) == 2
+    assert env.engine.running_job_ids == (a, b)
+    env.finish_proc(0)
+    env.engine.tick()  # a conclue
+    assert env.row(a).status == "failed" or env.row(a).status == "succeeded"
+    env.engine.tick()
+    assert env.row(c).status == "running"
+    assert len(env.launcher.specs) == 3
+
+
+def test_parallele_tete_trop_grosse_bloque(tmp_path: Path) -> None:
+    env = Env(tmp_path, cfg=_par_config(tmp_path, n=3))
+    a = env.submit("demo.big")
+    b = env.submit("demo.big")
+    c = env.submit("demo.sleep")
+    env.engine.tick()
+    assert env.row(a).status == "running"
+    assert env.row(b).status == "queued"
+    assert env.row(c).status == "queued"
+    assert len(env.launcher.specs) == 1
+
+
+def test_parallele_defaut_un_seul(tmp_path: Path) -> None:
+    env = Env(tmp_path)
+    a = env.submit()
+    b = env.submit()
+    env.engine.tick()
+    assert len(env.launcher.specs) == 1
+    assert env.engine.running_job_id == a
+    assert env.row(b).status == "queued"
+
+
+def test_parallele_erreur_de_suivi_isolee(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = Env(tmp_path, cfg=_par_config(tmp_path))
+    a = env.submit("demo.sleep")
+    b = env.submit("demo.sleep")
+    env.engine.tick()
+    real = env.engine._read_progress
+
+    def boom(conn: store.Connection, cur: object) -> None:
+        if getattr(cur, "job_id", None) == a:
+            raise RuntimeError("panne de suivi")
+        real(conn, cur)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(env.engine, "_read_progress", boom)
+    env.engine.tick()
+    row = env.row(a)
+    assert row.status == "failed"
+    assert row.error_code == "engine_error"
+    assert env.row(b).status == "running"
+    assert env.engine.running_job_ids == (b,)
+    env.engine.tick()
+    assert env.row(b).status == "running"
+
+
+def test_parallele_capacite_retiree_ne_bloque_pas(tmp_path: Path) -> None:
+    env = Env(tmp_path, cfg=_par_config(tmp_path))
+    a = env.submit("capacite.absente")
+    b = env.submit("demo.sleep")
+    env.engine.tick()
+    row = env.row(a)
+    assert row.status == "failed"
+    assert row.error_code == "spawn_failed"
+    assert env.row(b).status == "running"
+
+
+def test_parallele_stop_tue_tous_les_job(tmp_path: Path) -> None:
+    env = Env(tmp_path, cfg=_par_config(tmp_path))
+    a = env.submit("demo.sleep")
+    b = env.submit("demo.sleep")
+    env.engine.tick()
+    assert len(env.launcher.jobs) == 2
+    env.engine.stop()
+    for job in env.launcher.jobs:
+        assert job.terminated >= 1
+        assert job.closed >= 1
+    assert env.row(a).status == "running"
+    assert env.row(b).status == "running"

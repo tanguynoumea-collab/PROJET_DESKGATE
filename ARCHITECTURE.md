@@ -26,9 +26,12 @@ références.
 - Deux types d'exécution : `python` et `mcp` (`src/deskgate/core/config.py:119` (`Literal["python", "mcp"]`)). Les
   serveurs MCP sont lancés en stdio ; ils sont déclarés dans la table `[mcp_servers]` de `runner.toml`
   (`src/deskgate/core/config.py:168` (`class McpServer`), `src/deskgate/core/config.py:215` (`mcp_servers:`)).
-- Une seule tâche `running` à la fois pour tout le runner
-  (`src/deskgate/store.py:375` (`NOT EXISTS (SELECT 1 FROM jobs WHERE status='running')`)) ; la colonne `resource` est
-  enregistrée mais jamais lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).
+- Concurrence réglable : au plus `max_parallel_jobs` tâches `running` (table `[execution]` de `runner.toml`,
+  défaut 1) (`src/deskgate/core/config.py:201` (`max_parallel_jobs`)) ; au-delà d'une, chaque capacité déclare
+  `memory_mb` et une tâche n'est lancée que si la somme des `memory_mb` des tâches en cours plus la sienne tient dans
+  `memory_budget_mb`, dans l'ordre d'arrivée strict (`src/deskgate/core/admission.py:12` (`def admissible`)) ; la base
+  garde l'invariant (`src/deskgate/store.py:394` (`def claim_job`)). La colonne `resource` est enregistrée mais jamais
+  lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).
 - Idempotence : une clé est refusée (409) tant qu'une tâche `queued` ou `running` la porte
   (`src/deskgate/store.py:96-97` (`jobs_idem`)) ; le résultat d'une tâche réussie n'est pas réutilisé.
 - Base SQLite : tables `jobs`, `callbacks` et `audit` ; l'audit est en ajout seul
@@ -36,7 +39,7 @@ références.
   (`src/deskgate/store.py:481` (`def recover_interrupted`)).
 - Isolation : le sous-processus du plugin est créé suspendu dans un Job Object
   (`src/deskgate/jobobject.py:195` (`CREATE_SUSPENDED`)). L'annulation est d'abord coopérative
-  (`src/deskgate/engine.py:451` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
+  (`src/deskgate/engine.py:479` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
   (`src/deskgate/jobobject.py:120` (`TerminateJobObject`)).
 - Frontière worker en JSON strict : `NaN`, `Infinity` et `1e999` sont refusés, la tâche finit
   `failed/invalid_result` (`src/deskgate/core/worker_protocol.py:82` (`def _loads_strict`)).
@@ -44,7 +47,7 @@ références.
   (`src/deskgate/core/payload.py:38` (`def result_parts`),
   `src/deskgate/core/payload.py:67` (`def build_callback`)). Plafond de 1 Mio (`src/deskgate/core/payload.py:18` (`CALLBACK_MAX_BYTES`)) : au-delà,
   `data` puis `summary` sont déportés dans `data.json` puis `summary.json` du dossier de la tâche, la clé valant
-  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:555` (`def _cap_result`)). Après un 413, le renvoi minimal
+  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:583` (`def _cap_result`)). Après un 413, le renvoi minimal
   remplace `summary` et `data` par `{"truncated": true}`, sauf une valeur déjà réduite à un marqueur de repli, transmise
   telle quelle avec son chemin (`src/deskgate/core/payload.py:62` (`def minimal`)). `mcp.call` déporte une réponse
   > 900 000 octets dans `mcp-result.json` ; `data` vaut alors `{"truncated": true, "artifact": "mcp_result"}` et le

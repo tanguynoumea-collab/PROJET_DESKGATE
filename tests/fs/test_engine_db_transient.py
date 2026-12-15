@@ -40,10 +40,10 @@ def blocker(db: Path) -> Iterator[store.Connection]:
 
 
 class Env:
-    def __init__(self, tmp_path: Path, **kw: object) -> None:
+    def __init__(self, tmp_path: Path, cfg: RunnerConfig | None = None, **kw: object) -> None:
         self.db = tmp_path / "d.db"
         store.open_db(self.db).close()
-        self.cfg: RunnerConfig = make_config(tmp_path)
+        self.cfg: RunnerConfig = cfg or make_config(tmp_path)
         self.launcher = FakeLauncher()
         self.engine = Engine(
             db_path=self.db,
@@ -120,14 +120,14 @@ def test_conclusion_differee(tmp_path: Path) -> None:
         env.launcher.procs[0].exit_code = 3
         with blocker(env.db), pytest.raises(store.OperationalError):
             env.engine.tick()
-        assert env.engine._unsettled is not None
+        assert env.engine._unsettled != []
         assert env.engine.running_job_id is None
         assert get(env.db, first).status == "running"
         env.engine.tick()  # verrou levé : le verdict d'origine est écrit, rien n'est réclamé
         row = get(env.db, first)
         assert row.status == "failed"
         assert row.error_code is not None
-        assert env.engine._unsettled is None
+        assert env.engine._unsettled == []
         assert get(env.db, second).status == "queued"
         assert env.callback_state(first) == "pending"
         env.engine.tick()
@@ -152,12 +152,12 @@ def test_echec_au_lancement_differe(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         monkeypatch.setattr(store, "finish", finish_once_locked)
         with pytest.raises(store.OperationalError):
             env.engine.tick()
-        assert env.engine._unsettled is not None
+        assert env.engine._unsettled != []
         assert get(env.db, job_id).status == "running"
         env.engine.tick()
         row = get(env.db, job_id)
         assert row.status == "failed"
-        assert env.engine._unsettled is None
+        assert env.engine._unsettled == []
         assert env.engine.running_job_id is None
     finally:
         env.engine.stop()
@@ -225,3 +225,39 @@ def test_stop_ferme_la_connexion(tmp_path: Path) -> None:
     env.engine.stop()
     assert env.engine._conn is None
     env.engine.stop()
+
+
+def test_parallele_deux_verdicts_differes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = make_config(
+        tmp_path,
+        {"demo.sleep": {"entry": "deskgate_fakes:sleep", "memory_mb": 4096}},
+        execution={"max_parallel_jobs": 2, "memory_budget_mb": 16384},
+    )
+    env = Env(tmp_path, cfg=cfg)
+    try:
+        first = env.submit()
+        second = env.submit()
+        env.engine.tick()
+        assert len(env.launcher.procs) == 2
+        for proc in env.launcher.procs:
+            proc.exit_code = 3
+        real_finish = store.finish
+        state = {"n": 0}
+
+        def finish_locked_twice(*a: object, **k: object) -> None:
+            if state["n"] < 2:
+                state["n"] += 1
+                raise store.OperationalError("database is locked")
+            real_finish(*a, **k)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(store, "finish", finish_locked_twice)
+        with pytest.raises(store.OperationalError):
+            env.engine.tick()
+        assert len(env.engine._unsettled) == 2
+        assert env.engine.running_job_ids == ()
+        env.engine.tick()
+        assert get(env.db, first).status == "failed"
+        assert get(env.db, second).status == "failed"
+        assert env.engine._unsettled == []
+    finally:
+        env.engine.stop()
