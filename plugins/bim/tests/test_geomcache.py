@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -175,3 +178,86 @@ def test_sans_ifcopenshell() -> None:
             names = [node.module]
         for n in names:
             assert n.split(".")[0] not in {"ifcopenshell", "deskgate"}
+
+
+def _set_used(root: Path, key: str, age_s: float, now: float) -> None:
+    marker = root / "v1" / key / "last_used"
+    marker.touch()
+    os.utime(marker, (now - age_s, now - age_s))
+
+
+def _big(root: Path, key: str, ids: list[int]) -> None:
+    publish(root, key, ids)
+
+
+def test_eviction_lru(tmp_path: Path) -> None:
+    now = time.time()
+    keys = {"k1": 7 * 3600.0, "k2": 6 * 3600.0, "k3": 120.0}
+    for k, age in keys.items():
+        _big(tmp_path, k, [1, 2, 3])
+        _set_used(tmp_path, k, age, now)
+    one = g._tree_size(tmp_path / "v1" / "k1")
+    res = g.evict(tmp_path, int(one * 2.5), set(), now)
+    assert res["errors"] == 0 and res["evicted"] == 1 and res["bytes"] > 0
+    assert not (tmp_path / "v1" / "k1").exists()
+    assert (tmp_path / "v1" / "k2").exists() and (tmp_path / "v1" / "k3").exists()
+    res = g.evict(tmp_path, 0, {"k2"}, now)
+    assert (tmp_path / "v1" / "k2").exists() and (tmp_path / "v1" / "k3").exists()
+    assert res["evicted"] == 0
+
+
+def test_eviction_tmp_ancien(tmp_path: Path) -> None:
+    now = time.time()
+    publish(tmp_path, KEY, [1])
+    old = tmp_path / "v1" / KEY / "tmp-old"
+    new = tmp_path / "v1" / KEY / "tmp-new"
+    for d, age in ((old, g.RECENT_S + 60), (new, 60.0)):
+        d.mkdir()
+        (d / "verts.npy").write_bytes(b"x" * 10)
+        os.utime(d, (now - age, now - age))
+    g.evict(tmp_path, 10**12, set(), now)
+    assert not old.exists() and new.exists()
+
+
+def test_eviction_epargne_recent(tmp_path: Path) -> None:
+    assert g.RECENT_S >= 14400 and g.RECENT_S > 3600
+    now = time.time()
+    publish(tmp_path, "recent", [1])
+    publish(tmp_path, "vieux", [1])
+    _set_used(tmp_path, "recent", g.RECENT_S - 60, now)
+    _set_used(tmp_path, "vieux", g.RECENT_S + 60, now)
+    g.evict(tmp_path, 0, set(), now)
+    assert (tmp_path / "v1" / "recent").exists()
+    assert not (tmp_path / "v1" / "vieux").exists()
+
+
+def test_eviction_fichier_ouvert(tmp_path: Path) -> None:
+    now = time.time()
+    publish(tmp_path, KEY, [1, 2])
+    _set_used(tmp_path, KEY, g.RECENT_S + 60, now)
+    r = g.CacheReader(tmp_path, KEY)
+    entry = r.get(1)
+    assert entry is not None
+    os.utime(tmp_path / "v1" / KEY / "last_used", (now - g.RECENT_S - 60,) * 2)
+    res = g.evict(tmp_path, 0, set(), now)
+    if (tmp_path / "v1" / KEY).exists():
+        assert res["errors"] >= 1
+    del entry
+    r.close()
+    g.evict(tmp_path, 0, set(), now)
+    assert not (tmp_path / "v1" / KEY).exists()
+
+
+@pytest.mark.proc
+def test_concurrent(tmp_path: Path) -> None:
+    procs = [
+        subprocess.Popen([sys.executable, str(WRITER), str(tmp_path), KEY, str(seed)])
+        for seed in (1, 2)
+    ]
+    assert [p.wait(timeout=120) for p in procs] == [0, 0]
+    assert len(segs(tmp_path)) == 2
+    assert not list((tmp_path / "v1" / KEY).glob("tmp-*"))
+    r = g.CacheReader(tmp_path, KEY)
+    assert r.errors == 0 and len(r) == 200
+    assert all(r.get(1000 + i) is not None for i in range(200))
+    r.close()
