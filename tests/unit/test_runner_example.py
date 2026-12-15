@@ -14,12 +14,23 @@ START = "# >>> exemples phase 4"
 END = "# <<< exemples phase 4"
 
 
-def _split() -> tuple[str, list[str]]:
-    text = (resources.files("deskgate") / "runner.example.toml").read_text(encoding="utf-8")
-    head, _, rest = text.partition(START)
-    block, _, _ = rest.partition(END)
+START_EXE = "# >>> exemple exécution"
+END_EXE = "# <<< exemple exécution"
+
+
+def _text() -> str:
+    return (resources.files("deskgate") / "runner.example.toml").read_text(encoding="utf-8")
+
+
+def _bloc(start: str, end: str) -> list[str]:
+    _, _, rest = _text().partition(start)
+    block, _, _ = rest.partition(end)
     assert block, "bloc d'exemples absent"
-    return head, block.splitlines()
+    return block.splitlines()
+
+
+def _head() -> str:
+    return _text().partition(START)[0]
 
 
 def _activate(lines: list[str]) -> str:
@@ -35,8 +46,7 @@ def _activate(lines: list[str]) -> str:
 
 
 def test_exemples_phase_4_valides() -> None:
-    head, block = _split()
-    cfg = parse_config(head + "\n" + _activate(block), "runner.example.toml")
+    cfg = parse_config(_head() + "\n" + _activate(_bloc(START, END)), "runner.example.toml")
     clash = cfg.capabilities["ifc.clash"]
     assert clash.kind == "python"
     assert clash.path_params == ["ifc_a", "ifc_b"]
@@ -44,6 +54,15 @@ def test_exemples_phase_4_valides() -> None:
     assert str(clash.settings["bcf_executable"]).endswith("deskgate-bcf.exe")
     assert cfg.capabilities["mcp.call"].kind == "mcp"
     assert "demo" in cfg.mcp_servers
+
+
+def test_exemple_execution_valide() -> None:
+    source = (
+        _head() + "\n" + _activate(_bloc(START, END)) + "\n" + _activate(_bloc(START_EXE, END_EXE))
+    )
+    cfg = parse_config(source, "runner.example.toml")
+    assert cfg.execution.max_parallel_jobs == 2
+    assert all(cap.memory_mb is not None for cap in cfg.capabilities.values())
 
 
 def test_regle_path_arguments_documentee() -> None:
