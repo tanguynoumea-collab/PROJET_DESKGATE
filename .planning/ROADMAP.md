@@ -199,7 +199,7 @@ Plans:
 **Goal:** Plus aucun fichier de contrôle lu par un processus Deskgate ne vit dans un dossier que n8n peut écrire (input.json et fichiers de dialogue du plugin dans un dossier privé du runner, PNG et document de sujets sous garde, travail en lecture seule dans le compose) ; aucune erreur d'image ne fait échouer une tâche ifc.clash ni ne lui fait dépasser son échéance ; la documentation ne promet ni parallélisme mesuré ni stabilité de summary.timings ; aucun nom, chemin ni identifiant réel dans les fichiers suivis (audit du 2026-12-15 : SEC-013, TEN-005, TEN-006, XC-001, FIAB-04, FIAB-05, XC-003, TEST-003, PER-011, PER-012, SEC-012).
 **Requirements**: TBD
 **Depends on:** Phase 12
-**Plans:** 5/6 plans executed
+**Plans:** 6/6 plans complete
 
 Plans:
 - [x] 12.1-01-PLAN.md — Cœur : input.json dans un dossier de contrôle privé, échéance dans le contrat worker, nettoyage, purge, doctor, bancs du plugin avec --input
@@ -207,7 +207,7 @@ Plans:
 - [x] 12.1-03-PLAN.md — Images jamais fatales : budget borné par l'échéance, panne après reprise non fatale, snapshots_aborted, tests des replis
 - [x] 12.1-04-PLAN.md — Compose en lecture seule, parallélisme expérimental et timings diagnostic
 - [x] 12.1-05-PLAN.md — Anonymisation de tous les fichiers suivis (noms, chemins et identifiants réels), garde permanente
-- [ ] 12.1-06-PLAN.md — Gate complet du profil (7 commandes) et garde d'anonymat
+- [x] 12.1-06-PLAN.md — Gate complet du profil (7 commandes) et garde d'anonymat
 
 ### Phase 999.1: Rappel : source unique des etats, plafond 1 Mio unique, index des rappels dus (MNT-002, ARC-005, DON-002) (BACKLOG)
 
