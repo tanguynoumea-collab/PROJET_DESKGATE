@@ -7,8 +7,10 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -272,3 +274,217 @@ def test_mesurer_setting_cli(monde: dict[str, Path]) -> None:
     assert bon.returncode == 0
     etat = json.loads((monde["out"] / "campagne-etat.json").read_text(encoding="utf-8"))
     assert etat["reglages_imposes"] == {"detection_process": "child", "keep_meshes": True}
+
+
+# ----------------------------------------------------------------------- mode --source (11-05)
+
+
+def _tache(
+    dossier: Path, nom: str, ifc_a: str, ifc_b: str | None, mtime: float = 1000, **extra: object
+) -> Path:
+    params: dict[str, object] = {
+        "ifc_a": ifc_a,
+        "selector_a": "IfcWall",
+        "selector_b": "IfcPipeSegment",
+        "mode": "intersection",
+        "tolerance": 0.01,
+        **extra,
+    }
+    if ifc_b is not None:
+        params["ifc_b"] = ifc_b
+    doc = {
+        "protocol": 1,
+        "job_id": nom,
+        "capability": "ifc.clash",
+        "params": params,
+        "settings": {"bcf_executable": "D:/ailleurs/bcf.exe", "snapshot_size": 640, "threads": 3},
+    }
+    f = dossier / f"{nom}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    os.utime(f, (mtime, mtime))
+    return f
+
+
+def _src(
+    tmp: Path,
+    *depots: Path,
+    extra: Sequence[str] = (),
+    bcf: bool = True,
+    out: str = "out",
+) -> subprocess.CompletedProcess[str]:
+    cmd = [sys.executable, str(CAMPAGNE), "inventaire", "--source", str(tmp / "source")]
+    for d in depots:
+        cmd += ["--depot", str(d)]
+    cmd += ["--out", str(tmp / out), "--min-mo", "0", *extra]
+    if bcf:
+        cmd += ["--bcf-exe", "bcf-local.exe"]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def _depot(tmp: Path, nom: str = "depot", **fichiers: int) -> Path:
+    d = tmp / nom
+    d.mkdir(exist_ok=True)
+    for name, size in fichiers.items():
+        _ifc(d / name.replace("_ifc", ".ifc"), size)
+    return d
+
+
+def _jeu(tmp: Path, out: str = "out") -> dict[str, Any]:
+    return json.loads((tmp / out / "jeu.json").read_text(encoding="utf-8"))
+
+
+def test_source_rattache_par_nom(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\autre\\projet\\x.ifc", "D:\\autre\\projet\\y.ifc", selector_x=1)
+    _tache(s, "b", "/mnt/autre/y.ifc", "/mnt/autre/x.ifc")
+    _tache(s / "sous" / "dossier", "c", "D:\\autre\\x.ifc", None, mode_x=2)
+    r = _src(tmp_path, depot)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["paires"] == 2
+    assert out["non_rejouables"] == 1  # c : sans ifc_b
+    jeu = _jeu(tmp_path)
+    for p in jeu["paires"]:
+        assert Path(p["params"]["ifc_a"]).is_file()
+        assert Path(p["params"]["ifc_b"]).is_file()
+        assert str(depot) in p["params"]["ifc_a"]
+        assert p["settings"]["bcf_executable"] == "bcf-local.exe"
+        assert p["settings"]["snapshot_size"] == 640
+        assert len(p["chemins_origine"]) == 2
+
+
+def test_source_trois_paires(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\autre\\projet\\x.ifc", "D:\\autre\\projet\\y.ifc")
+    _tache(s, "b", "/mnt/autre/y.ifc", "/mnt/autre/x.ifc")
+    _tache(s, "c", "D:\\autre\\x.ifc", "D:\\autre\\x.ifc")
+    r = _src(tmp_path, depot)
+    assert json.loads(r.stdout) == {"paires": 3, "non_rejouables": 0, "ambigues": 0}
+    kinds = sorted(p["kind"] for p in _jeu(tmp_path)["paires"])
+    assert kinds == ["auto", "deux_fichiers", "deux_fichiers"]
+
+
+def test_source_toutes_paires_sans_filtre_lourd(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, lourd_ifc=9000, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\z\\lourd.ifc", "D:\\z\\x.ifc")
+    _tache(s, "b", "D:\\z\\x.ifc", "D:\\z\\y.ifc")
+    sans = _src(tmp_path, depot, out="sans")
+    assert json.loads(sans.stdout)["paires"] == 1
+    avec = _src(tmp_path, depot, extra=["--toutes-paires"], out="avec")
+    assert json.loads(avec.stdout)["paires"] == 2
+
+
+def test_source_maquette_absente_comptee(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\z\\x.ifc", "D:\\z\\absente.ifc")
+    r = _src(tmp_path, depot)
+    assert json.loads(r.stdout) == {"paires": 0, "non_rejouables": 1, "ambigues": 0}
+
+
+def test_source_nom_ambigu_compte(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    (depot / "d1").mkdir()
+    (depot / "d2").mkdir()
+    _ifc(depot / "d1" / "z.ifc", 1000)
+    _ifc(depot / "d2" / "z.ifc", 1500)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\z\\x.ifc", "D:\\z\\z.ifc")
+    r = _src(tmp_path, depot)
+    assert json.loads(r.stdout) == {"paires": 0, "non_rejouables": 1, "ambigues": 1}
+    # deux copies de même taille : rattachée, chemin le plus petit
+    _ifc(depot / "d2" / "z.ifc", 1000)
+    r2 = _src(tmp_path, depot, out="out2")
+    assert json.loads(r2.stdout) == {"paires": 1, "non_rejouables": 0, "ambigues": 0}
+    assert Path(_jeu(tmp_path, "out2")["paires"][0]["params"]["ifc_b"]).parent.name == "d1"
+
+
+def test_source_depot_prioritaire(tmp_path: Path) -> None:
+    d1 = _depot(tmp_path, "d1", x_ifc=3000)
+    d2 = _depot(tmp_path, "d2", x_ifc=4000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\z\\x.ifc", "D:\\z\\y.ifc")
+    _src(tmp_path, d1, d2)
+    p = _jeu(tmp_path)["paires"][0]["params"]
+    assert Path(p["ifc_a"]).parent.name == "d1"
+    assert Path(p["ifc_b"]).parent.name == "d2"
+
+
+def test_source_dedoublonne(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "vieux", "D:\\a\\x.ifc", "D:\\a\\y.ifc", mtime=1000, group_radius=1)
+    _tache(s, "recent", "/b/x.ifc", "/b/y.ifc", mtime=2000, group_radius=7)
+    r = _src(tmp_path, depot)
+    assert json.loads(r.stdout)["paires"] == 1
+    assert _jeu(tmp_path)["paires"][0]["params"]["group_radius"] == 7
+
+
+def test_source_fichiers_json_quelconques(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s / "a" / "b", "ok", "D:\\a\\x.ifc", "D:\\a\\y.ifc")
+    (s / "casse.json").write_text("{pas du json", encoding="utf-8")
+    (s / "liste.json").write_text("[1, 2]", encoding="utf-8")
+    (s / "autre.json").write_text(
+        json.dumps({"capability": "autre.chose", "params": {"ifc_a": "x.ifc"}}), encoding="utf-8"
+    )
+    r = _src(tmp_path, depot)
+    assert r.returncode == 0
+    assert json.loads(r.stdout)["paires"] == 1
+
+
+def test_source_exige_bcf_exe(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    (tmp_path / "source").mkdir()
+    assert _src(tmp_path, depot, bcf=False).returncode == 2
+
+
+def test_source_et_travail_exclusifs(monde: dict[str, Path], tmp_path: Path) -> None:
+    base = [sys.executable, str(CAMPAGNE), "inventaire", "--depot", str(monde["depot"])]
+    base += ["--out", str(monde["out"]), "--bcf-exe", "x"]
+    deux = subprocess.run(
+        [*base, "--travail", str(monde["travail"]), "--source", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    aucun = subprocess.run(base, capture_output=True, text=True, check=False)
+    assert deux.returncode == 2
+    assert aucun.returncode == 2
+
+
+def test_source_sortie_sans_nom(tmp_path: Path) -> None:
+    depot = _depot(tmp_path)
+    _ifc(depot / "Zorglub-Secret.ifc", 3000)
+    _ifc(depot / "Quenelle-Annexe.ifc", 2000)
+    s = tmp_path / "source"
+    _tache(
+        s,
+        "a",
+        "D:\\Client-Mystere\\Zorglub-Secret.ifc",
+        "D:\\Client-Mystere\\Quenelle-Annexe.ifc",
+        selector_a="IfcWall, Name='Cloison-Gamma'",
+    )
+    _tache(s, "b", "D:\\Client-Mystere\\Absente-Lune.ifc", "D:\\Client-Mystere\\Zorglub-Secret.ifc")
+    r = _src(tmp_path, depot)
+    out = (r.stdout + r.stderr).lower()
+    assert json.loads(r.stdout) == {"paires": 1, "non_rejouables": 1, "ambigues": 0}
+    for mot in ("zorglub", "quenelle", "client", "mystere", "absente", "cloison", "\\", ".ifc"):
+        assert mot not in out
+    assert str(tmp_path).lower() not in out
+
+
+def test_source_interdits_incluent_chemins_d_origine(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\Client-Mystere\\Projet-Lune\\Fichier-Etranger.ifc", "/mnt/y.ifc")
+    _ifc(depot / "Fichier-Etranger.ifc", 2500)
+    _src(tmp_path, depot, extra=["--toutes-paires"])
+    lines = (tmp_path / "out" / "interdits.txt").read_text(encoding="utf-8").splitlines()
+    for terme in ("fichier-etranger", "client-mystere", "projet-lune", "mystere"):
+        assert terme in lines

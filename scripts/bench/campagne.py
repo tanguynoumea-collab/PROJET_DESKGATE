@@ -7,6 +7,12 @@ Environnement de dev. Trois sous-commandes, à enchaîner puis à clore par `rap
     uv run python scripts/bench/campagne.py mesurer --out <dossier> --python <python du plugin bim>
     uv run python scripts/bench/campagne.py banc --out <dossier> --python <python du plugin bim>
 
+Mode `--source <fichiers de tâche>` : fichiers `*.json` de tâches `ifc.clash` d'un autre PC
+(chemins étrangers) ; chaque maquette est rattachée par son nom de fichier dans les `--depot`
+(le premier qui la contient gagne ; même nom à tailles différentes = ambigu), `--bcf-exe` est
+requis, `--toutes-paires` supprime le filtre sur la maquette la plus lourde. Une paire non
+rattachée est comptée non rejouable, jamais devinée.
+
 Les paramètres des paires ne sont jamais inventés : ils sont relus dans les `input.json` des
 dossiers de tâches existants. Le plafond (24 576 Mio) et le délai (10 800 s) sont portés par les
 arguments du pilote, jamais par la configuration du runner. `jeu.json` contient des chemins : il
@@ -28,7 +34,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
@@ -134,6 +140,11 @@ def derive_terms(pairs: list[dict[str, Any]], strings_by_file: dict[str, list[st
                 add(part)
             for s in strings_by_file.get(path, []):
                 add(s)
+        for orig in pair.get("chemins_origine", []):
+            win = PureWindowsPath(orig)
+            add(win.stem)
+            for part in win.parent.parts:
+                add(part)
         for key in ("bcf_project", "bcf_author"):
             v = params.get(key)
             if isinstance(v, str) and v.lower() != "deskgate":
@@ -167,12 +178,111 @@ def heaviest_ifc(depot: Path) -> Path | None:
     return best[2] if best else None
 
 
-def inventaire(args: argparse.Namespace) -> int:
-    heavy = heaviest_ifc(Path(args.depot))
-    if heavy is None or heavy.stat().st_size < args.min_mo * 1024 * 1024:
-        print("maquette lourde introuvable ou trop petite", file=sys.stderr)
-        return 2
-    heavy_n = norm(str(heavy))
+def heaviest_of(depots: list[Path]) -> Path | None:
+    """Maquette la plus lourde de tous les dépôts (taille, puis chemin)."""
+    cands = [h for h in (heaviest_ifc(d) for d in depots) if h is not None]
+    return max(cands, key=lambda h: (h.stat().st_size, str(h)), default=None)
+
+
+def nom_de_base(chemin: str) -> str:
+    """Nom du fichier d'un chemin d'un autre PC, séparateurs `\\` ou `/`."""
+    return PureWindowsPath(chemin).name
+
+
+def index_depots(depots: list[Path]) -> list[dict[str, list[Path]]]:
+    """Un index par dépôt (ordre = priorité) : nom en minuscules vers les `.ifc` trouvés."""
+    out: list[dict[str, list[Path]]] = []
+    for depot in depots:
+        idx: dict[str, list[Path]] = {}
+        for root, _dirs, files in os.walk(depot):
+            for name in files:
+                if name.lower().endswith(".ifc"):
+                    idx.setdefault(name.casefold(), []).append(Path(root) / name)
+        out.append(idx)
+    return out
+
+
+def rattacher(
+    nom: str, depots: list[Path] | list[dict[str, list[Path]]]
+) -> tuple[Path | None, bool]:
+    """Maquette locale de même nom : (chemin, False), (None, True) si ambigu, sinon (None, False).
+
+    Le premier dépôt qui contient le nom l'emporte ; plusieurs copies de tailles différentes
+    dans ce dépôt sont ambiguës, jamais devinées.
+    """
+    indexes = [d if isinstance(d, dict) else index_depots([d])[0] for d in depots]
+    for idx in indexes:
+        cands = idx.get(nom.casefold())
+        if not cands:
+            continue
+        try:
+            sizes = {c.stat().st_size for c in cands}
+        except OSError:
+            return None, True
+        if len(sizes) == 1:
+            return min(cands, key=str), False
+        return None, True
+    return None, False
+
+
+def _pair_key(params: dict[str, Any], a: Any, b: Any) -> tuple[Any, ...]:
+    return (
+        a,
+        b,
+        params.get("selector_a"),
+        params.get("selector_b"),
+        params.get("mode"),
+        params.get("tolerance", params.get("clearance")),
+    )
+
+
+def _build_pair(
+    doc: dict[str, Any],
+    params: dict[str, Any],
+    key: tuple[Any, ...],
+    source: str,
+    bcf_exe: str | None,
+    strings_by_file: dict[str, list[str]],
+    origine: list[str] | None = None,
+) -> dict[str, Any]:
+    settings = dict(doc.get("settings") or {})
+    if bcf_exe:
+        settings["bcf_executable"] = bcf_exe
+    files: list[dict[str, Any]] = []
+    for path in dict.fromkeys([params["ifc_a"], params["ifc_b"]]):
+        schema, strings = header_info(Path(path))
+        strings_by_file[path] = strings
+        files.append(
+            {
+                "path": path,
+                "size_mb": round(Path(path).stat().st_size / (1024 * 1024), 1),
+                "schema": schema,
+            }
+        )
+    pair: dict[str, Any] = {
+        "label": "",
+        "kind": "auto" if norm(params["ifc_a"]) == norm(params["ifc_b"]) else "deux_fichiers",
+        "params": params,
+        "settings": settings,
+        "source": source,
+        "fichiers": files,
+        "_sort": (
+            -sum(Path(f["path"]).stat().st_size for f in files),
+            hashlib.sha256(repr(key).encode("utf-8")).hexdigest(),
+        ),
+    }
+    if origine is not None:
+        pair["chemins_origine"] = origine
+    return pair
+
+
+def _collect_travail(args: argparse.Namespace, depots: list[Path]) -> tuple[dict[Any, Any], int]:
+    heavy_n = ""
+    if not args.toutes_paires:
+        heavy = heaviest_of(depots)
+        if heavy is None or heavy.stat().st_size < args.min_mo * 1024 * 1024:
+            raise SystemExit("maquette lourde introuvable ou trop petite")
+        heavy_n = norm(str(heavy))
     best: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
     missing: set[tuple[Any, ...]] = set()
     for inp in sorted(Path(args.travail).glob("*/input.json")):
@@ -184,16 +294,9 @@ def inventaire(args: argparse.Namespace) -> int:
             continue
         a, b = params.get("ifc_a"), params.get("ifc_b")
         names = [x for x in (a, b) if isinstance(x, str)]
-        if not any(norm(x) == heavy_n for x in names):
+        if heavy_n and not any(norm(x) == heavy_n for x in names):
             continue
-        key = (
-            a,
-            b,
-            params.get("selector_a"),
-            params.get("selector_b"),
-            params.get("mode"),
-            params.get("tolerance", params.get("clearance")),
-        )
+        key = _pair_key(params, a, b)
         if not (
             isinstance(a, str) and isinstance(b, str) and Path(a).is_file() and Path(b).is_file()
         ):
@@ -202,39 +305,88 @@ def inventaire(args: argparse.Namespace) -> int:
         mtime = inp.stat().st_mtime
         if key not in best or mtime > best[key][0]:
             best[key] = (mtime, doc)
+    return {
+        k: (v[1], str(Path(args.travail) / str(v[1].get("job_id", "")))) for k, v in best.items()
+    }, len(missing)
+
+
+def _collect_source(
+    args: argparse.Namespace, depots: list[Path]
+) -> tuple[dict[Any, Any], int, int]:
+    heavy_name = ""
+    if not args.toutes_paires:
+        heavy = heaviest_of(depots)
+        if heavy is None or heavy.stat().st_size < args.min_mo * 1024 * 1024:
+            raise SystemExit("maquette lourde introuvable ou trop petite")
+        heavy_name = heavy.name.casefold()
+    best: dict[tuple[Any, ...], tuple[float, dict[str, Any], Path]] = {}
+    for inp in sorted(Path(args.source).rglob("*.json")):
+        doc = read_json(inp)
+        if not isinstance(doc, dict) or doc.get("capability") != "ifc.clash":
+            continue
+        params = doc.get("params")
+        if not isinstance(params, dict) or not isinstance(params.get("ifc_a"), str):
+            continue
+        a = params["ifc_a"]
+        b = params.get("ifc_b") if isinstance(params.get("ifc_b"), str) else None
+        names = [nom_de_base(x).casefold() for x in (a, b) if x]
+        if heavy_name and heavy_name not in names:
+            continue
+        key = _pair_key(params, names[0], names[1] if b else None)
+        try:
+            mtime = inp.stat().st_mtime
+        except OSError:
+            continue
+        if key not in best or mtime > best[key][0]:
+            best[key] = (mtime, doc, inp)
+    indexes = index_depots(depots)
+    found: dict[tuple[Any, ...], tuple[dict[str, Any], str]] = {}
+    non_rej = 0
+    ambigues = 0
+    for key, (_mtime, doc, inp) in best.items():
+        params = dict(doc["params"])
+        if not isinstance(params.get("ifc_b"), str):
+            non_rej += 1
+            continue
+        origine = [params["ifc_a"], params["ifc_b"]]
+        local: list[Path | None] = []
+        ambig = False
+        for orig in origine:
+            path, amb = rattacher(nom_de_base(orig), indexes)
+            local.append(path)
+            ambig = ambig or amb
+        if local[0] is None or local[1] is None:
+            non_rej += 1
+            ambigues += 1 if ambig else 0
+            continue
+        params["ifc_a"], params["ifc_b"] = str(local[0]), str(local[1])
+        found[key] = ({**doc, "params": params, "_origine": origine}, str(inp))
+    return found, non_rej, ambigues
+
+
+def inventaire(args: argparse.Namespace) -> int:
+    depots = [Path(d) for d in args.depot]
+    if bool(args.source) == bool(args.travail):
+        print("--travail ou --source (un seul des deux)", file=sys.stderr)
+        return 2
+    if args.source and not args.bcf_exe:
+        print("--bcf-exe est requis avec --source", file=sys.stderr)
+        return 2
+    try:
+        if args.source:
+            found, non_rej, ambigues = _collect_source(args, depots)
+        else:
+            found, non_rej = _collect_travail(args, depots)
+            ambigues = 0
+    except SystemExit as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     pairs: list[dict[str, Any]] = []
     strings_by_file: dict[str, list[str]] = {}
-    for key, (_mtime, doc) in best.items():
-        params = doc["params"]
-        settings = dict(doc.get("settings") or {})
-        if args.bcf_exe:
-            settings["bcf_executable"] = args.bcf_exe
-        files: list[dict[str, Any]] = []
-        for path in dict.fromkeys([params["ifc_a"], params["ifc_b"]]):
-            schema, strings = header_info(Path(path))
-            strings_by_file[path] = strings
-            files.append(
-                {
-                    "path": path,
-                    "size_mb": round(Path(path).stat().st_size / (1024 * 1024), 1),
-                    "schema": schema,
-                }
-            )
+    for key, (doc, source) in found.items():
+        origine = doc.get("_origine")
         pairs.append(
-            {
-                "label": "",
-                "kind": "auto"
-                if norm(params["ifc_a"]) == norm(params["ifc_b"])
-                else "deux_fichiers",
-                "params": params,
-                "settings": settings,
-                "source": str(Path(args.travail) / str(doc.get("job_id", ""))),
-                "fichiers": files,
-                "_sort": (
-                    -sum(Path(f["path"]).stat().st_size for f in files),
-                    hashlib.sha256(repr(key).encode("utf-8")).hexdigest(),
-                ),
-            }
+            _build_pair(doc, doc["params"], key, source, args.bcf_exe, strings_by_file, origine)
         )
     pairs.sort(key=lambda p: p["_sort"])
     for i, pair in enumerate(pairs, 1):
@@ -242,10 +394,15 @@ def inventaire(args: argparse.Namespace) -> int:
         del pair["_sort"]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    write_json(out / "jeu.json", {"schema": 1, "paires": pairs, "non_rejouables": len(missing)})
+    jeu: dict[str, Any] = {"schema": 1, "paires": pairs, "non_rejouables": non_rej}
+    summary: dict[str, int] = {"paires": len(pairs), "non_rejouables": non_rej}
+    if args.source:
+        jeu["ambigues"] = ambigues
+        summary["ambigues"] = ambigues
+    write_json(out / "jeu.json", jeu)
     terms = derive_terms(pairs, strings_by_file)
     (out / "interdits.txt").write_text("".join(t + "\n" for t in terms), encoding="utf-8")
-    print(json.dumps({"paires": len(pairs), "non_rejouables": len(missing)}))
+    print(json.dumps(summary))
     return 0
 
 
@@ -565,8 +722,18 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     inv = sub.add_parser("inventaire", help="paires rejouables, jeu.json et interdits.txt")
-    inv.add_argument("--travail", required=True)
-    inv.add_argument("--depot", required=True)
+    src = inv.add_mutually_exclusive_group(required=True)
+    src.add_argument("--travail", help="dossiers de tâches de ce PC (*/input.json)")
+    src.add_argument("--source", help="fichiers de tâche d'un autre PC (*.json, toute profondeur)")
+    inv.add_argument(
+        "--depot",
+        action="append",
+        required=True,
+        help="dépôt de maquettes, répétable (ordre = priorité)",
+    )
+    inv.add_argument(
+        "--toutes-paires", action="store_true", help="aucun filtre sur la maquette la plus lourde"
+    )
     inv.add_argument("--out", required=True)
     inv.add_argument("--min-mo", type=float, default=400)
     inv.add_argument("--bcf-exe")
