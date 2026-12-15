@@ -65,7 +65,7 @@ Règles :
 - les tables ne changent que le texte : GUID et regroupement restent identiques ;
 - un « / » dans une valeur est remplacé par « - » ; pas de suffixe « (+N) ».
 
-Les paramètres complets du projet pilote PIC sont dans `n8n/examples/ifc-clash-params.json`. Extrait :
+Les paramètres complets du projet pilote PRJ sont dans `n8n/examples/ifc-clash-params.json`. Extrait :
 
 ```json
 {

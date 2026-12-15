@@ -12,7 +12,7 @@ from _support.clash_env import ClashEnv
 
 pytestmark = [pytest.mark.bim, pytest.mark.proc]
 
-PIC = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
+TITLE_TEMPLATE = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
 TABLES: dict[str, Any] = {
     "building": {"Nord": "BaN", "Sud": "BaS"},
     "storey": {"N_10_P00": "P00", "N_11_P01": "P01", "L0": "P00"},
@@ -62,7 +62,9 @@ def codes(res: dict[str, Any]) -> list[str]:
 
 def test_titres_gabarit_et_tables(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
-    _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": TABLES})
+    _, res = lance(
+        clash_env, settings, {**ETAGES, "title_template": TITLE_TEMPLATE, "mappings": TABLES}
+    )
     assert titres(clash_env) == [
         "BaN/P00/CVC-ARC/Gaine x Mur",
         "BaN/P01/CVC-ARC/Gaine x Mur",
@@ -79,7 +81,7 @@ def test_titres_defaut_sans_gabarit(clash_env: ClashEnv, settings: dict[str, Any
 
 def test_titres_gabarit_sans_tables(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
-    _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC})
+    _, res = lance(clash_env, settings, {**ETAGES, "title_template": TITLE_TEMPLATE})
     assert titres(clash_env) == [
         "Nord/N_10_P00/PRJ-CVC-etages-PRJ-ARC-etages/IfcDuctSegment x IfcWall",
         "Nord/N_11_P01/PRJ-CVC-etages-PRJ-ARC-etages/IfcDuctSegment x IfcWall",
@@ -90,7 +92,9 @@ def test_titres_gabarit_sans_tables(clash_env: ClashEnv, settings: dict[str, Any
 def test_valeur_absente_de_la_table(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     tables = {**TABLES, "storey": {"N_10_P00": "P00", "L0": "P00"}}
-    _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": tables})
+    _, res = lance(
+        clash_env, settings, {**ETAGES, "title_template": TITLE_TEMPLATE, "mappings": tables}
+    )
     assert "BaN/N_11_P01/CVC-ARC/Gaine x Mur" in titres(clash_env)
     assert codes(res).count("mapping_missing") == 1
     (detail,) = [d for d in res["summary"]["warning_details"] if d["code"] == "mapping_missing"]
@@ -113,7 +117,7 @@ def test_guid_stable_si_les_tables_changent(clash_env: ClashEnv, settings: dict[
 
     lance(clash_env, settings, ETAGES)
     sans = empreinte()
-    lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": TABLES})
+    lance(clash_env, settings, {**ETAGES, "title_template": TITLE_TEMPLATE, "mappings": TABLES})
     avec = empreinte()
     assert sans == avec and len(sans) == 2
 
@@ -148,7 +152,9 @@ def test_ifc2x3_par_type(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
 
 def test_un_seul_bcf_trie(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
-    _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": TABLES})
+    _, res = lance(
+        clash_env, settings, {**ETAGES, "title_template": TITLE_TEMPLATE, "mappings": TABLES}
+    )
     assert [a["kind"] for a in res["artifacts"]].count("bcf") == 1
     liste = titres(clash_env)
     assert liste == sorted(liste)

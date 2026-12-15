@@ -146,14 +146,14 @@ def _build(
     return bcf, tmp / "clashes.json"
 
 
-PIC = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
+TITLE_TEMPLATE = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
 ALLOWED = {"building": {"BaN", "BaS"}, "trade_a": {"CVC"}, "trade_b": {"ARC"}}
 
 
 def _run(
     bcf: Path,
     clashes: Path,
-    template: str | None = PIC,
+    template: str | None = TITLE_TEMPLATE,
     allowed: dict[str, set[str]] | None = None,
 ) -> dict[str, Any]:
     return _module().check(bcf, clashes, template, ALLOWED if allowed is None else allowed)
