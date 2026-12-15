@@ -207,3 +207,194 @@ def test_contenu_bcf_absent_d_un_cote(tmp_path: Path) -> None:
     assert c["pairs"][0]["bcf_contenu_identique"] is False
     assert c["pairs"][1]["bcf_contenu_identique"] is None
     assert c["identique"] is False
+
+
+# --- Contrat du pipeline (--contrat) : données synthétiques, GUID factices ---------------------
+
+
+def _guids(lab: str) -> tuple[str, str, str]:
+    return f"zz-grp-{lab}", f"zz-obj-a-{lab}", f"zz-obj-b-{lab}"
+
+
+def _clashes_doc(lab: str) -> dict:
+    gid, a, b = _guids(lab)
+    return {
+        "unit": "m",
+        "mode": "intersection",
+        "threshold": 0.0,
+        "counts": {"clashes": 1, "returned": 1, "groups": 1},
+        "truncated": False,
+        "pairs_omitted": False,
+        "groups_omitted": False,
+        "groups": [
+            {
+                "id": gid,
+                "count": 1,
+                "clashes": [{"a_global_id": a, "b_global_id": b, "distance": 0.1}],
+            }
+        ],
+    }
+
+
+def _bcfv(*comps: str) -> bytes:
+    xs = "".join(f'<Component IfcGuid="{c}"/>' for c in comps)
+    return (
+        "<VisualizationInfo><Components><Visibility DefaultVisibility='false'><Exceptions>"
+        f"{xs}</Exceptions></Visibility></Components></VisualizationInfo>"
+    ).encode()
+
+
+def _bcf_doc(path: Path, lab: str) -> None:
+    gid, a, b = _guids(lab)
+    _bcf(
+        path,
+        {
+            f"{gid}/markup.bcf": f'<Markup><Topic Guid="{gid}"/></Markup>'.encode(),
+            f"{gid}/viewpoint.bcfv": _bcfv(a, b),
+        },
+        (2026, 1, 1, 0, 0, 0),
+    )
+
+
+def _ecrire(work: Path, nom: str, doc: object) -> None:
+    (work / nom).write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _contrat_campagne(root: Path) -> Path:
+    root.mkdir(parents=True)
+    _ecrire(root, "jeu.json", {"paires": [{"label": lab} for lab in LABELS]})
+    for lab in LABELS:
+        work = _work(root, lab)
+        work.mkdir(parents=True)
+        _ecrire(
+            work,
+            "result.json",
+            {
+                "ok": True,
+                "artifacts": [
+                    {"kind": "clashes", "path": "/data/travail/j1/clashes.json"},
+                    {"kind": "bcf", "path": "/data/travail/j1/conflits.bcf"},
+                    {"kind": "snapshot", "path": "/data/travail/j1/s.png"},
+                ],
+            },
+        )
+        _ecrire(work, "clashes.json", _clashes_doc(lab))
+        _bcf_doc(work / "conflits.bcf", lab)
+    return root
+
+
+def _contrat(tmp_path: Path, campagne: Path, *extra: str) -> tuple[Path, int, dict]:
+    dest = tmp_path / "out"
+    r = subprocess.run(
+        [sys.executable, str(SORTIES), "--contrat", f"h0={campagne}", "--dest", str(dest), *extra],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if r.returncode != 0:
+        return dest, r.returncode, {}
+    return dest, 0, json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["contrats"][0]
+
+
+def _phrase(tmp_path: Path, campagne: Path) -> str:
+    return _contrat(tmp_path, campagne)[2]["phrase"]
+
+
+def test_contrat_respecte(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    assert _phrase(tmp_path, c) == "Contrat du pipeline (h0) : respecté (2 paire(s) contrôlée(s))."
+
+
+def test_contrat_drapeau_tronque(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    doc = _clashes_doc("paire-01") | {"pairs_omitted": True}
+    _ecrire(_work(c), "clashes.json", doc)
+    assert "non respecté (paire-01 : règle 1)" in _phrase(tmp_path, c)
+
+
+def test_contrat_guid_vide(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    doc = _clashes_doc("paire-01")
+    doc["groups"][0]["clashes"][0]["b_global_id"] = ""
+    _ecrire(_work(c), "clashes.json", doc)
+    assert "non respecté (paire-01 : règle 1)" in _phrase(tmp_path, c)
+
+
+def test_contrat_compte_incoherent(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    doc = _clashes_doc("paire-02")
+    doc["counts"]["clashes"] = 5
+    _ecrire(_work(c, "paire-02"), "clashes.json", doc)
+    assert "non respecté (paire-02 : règle 1)" in _phrase(tmp_path, c)
+
+
+def test_contrat_deux_artefacts_clashes(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    res = json.loads((_work(c) / "result.json").read_text(encoding="utf-8"))
+    res["artifacts"].append({"kind": "clashes", "path": "/data/travail/j1/clashes.json"})
+    _ecrire(_work(c), "result.json", res)
+    assert "non respecté (paire-01 : règle 2)" in _phrase(tmp_path, c)
+
+
+def test_contrat_sujet_manquant(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    _bcf(_work(c) / "conflits.bcf", {"autre/markup.bcf": b"<Markup/>"}, (2026, 1, 1, 0, 0, 0))
+    assert "non respecté (paire-01 : règle 3)" in _phrase(tmp_path, c)
+
+
+def test_contrat_composant_etranger(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    gid, a, b = _guids("paire-01")
+    _bcf(
+        _work(c) / "conflits.bcf",
+        {
+            f"{gid}/markup.bcf": f'<Markup><Topic Guid="{gid}"/></Markup>'.encode(),
+            f"{gid}/viewpoint.bcfv": _bcfv(a, b, "zz-etranger"),
+        },
+        (2026, 1, 1, 0, 0, 0),
+    )
+    assert "non respecté (paire-01 : règle 3)" in _phrase(tmp_path, c)
+
+
+def test_contrat_objet_absent_du_point_de_vue(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    gid, a, _ = _guids("paire-01")
+    _bcf(
+        _work(c) / "conflits.bcf",
+        {
+            f"{gid}/markup.bcf": f'<Markup><Topic Guid="{gid}"/></Markup>'.encode(),
+            f"{gid}/viewpoint.bcfv": _bcfv(a),
+        },
+        (2026, 1, 1, 0, 0, 0),
+    )
+    assert "non respecté (paire-01 : règle 3)" in _phrase(tmp_path, c)
+
+
+def test_contrat_paire_non_mesuree(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    _ecrire(_work(c, "paire-02"), "result.json", {"ok": False})
+    phrase = _phrase(tmp_path, c)
+    assert (
+        phrase
+        == "Contrat du pipeline (h0) : respecté (1 paire(s) contrôlée(s), 1 non contrôlée(s))."
+    )
+    _ecrire(_work(c), "result.json", {"ok": False})
+    assert _phrase(tmp_path, c) == "Contrat du pipeline (h0) : indéterminé (aucune paire mesurée)."
+
+
+def test_contrat_seul_sans_comparer(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    _, code, contrat = _contrat(tmp_path, c)
+    assert code == 0
+    assert contrat["verdict"] == "respecté"
+
+
+def test_contrat_sans_chemin_ni_guid(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    dest, code, _ = _contrat(tmp_path, c)
+    assert code == 0
+    for ext in ("md", "json"):
+        txt = Path(f"{dest}.{ext}").read_text(encoding="utf-8")
+        assert str(tmp_path) not in txt
+        assert "zz-" not in txt
+        assert not re.search(r"[A-Za-z]:[\\/]", txt)

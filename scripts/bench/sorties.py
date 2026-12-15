@@ -12,6 +12,14 @@ d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin apparaît)
     uv run python scripts/bench/sorties.py --comparer temoin=<dossier> essai=<dossier> \
         --dest docs/mesures/sorties-phase-8 [--interdits <interdits.txt>] [--titre "..."]
 
+Contrôle du contrat du pipeline de coordination sur les sorties réelles d'une campagne (comptes
+seulement, jamais un GUID) :
+
+    uv run python scripts/bench/sorties.py --contrat h0=<dossier> --dest docs/mesures/contrat
+
+Les règles de lecture sont réécrites ici : rien n'est importé du pipeline ni de `bcf` (le BCF se
+lit avec `zipfile` et `xml.etree`).
+
 Codes de retour : 0 réussi, 2 usage ou étiquette invalide, 3 écriture refusée.
 """
 
@@ -25,6 +33,7 @@ import sys
 import zipfile
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 LABEL_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
@@ -187,6 +196,198 @@ def compare_campaigns(temoin: Path, essai: Path) -> list[dict[str, Any]]:
     return pairs
 
 
+def _tag(e: ET.Element) -> str:
+    return e.tag.rsplit("}", 1)[-1]
+
+
+def _texte(v: Any) -> bool:
+    return isinstance(v, str) and bool(v)
+
+
+def _lire_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _groupes(clashes: Any) -> list[Any]:
+    g = clashes.get("groups") if isinstance(clashes, dict) else None
+    return g if isinstance(g, list) else []
+
+
+def _paires_groupe(g: Any) -> list[Any]:
+    c = g.get("clashes") if isinstance(g, dict) else None
+    return c if isinstance(c, list) else []
+
+
+def _ecarts_regle_1(clashes: Any) -> int:
+    if not isinstance(clashes, dict):
+        return 1
+    n = 0
+    n += clashes.get("unit") != "m"
+    n += sum(
+        1 for k in ("truncated", "pairs_omitted", "groups_omitted") if clashes.get(k) is not False
+    )
+    if not isinstance(clashes.get("groups"), list):
+        return n + 1
+    total = 0
+    for g in clashes["groups"]:
+        paires = _paires_groupe(g)
+        n += not (isinstance(g, dict) and _texte(g.get("id")) and paires)
+        total += len(paires)
+        n += sum(
+            1
+            for c in paires
+            if not (
+                isinstance(c, dict)
+                and _texte(c.get("a_global_id"))
+                and _texte(c.get("b_global_id"))
+            )
+        )
+    counts = clashes.get("counts")
+    n += not (isinstance(counts, dict) and counts.get("clashes") == total)
+    return int(n)
+
+
+def _ecarts_regle_2(result: dict[str, Any]) -> int:
+    arts = result.get("artifacts")
+    arts = [a for a in arts if isinstance(a, dict)] if isinstance(arts, list) else []
+
+    def noms(kind: str) -> list[str]:
+        return [
+            str(a.get("path", "")).replace("\\", "/").rsplit("/", 1)[-1]
+            for a in arts
+            if a.get("kind") == kind
+        ]
+
+    clashes, bcf = noms("clashes"), noms("bcf")
+    n = int(len(clashes) != 1 or clashes[0] != "clashes.json")
+    n += int(len(bcf) > 1 or any(x != "conflits.bcf" for x in bcf))
+    return n
+
+
+def _a_artefact_bcf(result: dict[str, Any]) -> bool:
+    arts = result.get("artifacts")
+    return isinstance(arts, list) and any(
+        isinstance(a, dict) and a.get("kind") == "bcf" for a in arts
+    )
+
+
+def _sujets_bcf(path: Path) -> dict[str, tuple[str | None, set[str]]] | None:
+    """Par dossier de sujet : (Guid du Topic, GUID des composants de tous ses `.bcfv`)."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            sujets: dict[str, tuple[str | None, set[str]]] = {}
+            for nom in z.namelist():
+                dossier, sep, reste = nom.partition("/")
+                if not sep or not reste:
+                    continue
+                guid, comps = sujets.setdefault(dossier, (None, set()))
+                if reste == "markup.bcf":
+                    for e in ET.fromstring(z.read(nom)).iter():  # noqa: S314
+                        if _tag(e) == "Topic":
+                            guid = e.get("Guid")
+                            break
+                elif reste.endswith(".bcfv"):
+                    comps |= {
+                        e.get("IfcGuid") or ""
+                        for e in ET.fromstring(z.read(nom)).iter()  # noqa: S314
+                        if _tag(e) == "Component"
+                    }
+                sujets[dossier] = (guid, comps)
+            return sujets
+    except (OSError, zipfile.BadZipFile, ET.ParseError):
+        return None
+
+
+def _ecarts_regle_3(clashes: Any, bcf: Path) -> tuple[int, int]:
+    """(écarts, nombre de sujets) : un sujet par groupe, composants limités aux objets du groupe."""
+    sujets = _sujets_bcf(bcf)
+    if sujets is None:
+        return 1, 0
+    n = 0
+    ids: set[str] = set()
+    for g in _groupes(clashes):
+        gid = g.get("id") if isinstance(g, dict) else None
+        if not _texte(gid):
+            continue
+        ids.add(str(gid))
+        if str(gid) not in sujets:
+            n += 1
+            continue
+        guid, comps = sujets[str(gid)]
+        n += guid != gid
+        objets = {
+            c.get(k)
+            for c in _paires_groupe(g)
+            if isinstance(c, dict)
+            for k in ("a_global_id", "b_global_id")
+        }
+        n += len(comps - objets)
+        n += len(objets - comps)
+    n += sum(1 for d in sujets if d not in ids)
+    return int(n), len(sujets)
+
+
+def controle_contrat(work: Path) -> dict[str, Any]:
+    """Applique les règles de lecture du pipeline à une paire ; des comptes, jamais des GUID."""
+    result = _lire_json(work / "result.json")
+    if not (isinstance(result, dict) and result.get("ok") is True):
+        return {
+            "controlee": False,
+            "groupes": None,
+            "paires": None,
+            "sujets": None,
+            "regle_1": None,
+            "regle_2": None,
+            "regle_3": None,
+            "ecarts": {"regle_1": 0, "regle_2": 0, "regle_3": 0},
+        }
+    clashes = _lire_json(work / "clashes.json")
+    e1, e2 = _ecarts_regle_1(clashes), _ecarts_regle_2(result)
+    groupes = _groupes(clashes)
+    e3: int | None = None
+    sujets = 0
+    if _a_artefact_bcf(result):
+        e3, sujets = _ecarts_regle_3(clashes, work / "conflits.bcf")
+    return {
+        "controlee": True,
+        "groupes": len(groupes),
+        "paires": sum(len(_paires_groupe(g)) for g in groupes),
+        "sujets": sujets if e3 is not None else None,
+        "regle_1": e1 == 0,
+        "regle_2": e2 == 0,
+        "regle_3": None if e3 is None else e3 == 0,
+        "ecarts": {"regle_1": e1, "regle_2": e2, "regle_3": e3 or 0},
+    }
+
+
+def contrat_campagne(etiquette: str, campagne: Path) -> dict[str, Any]:
+    pairs = [{"label": lab, **controle_contrat(_work(campagne, lab))} for lab in _labels(campagne)]
+    controlees = [p for p in pairs if p["controlee"]]
+    verdict, motif = "respecté", ""
+    for p in controlees:
+        regles = [k for k in (1, 2, 3) if p[f"regle_{k}"] is False]
+        if regles:
+            verdict, motif = "non respecté", f"{p['label']} : règle {regles[0]}"
+            break
+    else:
+        if not controlees:
+            verdict, motif = "indéterminé", "aucune paire mesurée"
+        else:
+            motif = f"{len(controlees)} paire(s) contrôlée(s)"
+            if len(controlees) < len(pairs):
+                motif += f", {len(pairs) - len(controlees)} non contrôlée(s)"
+    return {
+        "etiquette": etiquette,
+        "verdict": verdict,
+        "motif": motif,
+        "phrase": f"Contrat du pipeline ({etiquette}) : {verdict} ({motif}).",
+        "pairs": pairs,
+    }
+
+
 def _comparison(lab0: str, lab1: str, temoin: Path, essai: Path) -> dict[str, Any]:
     pairs = compare_campaigns(temoin, essai)
     done = [p for p in pairs if p["comparee"]]
@@ -207,7 +408,42 @@ def _oui_ou_tiret(b: bool | None) -> str:
     return "-" if b is None else _oui(b)
 
 
-def render_md(titre: str, comparaisons: list[dict[str, Any]]) -> str:
+def _compte(v: Any) -> str:
+    return "-" if v is None else str(v)
+
+
+def _render_contrats(contrats: list[dict[str, Any]]) -> list[str]:
+    md = ["## Contrat du pipeline", ""]
+    for c in contrats:
+        md += [
+            f"### {c['etiquette']}",
+            "",
+            c["phrase"],
+            "",
+            "| paire | contrôlée | groupes | paires | sujets | règle 1 | règle 2 | règle 3 |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for p in c["pairs"]:
+            md.append(
+                f"| {p['label']} | {_oui(p['controlee'])} | {_compte(p['groupes'])} "
+                f"| {_compte(p['paires'])} | {_compte(p['sujets'])} "
+                f"| {_oui_ou_tiret(p['regle_1'])} | {_oui_ou_tiret(p['regle_2'])} "
+                f"| {_oui_ou_tiret(p['regle_3'])} |"
+            )
+        md.append("")
+    md += [
+        "Règles : clashes.json en mètres, complet (aucun drapeau de troncature), paires à GUID "
+        "non vides et compte cohérent ; un artefact clashes, au plus un artefact bcf ; un sujet "
+        "par groupe, GUID = dossier = groupe, composants des points de vue limités aux objets du "
+        "groupe et les contenant tous.",
+        "",
+    ]
+    return md
+
+
+def render_md(
+    titre: str, comparaisons: list[dict[str, Any]], contrats: list[dict[str, Any]] | None = None
+) -> str:
     md = [f"# {titre}", ""]
     head = (
         "| paire | conflits identiques | bcf-input identique | BCF identique (contenu) "
@@ -235,21 +471,27 @@ def render_md(titre: str, comparaisons: list[dict[str, Any]]) -> str:
                 f"| {png['pixels_max']} | {png['absents_essai'] + png['absents_temoin']} |"
             )
         md.append("")
+    if contrats:
+        md += _render_contrats(contrats)
     return "\n".join(md)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--comparer", nargs=2, action="append", metavar="ETIQUETTE=DOSSIER")
+    ap.add_argument("--contrat", action="append", default=[], metavar="ETIQUETTE=DOSSIER")
     ap.add_argument("--dest", required=True)
     ap.add_argument("--titre", default="Sorties comparées")
     ap.add_argument("--interdits")
     args = ap.parse_args(argv)
-    if not args.comparer:
-        print("--comparer TEMOIN=DOSSIER ESSAI=DOSSIER est requis", file=sys.stderr)
+    if not args.comparer and not args.contrat:
+        print(
+            "--comparer TEMOIN=DOSSIER ESSAI=DOSSIER ou --contrat ETIQUETTE=DOSSIER est requis",
+            file=sys.stderr,
+        )
         return 2
     jobs: list[tuple[str, Path, str, Path]] = []
-    for left, right in args.comparer:
+    for left, right in args.comparer or []:
         sides: list[tuple[str, Path]] = []
         for item in (left, right):
             lab, sep, path = item.partition("=")
@@ -258,11 +500,24 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             sides.append((lab, Path(path)))
         jobs.append((sides[0][0], sides[0][1], sides[1][0], sides[1][1]))
+    cibles: list[tuple[str, Path]] = []
+    for item in args.contrat:
+        lab, sep, path = item.partition("=")
+        if not sep or not LABEL_RE.fullmatch(lab) or not path:
+            print("--contrat : étiquette invalide ou entrée mal formée", file=sys.stderr)
+            return 2
+        cibles.append((lab, Path(path)))
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     comparaisons = [_comparison(a, b, pa, pb) for a, pa, b, pb in jobs]
-    md = render_md(args.titre, comparaisons)
+    contrats = [contrat_campagne(lab, path) for lab, path in cibles]
+    md = render_md(args.titre, comparaisons, contrats)
     js = json.dumps(
-        {"schema": 1, "titre": args.titre, "comparaisons": comparaisons},
+        {
+            "schema": 1,
+            "titre": args.titre,
+            "comparaisons": comparaisons,
+            "contrats": contrats,
+        },
         ensure_ascii=False,
         indent=1,
         sort_keys=True,
