@@ -703,3 +703,141 @@ def test_sorties_avec_frontiere_ou_cache(tmp_path: Path) -> None:
     r, _ = _run_cache(tmp_path)
     assert r.returncode == 2
     assert "--sorties n'a de sens qu'avec --frontiere ou --cache" in r.stderr
+
+
+# ------------------------------------------------------------------ échelle PERF-05 (11-01)
+
+
+def _post(
+    sujets: int,
+    *,
+    titles: float = 10.0,
+    bcf_doc: float = 5.0,
+    tri: float = 100.0,
+    bcf_write: float = 8.0,
+    spatial: float | None = 2.0,
+) -> list[dict[str, Any]]:
+    return [
+        _stage("titles", titles, 4000),
+        _stage("bcf_doc", bcf_doc, 4000),
+        _stage("triangulate_conflicts", tri, 4000),
+        _stage("images", 20.0, 4000),
+        _stage("bcf_write", bcf_write, 4000),
+        _stage("finalize", 1.0, 4000),
+    ]
+
+
+def _pair_echelle(label: str, sujets: int, spatial: float | None = 2.0, **kw: float) -> Any:
+    counters: dict[str, Any] = {} if spatial is None else {"titles_spatial_s": spatial}
+    return _pair(label, 10, _post(sujets, **kw), bcf_topics=sujets, counters=counters)
+
+
+def _serie_echelle(banc: Any = None, **kw: Any) -> dict[str, Any]:
+    pairs = [
+        _pair_echelle("paire-01", 1114, titles=0.2227, bcf_write=0.2227),
+        _pair_echelle("paire-02", 2742, titles=0.5, bcf_write=0.5),
+        _pair_echelle("paire-03", 3690, titles=0.7, bcf_write=0.7),
+    ]
+    rep = _report(pairs)
+    rep["banc"] = {"bcf_scaling": banc if banc is not None else {"fit": {"exponent_k": 0.77}}}
+    rep.update(kw)
+    return rep
+
+
+def _run_serie(
+    tmp_path: Path, apres: Any, *extra: str, label: str = "serie-x"
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", _avant())),
+        "--apres",
+        f"{label}={_write(tmp_path / 'apres.json', apres)}",
+        "--dest",
+        str(dest),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def _decisions(dest: Path) -> dict[str, Any]:
+    return json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["decisions"]
+
+
+def test_echelle_tenue(tmp_path: Path) -> None:
+    r, dest = _run_serie(tmp_path, _serie_echelle(), "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    assert "Échelle PERF-05 (serie-x) : tenu (" in _md(dest)
+    assert _decisions(dest)["echelle"]["verdict"] == "tenu"
+    assert _decisions(dest)["echelle"]["banc_exposant"] == 0.77
+
+
+def test_echelle_bcf_plus_longue(tmp_path: Path) -> None:
+    rep = _serie_echelle()
+    rep["pairs"][2] = _pair_echelle("paire-03", 3690, tri=1.0, bcf_write=500.0)
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    e = _decisions(dest)["echelle"]
+    assert e["verdict"] == "non tenu"
+    assert "critère 1" in e["motif"]
+    assert "bcf_write" in e["motif"]
+    assert "paire-03" in e["motif"]
+
+
+def test_echelle_titres_plus_longs(tmp_path: Path) -> None:
+    rep = _serie_echelle()
+    rep["pairs"][2] = _pair_echelle("paire-03", 3690, tri=1.0, titles=500.0)
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    e = _decisions(dest)["echelle"]
+    assert e["verdict"] == "non tenu"
+    assert "critère 1" in e["motif"]
+    assert "titles" in e["motif"]
+
+
+def test_echelle_sans_paire_eligible(tmp_path: Path) -> None:
+    rep = _report([_pair_echelle("paire-01", 1114)])
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    assert _decisions(dest)["echelle"]["verdict"] == "indéterminé"
+
+
+def test_echelle_compteur_spatial_absent(tmp_path: Path) -> None:
+    rep = _serie_echelle()
+    rep["pairs"][1] = _pair_echelle("paire-02", 2742, spatial=None, titles=0.5, bcf_write=0.5)
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    e = _decisions(dest)["echelle"]
+    assert e["verdict"] == "indéterminé"
+    assert "titles_spatial_s" in e["motif"]
+
+
+def test_echelle_ms_par_sujet(tmp_path: Path) -> None:
+    rep = _serie_echelle()
+    rep["pairs"][0] = _pair_echelle("paire-01", 1114, titles=0.2228, bcf_write=0.2228)
+    rep["pairs"][2] = _pair_echelle("paire-03", 3690, titles=1.476, bcf_write=0.7)
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    e = _decisions(dest)["echelle"]
+    assert e["verdict"] == "non tenu"
+    assert "critère 2" in e["motif"]
+    assert "titles" in e["motif"]
+
+
+def test_echelle_banc_superlineaire(tmp_path: Path) -> None:
+    rep = _serie_echelle(banc={"fit": {"exponent_k": 1.3}})
+    r, dest = _run_serie(tmp_path, rep, "--echelle", "serie-x")
+    assert r.returncode == 0, r.stderr
+    e = _decisions(dest)["echelle"]
+    assert e["verdict"] == "non tenu"
+    assert "critère 2" in e["motif"]
+    assert "banc" in e["motif"]
+
+
+def test_echelle_etiquette_inconnue(tmp_path: Path) -> None:
+    r, dest = _run_serie(tmp_path, _serie_echelle(), "--echelle", "absente")
+    assert r.returncode == 2
+    assert not Path(f"{dest}.md").exists()
+    assert not Path(f"{dest}.json").exists()

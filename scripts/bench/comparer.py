@@ -32,6 +32,13 @@ l'usage, surcoût à froid borné sur la première paire de l'essai, pic du Job.
 en défaut donne le motif, une valeur absente donne « indéterminé ». Les phrases de décision sont
 produites par le générateur. Le témoin est la série sans cache, l'essai la série avec cache.
 
+Avec `--echelle SERIE` (phase 11, PERF-05), la règle fixe de l'échelle porte sur les paires
+mesurées de la série d'au moins 2 000 sujets BCF, deux critères dans l'ordre : l'étape la plus
+longue du post-traitement n'est ni `titles`, ni `bcf_doc`, ni `bcf_write` ; le coût par sujet de
+`titles` et de `bcf_write` à la plus grande paire reste dans 1,5 fois celui de la plus petite
+paire d'au moins 1 000 sujets, et l'exposant du banc BCF ne dépasse pas 1,15. Une valeur absente
+(dont le compteur `titles_spatial_s`) donne « indéterminé ».
+
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
 
@@ -66,6 +73,21 @@ CACHE_ETAPES = {
     ),
     "rendu": ("triangulate_conflicts",),
 }
+ECHELLE_SUJETS_MIN = 2000
+ECHELLE_LINEAIRE_MIN = 1000
+ECHELLE_RATIO_MAX = 1.5
+ECHELLE_EXPOSANT_MAX = 1.15
+POST_ETAPES = (
+    "titles",
+    "bcf_doc",
+    "triangulate_conflicts",
+    "release_ifc",
+    "images",
+    "bcf_write",
+    "finalize",
+)
+ECHELLE_CIBLES = ("titles", "bcf_doc", "bcf_write")
+COMPTEUR_SPATIAL = "titles_spatial_s"
 MESUREE = "mesurée"
 FUSIBLE = "snapshots_budget_exceeded"
 IMAGE_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
@@ -628,6 +650,125 @@ def _verdict_cache(
     return "retenu", "4 critères tenus"
 
 
+def _secondes(pair: dict[str, Any], nom: str) -> float | None:
+    return num(stage_map(pair).get(nom, {}).get("seconds"))
+
+
+def _ms_par_sujet(secondes: float | None, sujets: float | None) -> float | None:
+    if secondes is None or not sujets:
+        return None
+    return secondes * 1000.0 / sujets
+
+
+def echelle(rep: dict[str, Any], serie: str) -> dict[str, Any]:
+    """Règle fixe PERF-05 (phase 11) : le post-traitement tient l'échelle, deux critères.
+
+    Critère 1 : l'étape la plus longue du post-traitement n'est ni titles, ni bcf_doc, ni
+    bcf_write. Critère 2 : le coût par sujet à l'échelle reste dans 1,5 fois celui de la plus
+    petite paire d'au moins 1 000 sujets, et l'exposant du banc BCF ne dépasse pas 1,15.
+    """
+    pairs = [p for p in rep["pairs"] if isinstance(p, dict) and measured(p)]
+    lineaires: list[dict[str, Any]] = []
+    for p in pairs:
+        sujets = num(p.get("bcf_topics"))
+        if sujets is None or sujets < ECHELLE_LINEAIRE_MIN:
+            continue
+        titles, bcf_write = _secondes(p, "titles"), _secondes(p, "bcf_write")
+        spatial = num((p.get("counters") or {}).get(COMPTEUR_SPATIAL))
+        longues = [(n, _secondes(p, n)) for n in POST_ETAPES]
+        presentes = [(n, s) for n, s in longues if s is not None]
+        plus = max(presentes, key=lambda t: t[1]) if presentes else (None, None)
+        lineaires.append(
+            {
+                "label": str(p.get("label")),
+                "bcf_topics": sujets,
+                "plus_longue": plus[0],
+                "plus_longue_s": plus[1],
+                "titles_s": titles,
+                "bcf_doc_s": _secondes(p, "bcf_doc"),
+                "bcf_write_s": bcf_write,
+                "titles_spatial_s": spatial,
+                "titles_ms_par_sujet": _ms_par_sujet(titles, sujets),
+                "bcf_ms_par_sujet": _ms_par_sujet(bcf_write, sujets),
+            }
+        )
+    banc = rep.get("banc")
+    scaling = banc.get("bcf_scaling") if isinstance(banc, dict) else None
+    exposant = None
+    if isinstance(scaling, dict):
+        exposant = num((scaling.get("fit") or {}).get("exponent_k"))
+    verdict, motif = _verdict_echelle(lineaires, scaling, exposant)
+    return {
+        "serie": serie,
+        "verdict": verdict,
+        "motif": motif,
+        "phrase": f"Échelle PERF-05 ({serie}) : {verdict} ({motif}).",
+        "paires": lineaires,
+        "banc_exposant": exposant,
+        "seuils": {
+            "sujets_min": ECHELLE_SUJETS_MIN,
+            "lineaire_min": ECHELLE_LINEAIRE_MIN,
+            "ratio_max": ECHELLE_RATIO_MAX,
+            "exposant_max": ECHELLE_EXPOSANT_MAX,
+        },
+    }
+
+
+def _verdict_echelle(
+    lineaires: list[dict[str, Any]], scaling: Any, exposant: float | None
+) -> tuple[str, str]:
+    ind = "indéterminé"
+    eligibles = [p for p in lineaires if p["bcf_topics"] >= ECHELLE_SUJETS_MIN]
+    if not eligibles:
+        return ind, "aucune paire mesurée d'au moins 2 000 sujets"
+    for p in eligibles:
+        for cle, nom in (
+            ("titles_s", "titles"),
+            ("bcf_doc_s", "bcf_doc"),
+            ("bcf_write_s", "bcf_write"),
+            ("titles_spatial_s", COMPTEUR_SPATIAL),
+        ):
+            if p[cle] is None:
+                return ind, f"valeur absente ({p['label']} : {nom})"
+    for p in eligibles:
+        if p["plus_longue"] in ECHELLE_CIBLES:
+            return "non tenu", (
+                f"critère 1 : {p['plus_longue']} est l'étape la plus longue du "
+                f"post-traitement ({p['label']})"
+            )
+    petite = min(lineaires, key=lambda p: p["bcf_topics"])
+    grande = max(eligibles, key=lambda p: p["bcf_topics"])
+    evalue = False
+    if petite is not grande:
+        evalue = True
+        for etape, cle in (("titles", "titles_ms_par_sujet"), ("bcf_write", "bcf_ms_par_sujet")):
+            a, b = petite[cle], grande[cle]
+            if a is None or b is None:
+                return ind, f"valeur absente ({petite['label']} : {etape})"
+            if b > ECHELLE_RATIO_MAX * a:
+                return "non tenu", (
+                    f"critère 2 : {etape} {f(b, 2)} ms/sujet à {f(grande['bcf_topics'], 0)} sujets "
+                    f"contre {f(a, 2)} ms/sujet à {f(petite['bcf_topics'], 0)} sujets (> 1,5)"
+                )
+    if isinstance(scaling, dict):
+        if exposant is None:
+            return ind, "banc BCF sans exposant"
+        if exposant > ECHELLE_EXPOSANT_MAX:
+            return "non tenu", f"critère 2 : banc BCF super-linéaire (exposant {f(exposant, 2)})"
+        evalue = True
+    if not evalue:
+        return ind, "critère 2 : linéarité non évaluable"
+    noms: list[str] = []
+    for p in eligibles:
+        if p["plus_longue"] not in noms:
+            noms.append(str(p["plus_longue"]))
+    k = f(exposant, 2) if exposant is not None else "non mesuré"
+    return "tenu", (
+        f"2 critères tenus ({len(eligibles)} paire(s) d'au moins 2 000 sujets ; "
+        f"étape la plus longue : {', '.join(noms)} ; exposant du banc BCF {k})"
+    )
+
+
 # --------------------------------------------------------------------------------------- rendu
 
 
@@ -843,6 +984,40 @@ def render_md(
             "phase 10 (arbre reconstruit depuis des tableaux, conflits identiques au bit près). "
             "Regroupement `pairs[]` écarté : changement de contrat (COMP-01) et travail sérialisé."
         )
+    ec = d.get("echelle")
+    if ec:
+        md += ["", "## Échelle (PERF-05)", "", ec["phrase"], ""]
+        rows = [
+            [
+                p["label"],
+                f(p["bcf_topics"], 0),
+                p["plus_longue"],
+                f(p["plus_longue_s"], 1),
+                f(p["titles_s"], 1),
+                f(p["titles_spatial_s"], 1),
+                f(p["bcf_write_s"], 1),
+                f(p["titles_ms_par_sujet"], 2),
+                f(p["bcf_ms_par_sujet"], 2),
+            ]
+            for p in ec["paires"]
+        ]
+        head = [
+            "paire",
+            "sujets",
+            "étape la plus longue",
+            "durée (s)",
+            "titles (s)",
+            "dont références spatiales (s)",
+            "bcf_write (s)",
+            "titres (ms/sujet)",
+            "BCF (ms/sujet)",
+        ]
+        md += [table(head, rows), ""]
+        md.append(
+            "Seuils : paires d'au moins 2 000 sujets, étape la plus longue hors titles, "
+            "bcf_doc et bcf_write, ms/sujet à l'échelle ≤ 1,5 fois la plus petite paire "
+            "d'au moins 1 000 sujets, exposant du banc BCF ≤ 1,15."
+        )
     md.append("")
     return "\n".join(md)
 
@@ -893,6 +1068,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sorties")
     ap.add_argument("--moteur", metavar="ESSAI")
     ap.add_argument("--banc")
+    ap.add_argument("--echelle", metavar="SERIE")
     args = ap.parse_args(argv)
     avant = load_report(args.avant)
     if avant is None:
@@ -957,8 +1133,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.banc:
         print("--banc n'a de sens qu'avec --moteur", file=sys.stderr)
         return 2
+    ech: dict[str, Any] | None = None
+    if args.echelle:
+        if args.echelle not in series:
+            print("--echelle SERIE exige une étiquette de --apres", file=sys.stderr)
+            return 2
+        ech = echelle(series[args.echelle], args.echelle)
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     cmp = compare(avant, series)
+    if ech is not None:
+        cmp["decisions"]["echelle"] = ech
     if front is not None:
         cmp["decisions"]["frontiere"] = front
     if mot is not None:
