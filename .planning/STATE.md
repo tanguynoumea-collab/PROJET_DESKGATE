@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
 stopped_at: Completed 12.1-08-PLAN.md
-last_updated: "2026-12-15T15:37:31.679Z"
+last_updated: "2026-12-15T15:38:42.800Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 18
@@ -25,8 +25,8 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Phase: 12.1 (Corrections d'audit du cycle 2) — EXECUTING
-Plan: 6 of 6
+Phase: 999.1
+Plan: Not started
 Status: Phase complete — ready for verification
 Last activity: 2026-12-15
 
