@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -66,6 +67,53 @@ V010_DATA_KEYS = {
     "groups_omitted",
     "groups",
 }
+
+V010_GROUP_KEYS = {"id", "centre", "count", "clashes"}
+V010_CLASH_KEYS = {
+    "a_global_id",
+    "b_global_id",
+    "a_ifc_class",
+    "b_ifc_class",
+    "a_name",
+    "b_name",
+    "type",
+    "p1",
+    "p2",
+    "distance",
+}
+V010_COUNTS_KEYS = {
+    "selection_a",
+    "selection_b",
+    "clashes",
+    "returned",
+    "groups",
+    "openings_excluded",
+}
+# Liste « Avertissements possibles » du README de v0.1.0.
+V010_WARNING_CODES = (
+    "clashes_truncated",
+    "data_pairs_omitted",
+    "data_groups_omitted",
+    "mapping_missing",
+    "naming_incomplete",
+    "naming_unavailable",
+    "snapshots_unavailable",
+    "selection_a_empty",
+    "selection_b_empty",
+    "context_unavailable",
+    "bcf_skipped_no_clash",
+)
+README = Path(__file__).resolve().parents[1] / "README.md"
+
+
+def verifier_cles_imbriquees(data: dict[str, Any]) -> None:
+    assert set(data["counts"]) == V010_COUNTS_KEYS
+    assert data["groups"]
+    for g in data["groups"]:
+        assert set(g) == V010_GROUP_KEYS
+        assert g["clashes"]
+        for c in g["clashes"]:
+            assert set(c) == V010_CLASH_KEYS
 
 
 @pytest.fixture
@@ -182,6 +230,8 @@ def test_compat_v010(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     clashes = json.loads((clash_env.work_dir / "clashes.json").read_text(encoding="utf-8"))
     assert "timings" not in clashes and "timings" not in data
     assert clashes == data
+    verifier_cles_imbriquees(data)
+    verifier_cles_imbriquees(clashes)
     timings = summary["timings"]
     assert len(json.dumps(timings)) < 16384
     json.dumps(timings, allow_nan=False)
@@ -328,3 +378,10 @@ def test_compteur_spatial_sans_bcf(clash_env: ClashEnv, settings: dict[str, Any]
     t = res["summary"]["timings"]
     assert "titles" not in names(t)
     assert "titles_spatial_s" not in t["counters"]
+
+
+@pytest.mark.unit
+def test_codes_avertissement_v010_documentes() -> None:
+    texte = README.read_text(encoding="utf-8")
+    for code in V010_WARNING_CODES:
+        assert f"`{code}`" in texte, code
