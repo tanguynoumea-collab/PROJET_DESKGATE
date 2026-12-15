@@ -84,6 +84,14 @@ def test_volume_data(config: dict[str, Any]) -> None:
     assert data[0]["source"].rstrip("/\\").endswith("BIM")
 
 
+def test_travail_en_lecture_seule(config: dict[str, Any]) -> None:
+    volumes = config["services"]["n8n"]["volumes"]
+    travail = [v for v in volumes if v["target"] == "/data/travail"]
+    assert len(travail) == 1
+    assert travail[0]["read_only"] is True
+    assert travail[0]["source"].rstrip("/\\").endswith("travail")
+
+
 def test_environnement_n8n(config: dict[str, Any]) -> None:
     env = config["services"]["n8n"]["environment"]
     assert env["N8N_WEBHOOK_URL"] == "http://127.0.0.1:5679/"

@@ -5,6 +5,9 @@
 # - N8N_WEBHOOK_URL (nom moderne de WEBHOOK_URL, déprécié depuis n8n 2.35) rend la
 #   resumeUrl joignable depuis Windows : le runner la rappelle telle quelle.
 # - Pas d'extra_hosts : Docker Desktop fournit déjà host.docker.internal.
+# - `travail` monté en lecture seule par-dessus `/data` (SEC-013) : n8n lit le BCF et les
+#   fichiers de repli, le runner seul y écrit ; si `work_root` de `runner.toml` n'est pas
+#   `<partage>/travail`, adapter ce montage.
 # - Secrets : POSTGRES_PASSWORD et N8N_ENCRYPTION_KEY viennent de n8n/.env (non versionné).
 name: deskgate-n8n
 services:
@@ -48,6 +51,10 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
       - ${DESKGATE_SHARE:-C:/BIM}:/data
+      - type: bind
+        source: ${DESKGATE_SHARE:-C:/BIM}/travail
+        target: /data/travail
+        read_only: true
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
       interval: 10s

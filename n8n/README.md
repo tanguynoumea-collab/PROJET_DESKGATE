@@ -65,6 +65,9 @@ n'est fourni dans cette phase.
 - Branche « Echec ou delai » : `failed`, `timeout`, `cancelled`, `interrupted`, ou échéance du Wait
   sans rappel (`delai_depasse_sans_rappel`).
 
+Le dossier `travail` est monté en lecture seule dans le n8n du dépôt (`/data/travail`) : un workflow y lit
+le BCF et les fichiers de repli, il n'y écrit jamais.
+
 Le test porte sur `$json.body?.status` et non sur `$json.status` : à l'échéance du Wait, n8n
 continue avec l'item d'entrée (la réponse `queued` du runner, sans clé `body`). Tester `$json.status`
 donnerait un faux diagnostic.
@@ -75,7 +78,7 @@ Ne rien changer à sa configuration. Importer à la main (Import from file) le f
 `examples/ifc-clash.json`, créer l'identifiant « Header Auth » nommé « Deskgate » (nom
 `Authorization`, valeur `Bearer <jeton>`), puis exécuter par le déclencheur manuel. Sa
 `WEBHOOK_URL` (ou `N8N_WEBHOOK_URL`) doit désigner `127.0.0.1` ou `localhost` pour que le runner
-accepte la resumeUrl.
+accepte la resumeUrl. Monter de même le dossier des tâches en lecture seule (`:ro`) si ce n8n voit le partage.
 
 ## Arrêter / revenir en arrière
 
