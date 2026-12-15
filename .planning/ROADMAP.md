@@ -196,13 +196,17 @@ Plans:
 
 ### Phase 12.1: Corrections d'audit du cycle 2 : fichiers de contrôle hors du partage, images jamais fatales, anonymisation (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** Plus aucun fichier de contrôle lu par un processus Deskgate ne vit dans un dossier que n8n peut écrire (input.json et fichiers de dialogue du plugin dans un dossier privé du runner, PNG et document de sujets sous garde, travail en lecture seule dans le compose) ; aucune erreur d'image ne fait échouer une tâche ifc.clash ni ne lui fait dépasser son échéance ; la documentation ne promet ni parallélisme mesuré ni stabilité de summary.timings ; aucun nom, chemin ni identifiant réel dans les fichiers suivis (audit du 2026-12-15 : SEC-013, TEN-005, TEN-006, XC-001, FIAB-04, FIAB-05, XC-003, TEST-003, PER-011, PER-012, SEC-012).
 **Requirements**: TBD
 **Depends on:** Phase 12
-**Plans:** 0 plans
+**Plans:** 5 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 12.1 to break down)
+- [ ] 12.1-01-PLAN.md — Cœur : input.json dans un dossier de contrôle privé, échéance dans le contrat worker, nettoyage, purge, avertissement doctor
+- [ ] 12.1-02-PLAN.md — Plugin : fichiers de dialogue hors du partage, document de sujets validé, PNG écrits et supprimés sous garde
+- [ ] 12.1-03-PLAN.md — Images jamais fatales : budget borné par l'échéance, panne après reprise non fatale, snapshots_aborted, tests des replis
+- [ ] 12.1-04-PLAN.md — Compose en lecture seule, parallélisme expérimental et timings diagnostic
+- [ ] 12.1-05-PLAN.md — Anonymisation de tous les fichiers suivis (noms, chemins et identifiants réels), garde permanente, gate complet
 
 ### Phase 999.1: Rappel : source unique des etats, plafond 1 Mio unique, index des rappels dus (MNT-002, ARC-005, DON-002) (BACKLOG)
 
@@ -318,7 +322,7 @@ Plans:
 
 ### Phase 999.13: Dette du cycle 2 reportée au triage de l'audit du 2026-12-15 (BACKLOG)
 
-**Goal:** [Captured for future planning] Source : audits/saas-council-2026-12-15.md. ARCH-001 découper clash.py (séquence d'orchestration unique, childproc typé, ClashSettings) APRÈS les tests de repli et une mesure de couverture en sous-processus (TEST-002 à TEST-006, XC-003) ; cache de géométrie à durcir ou retirer (SEC-007, SEC-008, DATA-001, TEN-007, TEST-004, MAINT-008) ; FIAB-01 si le parallélisme est gardé ; FIAB-03 pool de rendu ; MAINT-003 documentation du pipeline ; MAINT-004 pyright du plugin et du banc ; MAINT-005 à 007, MAINT-010, PER-014 (banc et code mort).
+**Goal:** [Captured for future planning] Source : audits/saas-council-2026-12-15.md. ARCH-001 découper clash.py (séquence d'orchestration unique, childproc typé, ClashSettings) APRÈS les tests de repli et une mesure de couverture en sous-processus (TEST-002 à TEST-006, XC-003) ; cache de géométrie à durcir ou retirer (SEC-007, SEC-008, DATA-001, TEN-007, TEST-004, MAINT-008) ; FIAB-01 si le parallélisme est gardé ; FIAB-03 pool de rendu ; MAINT-003 documentation du pipeline ; MAINT-004 pyright du plugin et du banc ; MAINT-005 à 007, MAINT-010, PER-014 (banc et code mort) ; AM-3 fenêtre entre contrôle et lecture des PNG dans deskgate-bcf.
 **Requirements:** TBD
 **Plans:** 0 plans
 
