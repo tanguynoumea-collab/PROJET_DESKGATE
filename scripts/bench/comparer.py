@@ -39,6 +39,11 @@ longue du post-traitement n'est ni `titles`, ni `bcf_doc`, ni `bcf_write` ; le c
 paire d'au moins 1 000 sujets, et l'exposant du banc BCF ne dépasse pas 1,15. Une valeur absente
 (dont le compteur `titles_spatial_s`) donne « indéterminé ».
 
+Avec `--preuve SERIE` (phase 11, PERF-06, option répétable), la règle fixe de la preuve exige les
+plafonds 8 192 Mio et 3 600 s dans la série, puis pour chaque paire : mesurée, sans erreur, pic du
+Job < 8 192 Mio, durée < 3 600 s. Un échec, un délai ou un dépassement donne « non tenu » avant
+toute paire non mesurée ou non rejouable (« indéterminé »).
+
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
 
@@ -88,6 +93,8 @@ POST_ETAPES = (
 )
 ECHELLE_CIBLES = ("titles", "bcf_doc", "bcf_write")
 COMPTEUR_SPATIAL = "titles_spatial_s"
+PREUVE_MEMOIRE_MB = 8192
+PREUVE_DELAI_S = 3600
 MESUREE = "mesurée"
 FUSIBLE = "snapshots_budget_exceeded"
 IMAGE_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
@@ -769,6 +776,95 @@ def _verdict_echelle(
     )
 
 
+def preuve(rep: dict[str, Any], serie: str) -> dict[str, Any]:
+    """Règle fixe PERF-06 (phase 11) : chaque paire tient sous 8 192 Mio et 3 600 s.
+
+    Un échec, un délai ou un dépassement mesuré donne « non tenu » avant tout manque de données.
+    """
+    limites = (rep.get("environment") or {}).get("limits") or {}
+    plafonds_ok = (
+        num(limites.get("memory_mb")) == PREUVE_MEMOIRE_MB
+        and num(limites.get("timeout_s")) == PREUVE_DELAI_S
+    )
+    pairs = [p for p in rep["pairs"] if isinstance(p, dict)]
+    pairs.sort(key=lambda p: str(p.get("label")))
+    paires: list[dict[str, Any]] = []
+    for p in pairs:
+        statut = str(p.get("status"))
+        peak, total = num(p.get("peak_job_mb")), num(p.get("total_s"))
+        paires.append(
+            {
+                "label": str(p.get("label")),
+                "statut": statut,
+                "total_s": total,
+                "peak_job_mb": peak,
+                "bcf_topics": p.get("bcf_topics"),
+                "ok": statut == MESUREE
+                and p.get("error_type") is None
+                and peak is not None
+                and peak < PREUVE_MEMOIRE_MB
+                and total is not None
+                and total < PREUVE_DELAI_S,
+            }
+        )
+    verdict, motif = _verdict_preuve(plafonds_ok, pairs, paires, rep)
+    mesurees = [p for p in paires if p["statut"] == MESUREE]
+    pics = [p["peak_job_mb"] for p in mesurees if p["peak_job_mb"] is not None]
+    durees = [p["total_s"] for p in mesurees if p["total_s"] is not None]
+    return {
+        "serie": serie,
+        "verdict": verdict,
+        "motif": motif,
+        "phrase": f"Preuve PERF-06 ({serie}) : {verdict} ({motif}).",
+        "paires": paires,
+        "pic_max_mb": max(pics) if pics else None,
+        "duree_max_s": max(durees) if durees else None,
+        "non_rejouables": rep.get("non_rejouables"),
+        "seuils": {"memoire_mb": PREUVE_MEMOIRE_MB, "delai_s": PREUVE_DELAI_S},
+    }
+
+
+def _verdict_preuve(
+    plafonds_ok: bool,
+    pairs: list[dict[str, Any]],
+    paires: list[dict[str, Any]],
+    rep: dict[str, Any],
+) -> tuple[str, str]:
+    ind = "indéterminé"
+    if not plafonds_ok:
+        return ind, "conditions de la série différentes de 8 192 Mio / 3 600 s"
+    non_mesurees = 0
+    for p, q in zip(pairs, paires, strict=True):
+        statut = q["statut"]
+        if statut.startswith("non mesurée"):
+            non_mesurees += 1
+            continue
+        if statut != MESUREE or p.get("error_type") is not None:
+            return "non tenu", f"{q['label']} : {statut}"
+        if q["peak_job_mb"] is not None and q["peak_job_mb"] >= PREUVE_MEMOIRE_MB:
+            return "non tenu", (
+                f"{q['label']} : pic du Job {f(q['peak_job_mb'], 0)} Mio, plafond 8 192 Mio"
+            )
+        if q["total_s"] is not None and q["total_s"] >= PREUVE_DELAI_S:
+            return "non tenu", f"{q['label']} : durée {f(q['total_s'], 1)} s, délai 3 600 s"
+    if non_mesurees:
+        return ind, f"{non_mesurees} paire(s) non mesurée(s)"
+    rejouables = num(rep.get("non_rejouables"))
+    if rejouables:
+        return ind, f"{f(rejouables, 0)} paire(s) non rejouable(s)"
+    for q in paires:
+        if q["peak_job_mb"] is None or q["total_s"] is None:
+            return ind, f"valeur absente ({q['label']})"
+    if not paires:
+        return ind, "aucune paire"
+    pics = [q["peak_job_mb"] for q in paires]
+    durees = [q["total_s"] for q in paires]
+    return "tenu", (
+        f"{len(paires)} paire(s) mesurée(s) sous 8 192 Mio et 3 600 s ; "
+        f"pic maximal {f(max(pics), 0)} Mio ; durée maximale {f(max(durees), 1)} s"
+    )
+
+
 # --------------------------------------------------------------------------------------- rendu
 
 
@@ -1018,6 +1114,28 @@ def render_md(
             "bcf_doc et bcf_write, ms/sujet à l'échelle ≤ 1,5 fois la plus petite paire "
             "d'au moins 1 000 sujets, exposant du banc BCF ≤ 1,15."
         )
+    pr = d.get("preuve")
+    if pr:
+        md += ["", "## Preuve (PERF-06)", ""]
+        md += [e["phrase"] for e in pr]
+        for e in pr:
+            rows = [
+                [
+                    p["label"],
+                    p["statut"],
+                    f(p["total_s"], 1),
+                    f(p["peak_job_mb"], 0),
+                    p["bcf_topics"],
+                ]
+                for p in e["paires"]
+            ]
+            head = ["paire", "statut", "durée totale (s)", "pic du Job (Mio)", "sujets BCF"]
+            md += ["", f"### {e['serie']}", "", table(head, rows)]
+        md += [
+            "",
+            "Seuils : plafonds 8 192 Mio et 3 600 s exigés ; chaque paire mesurée, sans erreur, "
+            "pic < 8 192 Mio, durée < 3 600 s ; aucune paire non mesurée ni non rejouable.",
+        ]
     md.append("")
     return "\n".join(md)
 
@@ -1069,6 +1187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--moteur", metavar="ESSAI")
     ap.add_argument("--banc")
     ap.add_argument("--echelle", metavar="SERIE")
+    ap.add_argument("--preuve", action="append", default=[], metavar="SERIE")
     args = ap.parse_args(argv)
     avant = load_report(args.avant)
     if avant is None:
@@ -1139,10 +1258,18 @@ def main(argv: list[str] | None = None) -> int:
             print("--echelle SERIE exige une étiquette de --apres", file=sys.stderr)
             return 2
         ech = echelle(series[args.echelle], args.echelle)
+    preuves: list[dict[str, Any]] = []
+    for nom in args.preuve:
+        if nom not in series:
+            print("--preuve SERIE exige une étiquette de --apres", file=sys.stderr)
+            return 2
+        preuves.append(preuve(series[nom], nom))
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     cmp = compare(avant, series)
     if ech is not None:
         cmp["decisions"]["echelle"] = ech
+    if preuves:
+        cmp["decisions"]["preuve"] = preuves
     if front is not None:
         cmp["decisions"]["frontiere"] = front
     if mot is not None:

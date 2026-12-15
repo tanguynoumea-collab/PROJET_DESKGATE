@@ -841,3 +841,118 @@ def test_echelle_etiquette_inconnue(tmp_path: Path) -> None:
     assert r.returncode == 2
     assert not Path(f"{dest}.md").exists()
     assert not Path(f"{dest}.json").exists()
+
+
+# ------------------------------------------------------------------ preuve PERF-06 (11-01)
+
+
+def _serie_preuve(
+    statuts: list[str] | None = None, *, limits: tuple[int, int] = (8192, 3600), **extra: Any
+) -> dict[str, Any]:
+    pairs = []
+    for i, statut in enumerate(statuts or ["mesurée"] * 4, start=1):
+        pairs.append(
+            _pair(
+                f"paire-{i:02d}",
+                10,
+                [],
+                status=statut,
+                peak_job_mb=6224 if i == 1 else 5000,
+                total_s=390.0,
+                error_type=None,
+            )
+        )
+    rep = _report(pairs)
+    rep["environment"]["limits"] = {"memory_mb": limits[0], "timeout_s": limits[1]}
+    rep["non_rejouables"] = 0
+    rep.update(extra)
+    return rep
+
+
+def _preuve(tmp_path: Path, rep: Any) -> dict[str, Any]:
+    r, dest = _run_serie(tmp_path, rep, "--preuve", "serie-x")
+    assert r.returncode == 0, r.stderr
+    return _decisions(dest)["preuve"][0]
+
+
+def test_preuve_tenue(tmp_path: Path) -> None:
+    r, dest = _run_serie(tmp_path, _serie_preuve(), "--preuve", "serie-x")
+    assert r.returncode == 0, r.stderr
+    assert "Preuve PERF-06 (serie-x) : tenu (" in _md(dest)
+    e = _decisions(dest)["preuve"][0]
+    assert e["verdict"] == "tenu"
+    assert e["pic_max_mb"] == 6224
+
+
+def test_preuve_plafond_releve(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(limits=(24576, 10800)))
+    assert e["verdict"] == "indéterminé"
+    assert "8 192 Mio / 3 600 s" in e["motif"]
+
+
+def test_preuve_echec_memoire(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(["mesurée", "échec (memory_limit)", "mesurée"]))
+    assert e["verdict"] == "non tenu"
+    assert "paire-02" in e["motif"]
+
+
+def test_preuve_delai(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(["mesurée", "délai atteint à 1 h"]))
+    assert e["verdict"] == "non tenu"
+
+
+def test_preuve_pic_au_plafond(tmp_path: Path) -> None:
+    rep = _serie_preuve()
+    rep["pairs"][2]["peak_job_mb"] = 8192
+    e = _preuve(tmp_path, rep)
+    assert e["verdict"] == "non tenu"
+    assert "paire-03" in e["motif"]
+
+
+def test_preuve_duree_au_delai(tmp_path: Path) -> None:
+    rep = _serie_preuve()
+    rep["pairs"][0]["total_s"] = 3600
+    assert _preuve(tmp_path, rep)["verdict"] == "non tenu"
+
+
+def test_preuve_non_mesuree(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(["mesurée", "non mesurée (budget atteint)"]))
+    assert e["verdict"] == "indéterminé"
+    assert "1 paire(s) non mesurée(s)" in e["motif"]
+
+
+def test_preuve_non_rejouables(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(non_rejouables=2))
+    assert e["verdict"] == "indéterminé"
+    assert "2 paire(s) non rejouable(s)" in e["motif"]
+
+
+def test_preuve_echec_prime_sur_indetermine(tmp_path: Path) -> None:
+    e = _preuve(tmp_path, _serie_preuve(["non mesurée", "échec (x)"]))
+    assert e["verdict"] == "non tenu"
+
+
+def test_preuve_plusieurs_series(tmp_path: Path) -> None:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", _avant())),
+        "--apres",
+        f"a={_write(tmp_path / 'a.json', _serie_preuve())}",
+        "--apres",
+        f"b={_write(tmp_path / 'b.json', _serie_preuve(['échec (x)']))}",
+        "--dest",
+        str(dest),
+        "--preuve",
+        "a",
+        "--preuve",
+        "b",
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "Preuve PERF-06 (a) : tenu (" in md
+    assert "Preuve PERF-06 (b) : non tenu (" in md
+    assert [e["serie"] for e in _decisions(dest)["preuve"]] == ["a", "b"]
