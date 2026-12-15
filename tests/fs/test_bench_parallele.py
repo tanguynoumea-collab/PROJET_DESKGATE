@@ -232,3 +232,29 @@ def test_rapport_sans_cache(tmp_path: Path) -> None:
     assert "610.0" in md and "540.0" in md
     assert "La recommandation vaut pour la configuration livrée" in md
     assert "sans_cache" in b and "sans_cache" not in a
+
+
+def test_prevol_refuse() -> None:
+    assert P.prevol(32768, 20000, 1024) is not None
+    assert P.prevol(8192, 20000, 1024) is None
+
+
+def test_garde_tue_une_fois() -> None:
+    appels: list[int] = []
+    garde = P.Garde(1024, lambda: appels.append(1))
+    for dispo in (3000, 2000):
+        assert garde.observe(dispo) is False
+    assert appels == []
+    assert garde.observe(900) is True
+    assert garde.observe(800) is True
+    assert appels == [1]
+
+
+def test_taskkill_args() -> None:
+    assert P.taskkill_args(1234) == ["taskkill", "/PID", "1234", "/T", "/F"]
+
+
+def test_budget_epuise() -> None:
+    assert P.budget_epuise(0.0, 1800.0, 0.4) is True
+    assert P.budget_epuise(0.0, 1800.0, 0.6) is False
+    assert P.budget_epuise(0.0, 10**9, None) is False

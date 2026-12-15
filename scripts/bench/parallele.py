@@ -29,11 +29,23 @@ Codes de retour de `rapport` : 0 réussi, 2 entrée illisible, 3 écriture refus
 from __future__ import annotations
 
 import argparse
+import contextlib
+import ctypes
+import hashlib
 import importlib.util
 import json
 import os
 import re
+import shutil
+import socket
+import subprocess
 import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -431,11 +443,402 @@ def rapport(args: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------------------------------ gardes
+
+MIB = 1024 * 1024
+
+
+def budget_epuise(debut_s: float, maintenant_s: float, budget_h: float | None) -> bool:
+    """Vrai si le budget de temps global de la campagne est dépassé."""
+    return budget_h is not None and (maintenant_s - debut_s) > budget_h * 3600.0
+
+
+def prevol(budget_mb: int, dispo_mb: int, plancher_mb: int) -> str | None:
+    """Motif de refus si le budget dépasse la mémoire physique disponible moins le plancher."""
+    if budget_mb > dispo_mb - plancher_mb:
+        return "budget mémoire au-delà de la mémoire physique disponible"
+    return None
+
+
+def taskkill_args(pid: int) -> list[str]:
+    """Arrêt de l'arbre d'un seul processus, par son PID (jamais de nom d'image)."""
+    return ["taskkill", "/PID", str(pid), "/T", "/F"]
+
+
+class Garde:
+    """Chien de garde : `tuer` est appelé une seule fois sous le plancher de mémoire disponible."""
+
+    def __init__(self, plancher_mb: int, tuer: Callable[[], None]) -> None:
+        self.plancher_mb = plancher_mb
+        self._tuer = tuer
+        self.tripped = False
+
+    def observe(self, dispo_mb: float) -> bool:
+        if not self.tripped and dispo_mb < self.plancher_mb:
+            self.tripped = True
+            self._tuer()
+        return self.tripped
+
+
+class _MemStatus(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_ulong),
+        ("dwMemoryLoad", ctypes.c_ulong),
+        ("ullTotalPhys", ctypes.c_ulonglong),
+        ("ullAvailPhys", ctypes.c_ulonglong),
+        ("ullTotalPageFile", ctypes.c_ulonglong),
+        ("ullAvailPageFile", ctypes.c_ulonglong),
+        ("ullTotalVirtual", ctypes.c_ulonglong),
+        ("ullAvailVirtual", ctypes.c_ulonglong),
+        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+    ]
+
+
+def mem_status() -> tuple[int, int]:
+    """(mémoire engagée de la machine, mémoire physique disponible) en Mio ; (0, 0) si illisible."""
+    if sys.platform != "win32":
+        return 0, 0
+    s = _MemStatus()
+    s.dwLength = ctypes.sizeof(s)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)):  # type: ignore[attr-defined]
+        return 0, 0
+    return int((s.ullTotalPageFile - s.ullAvailPageFile) // MIB), int(s.ullAvailPhys // MIB)
+
+
+class Sampler(threading.Thread):
+    """Échantillonne la mémoire de la machine à `SAMPLE_HZ` Hz et nourrit le chien de garde."""
+
+    def __init__(self, garde: Garde) -> None:
+        super().__init__(daemon=True)
+        self._garde = garde
+        self._halt = threading.Event()
+        self.commit0, _ = mem_status()
+        self.hausse_max = 0
+        self.phys_min: int | None = None
+
+    def sample(self) -> None:
+        commit, phys = mem_status()
+        self.hausse_max = max(self.hausse_max, commit - self.commit0)
+        self.phys_min = phys if self.phys_min is None else min(self.phys_min, phys)
+        self._garde.observe(phys)
+
+    def run(self) -> None:
+        self.sample()
+        while not self._halt.wait(1.0 / SAMPLE_HZ):
+            self.sample()
+
+    def halt(self) -> None:
+        self._halt.set()
+        self.join(5)
+
+
+# --------------------------------------------------------------------------------------- pilote
+
+
+class Recepteur:
+    """Récepteur local des rappels : `time.monotonic()` d'arrivée, statut et code d'erreur."""
+
+    def __init__(self) -> None:
+        self.recus: dict[str, dict[str, Any]] = {}
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return None
+
+            def do_POST(self) -> None:
+                n = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(n) if n else b""
+                try:
+                    body = json.loads(raw)
+                except ValueError:
+                    body = {}
+                err = body.get("error") if isinstance(body, dict) else None
+                label = self.path.split("?", 1)[0].rsplit("/", 1)[-1]
+                outer.recus[label] = {
+                    "t": time.monotonic(),
+                    "status": body.get("status") if isinstance(body, dict) else None,
+                    "error_code": err.get("code") if isinstance(err, dict) else None,
+                    "job_id": body.get("job_id") if isinstance(body, dict) else None,
+                }
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = int(self.server.server_address[1])
+        self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self._thread.start()
+
+    def url(self, label: str) -> str:
+        return f"http://127.0.0.1:{self.port}/rappel/{label}?signature=banc"
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def api(
+    port: int, method: str, path: str, token: str, body: Any = None
+) -> tuple[int, dict[str, Any]]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method=method)
+    req.add_header("Authorization", f"Bearer {token}")
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - http local
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        with exc:
+            return exc.code, {}
+
+
+def wait_health(port: int, proc: subprocess.Popen[bytes], timeout: float = 30.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and proc.poll() is None:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+def stop_tree(proc: subprocess.Popen[bytes]) -> None:
+    """Arrête l'arbre du runner de banc, par son PID seulement."""
+    if proc.poll() is None:
+        subprocess.run(taskkill_args(proc.pid), capture_output=True, check=False)  # noqa: S603
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        proc.wait(15)
+
+
+def sha256_of(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def peak_of(summary: Any, work: Path) -> float | None:
+    """Pic le plus haut des étapes (`summary.timings.stages[].peak_mb`), API puis result.json."""
+    cands = [summary]
+    res = campagne.read_json(work / "result.json")
+    if isinstance(res, dict):
+        cands.append(res.get("summary"))
+    for s in cands:
+        stages = ((s or {}).get("timings") or {}).get("stages") if isinstance(s, dict) else None
+        vals = [
+            float(st["peak_mb"])
+            for st in stages or []
+            if isinstance(st, dict) and isinstance(st.get("peak_mb"), int | float)
+        ]
+        if vals:
+            return max(vals)
+    return None
+
+
+def write_scenario(scen_dir: Path, doc: dict[str, Any]) -> None:
+    campagne.write_json(scen_dir / "scenario.json", doc)
+
+
+def run_scenario(
+    *,
+    n: int,
+    jeu: dict[str, Any],
+    scen_dir: Path,
+    opts: argparse.Namespace,
+    overrides: list[tuple[str, Any]],
+    settings_overrides: list[tuple[str, Any]],
+) -> dict[str, Any]:
+    from deskgate.core.tokens import generate_token, hash_token
+
+    pairs = jeu["paires"]
+    budget_mb = n * opts.memory_mb
+    base: dict[str, Any] = {"n": n, "budget_mb": budget_mb, "motif": "", "taches": []}
+    dispo = mem_status()[1]
+    motif = prevol(budget_mb, dispo, opts.phys_floor_mb)
+    if motif is not None:
+        return {**base, "statut": NON_MESURE, "motif": motif}
+    shutil.rmtree(scen_dir, ignore_errors=True)
+    home, travail, cache = scen_dir / "home", scen_dir / "travail", scen_dir / "cache"
+    for d in (home, travail, cache):
+        d.mkdir(parents=True, exist_ok=True)
+    folders = [str(Path(f["path"]).parent) for p in pairs for f in p["fichiers"]]
+    try:
+        ifc_root = os.path.commonpath(folders)
+    except ValueError:
+        return {**base, "statut": "erreur", "motif": "maquettes sur des volumes différents"}
+    token = generate_token()
+    port = free_port()
+    (home / "runner.toml").write_text(
+        runner_toml(
+            n=n,
+            memory_mb=opts.memory_mb,
+            port=port,
+            token_sha256=hash_token(token),
+            ifc_root=ifc_root,
+            work_root=str(travail),
+            cache_dir=str(cache),
+            python=opts.python,
+            timeout_s=int(opts.timeout_s),
+            pairs=pairs,
+            settings_overrides=settings_overrides,
+            bcf_exe=opts.bcf_exe,
+            entry=opts.entry,
+            pythonpath=opts.pythonpath or None,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    env = {
+        **os.environ,
+        "DESKGATE_HOME": str(home),
+        "DESKGATE_INSTANCE_NAME": f"Local\\DeskgateBanc-p{n}-{os.getpid()}",
+        "PYTHONUTF8": "1",
+    }
+    recepteur = Recepteur()
+    sampler: Sampler | None = None
+    proc: subprocess.Popen[bytes] | None = None
+    try:
+        with (scen_dir / "runner.log").open("wb") as log:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "deskgate", "serve"],
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+            )
+        runner = proc
+        if not wait_health(port, runner):
+            return {**base, "statut": "erreur", "motif": "le runner n'a pas répondu à /health"}
+        garde = Garde(opts.phys_floor_mb, lambda: stop_tree(runner))
+        sampler = Sampler(garde)
+        sampler.start()
+        t0 = time.monotonic()
+        jobs: dict[str, str] = {}
+        for pair in pairs:
+            params = campagne.apply_overrides(pair["params"], overrides)
+            for key in ("ifc_a", "ifc_b"):
+                if isinstance(params.get(key), str):
+                    params[key] = container_path(params[key], ifc_root)
+            code, resp = api(
+                port,
+                "POST",
+                "/jobs",
+                token,
+                {
+                    "capability": f"{CAP_PREFIX}{pair['label']}",
+                    "params": params,
+                    "callback": {"url": recepteur.url(pair["label"])},
+                    "timeout": int(opts.timeout_s),
+                },
+            )
+            if code != 202:
+                return {**base, "statut": "erreur", "motif": f"soumission refusée ({code})"}
+            jobs[pair["label"]] = str(resp["job_id"])
+        deadline = t0 + opts.timeout_s + 600
+        while (
+            len(recepteur.recus) < len(pairs)
+            and time.monotonic() < deadline
+            and not garde.tripped
+            and runner.poll() is None
+        ):
+            time.sleep(0.2)
+        sampler.halt()
+        base["rappels_recus"] = len(recepteur.recus)
+        base["commit_hausse_max_mb"] = sampler.hausse_max
+        base["phys_dispo_min_mb"] = sampler.phys_min
+        if garde.tripped:
+            return {
+                **base,
+                "statut": INTERROMPU,
+                "motif": "mémoire physique disponible sous le plancher",
+            }
+        if len(recepteur.recus) < len(pairs):
+            return {**base, "statut": "erreur", "motif": "rappels manquants"}
+        base["makespan_s"] = round(max(r["t"] for r in recepteur.recus.values()) - t0, 3)
+        taches = []
+        for pair in pairs:
+            label = pair["label"]
+            recu = recepteur.recus[label]
+            _, view = api(port, "GET", f"/jobs/{jobs[label]}", token)
+            work = travail / jobs[label]
+            err = view.get("error")
+            taches.append(
+                {
+                    "label": label,
+                    "status": view.get("status") or recu["status"],
+                    "error_code": err.get("code") if isinstance(err, dict) else recu["error_code"],
+                    "duration_s": view.get("duration_s"),
+                    "peak_job_mb": peak_of(view.get("summary"), work),
+                    "clashes_sha256": sha256_of(work / "clashes.json"),
+                }
+            )
+        return {**base, "statut": MESURE, "taches": taches}
+    finally:
+        if sampler is not None and sampler.is_alive():
+            sampler.halt()
+        if proc is not None:
+            stop_tree(proc)
+        recepteur.close()
+
+
+def mesurer(args: argparse.Namespace) -> int:
+    try:
+        overrides = [campagne.parse_param(x) for x in args.param]
+        settings_overrides = [campagne.parse_param(x, "--setting") for x in args.setting]
+        ns = sorted({int(x) for x in args.n.split(",") if x.strip()})
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    jeu = campagne.read_json(Path(args.jeu))
+    if not isinstance(jeu, dict) or not jeu.get("paires") or not ns:
+        print("jeu.json illisible ou sans paire, ou --n vide", file=sys.stderr)
+        return 2
+    out = Path(args.out)
+    debut = time.monotonic()
+    for i, n in enumerate(ns):
+        scen_dir = out / f"P{n}"
+        prev = campagne.read_json(scen_dir / "scenario.json")
+        if isinstance(prev, dict) and prev.get("statut") != NON_MESURE:
+            continue
+        if i > 0 and budget_epuise(debut, time.monotonic(), args.budget_h):
+            doc = {
+                "n": n,
+                "statut": NON_MESURE,
+                "motif": "budget de temps épuisé",
+                "budget_mb": n * args.memory_mb,
+                "taches": [],
+            }
+        else:
+            doc = run_scenario(
+                n=n,
+                jeu=jeu,
+                scen_dir=scen_dir,
+                opts=args,
+                overrides=overrides,
+                settings_overrides=settings_overrides,
+            )
+        write_scenario(scen_dir, doc)
+        print(f"P{n} : {doc['statut']}")
+    return 0
+
+
 # ----------------------------------------------------------------------------------------- main
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     rap = sub.add_parser("rapport", help="rapport anonyme et phrase de la règle fixe")
     rap.add_argument("--out", required=True)
@@ -443,12 +846,26 @@ def build_parser() -> argparse.ArgumentParser:
     rap.add_argument("--sans-cache")
     rap.add_argument("--interdits")
     rap.add_argument("--titre", default="Scénarios parallèles")
+    mes = sub.add_parser("mesurer", help="scénarios P<N> sur un vrai runner isolé")
+    mes.add_argument("--jeu", required=True)
+    mes.add_argument("--out", required=True)
+    mes.add_argument("--python", required=True)
+    mes.add_argument("--bcf-exe")
+    mes.add_argument("--n", default="1,2,4")
+    mes.add_argument("--memory-mb", type=int, default=8192)
+    mes.add_argument("--timeout-s", type=float, default=3600)
+    mes.add_argument("--param", action="append", default=[], metavar="CLE=VALEUR")
+    mes.add_argument("--setting", action="append", default=[], metavar="CLE=VALEUR")
+    mes.add_argument("--budget-h", type=float, default=None)
+    mes.add_argument("--phys-floor-mb", type=int, default=PHYS_MIN_MB)
+    mes.add_argument("--entry", default="deskgate_bim.clash:run", help=argparse.SUPPRESS)
+    mes.add_argument("--pythonpath", action="append", default=[], help=argparse.SUPPRESS)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return {"rapport": rapport}[args.cmd](args)
+    return {"rapport": rapport, "mesurer": mesurer}[args.cmd](args)
 
 
 if __name__ == "__main__":
