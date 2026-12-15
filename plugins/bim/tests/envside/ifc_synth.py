@@ -151,10 +151,10 @@ def mur_gaine(unit="METRE", gaine_y=-1.0, gaine_len=2.0, gaine_origin=(1, -1, 1)
 
 
 def etages(f):
-    """Deux étages J_10_P00 (z = 0) et J_11_P01 (z = 3) ; renvoie (p00, p01)."""
+    """Deux étages N_10_P00 (z = 0) et N_11_P01 (z = 3) ; renvoie (p00, p01)."""
     p00 = f.by_type("IfcBuildingStorey")[0]
-    p00.Name = "J_10_P00"
-    p01 = storey(f, "J_11_P01")
+    p00.Name = "N_10_P00"
+    p01 = storey(f, "N_11_P01")
     place_storey(f, p00, 0.0)
     place_storey(f, p01, 3.0)
     return p00, p01
@@ -163,26 +163,26 @@ def etages(f):
 def scenes_51(out: Path, save) -> None:
     """Scènes de la phase 5.1 (nommage, réservations, volume)."""
     # 1. CVC par étages
-    f, body, st = new_model(building="Jura", storey_name="J_10_P00")
+    f, body, st = new_model(building="Nord", storey_name="N_10_P00")
     p00, p01 = etages(f)
     els = [
         box(f, body, p00, "IfcDuctSegment", "Gaine_P00", (1, -1, 1), (0.3, 2, 0.3)),
         box(f, body, p01, "IfcDuctSegment", "Gaine_P01", (1, -1, 4), (0.3, 2, 0.3)),
     ]
-    save("PIC-CVC-etages.ifc", f, els)
+    save("PRJ-CVC-etages.ifc", f, els)
 
     # 2. ARC par étages (Mur_P01 rattaché à P00 : l'étage vient de la cote du point)
-    f, body, st = new_model(building="Jura", storey_name="J_10_P00")
+    f, body, st = new_model(building="Nord", storey_name="N_10_P00")
     p00, p01 = etages(f)
     els = [
         box(f, body, p00, "IfcWall", "Mur_P00", (0, 0, 0), (4, 0.2, 3)),
         box(f, body, p00, "IfcWall", "Mur_P01", (0, 0, 3), (4, 0.2, 3)),
     ]
-    save("PIC-ARC-etages.ifc", f, els)
+    save("PRJ-ARC-etages.ifc", f, els)
 
     # 3. Deux bâtiments dans un seul fichier
-    f, body, st = new_model(building="Jura", storey_name="L0")
-    _tour, st_t = add_building(f, "Tour")
+    f, body, st = new_model(building="Nord", storey_name="L0")
+    _sud, st_t = add_building(f, "Sud")
     els = [
         box(f, body, st, "IfcWall", "Mur_J", (0, 0, 0), (4, 0.2, 3)),
         box(f, body, st, "IfcDuctSegment", "Gaine_J", (1, -1, 1), (0.3, 2, 0.3)),

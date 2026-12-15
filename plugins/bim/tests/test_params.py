@@ -69,10 +69,10 @@ def test_gabarit_et_tables_acceptes() -> None:
         {
             **BASE,
             "title_template": "{building}/{type_a} x {type_b}",
-            "mappings": {"building": {"Jura": "BaJ"}},
+            "mappings": {"building": {"Nord": "BaN"}},
         }
     )
-    assert p.mappings.building == {"Jura": "BaJ"}
+    assert p.mappings.building == {"Nord": "BaN"}
 
 
 def test_gabarit_champ_inconnu() -> None:

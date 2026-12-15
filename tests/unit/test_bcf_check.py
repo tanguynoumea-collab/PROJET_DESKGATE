@@ -22,7 +22,7 @@ VG = "33333333-3333-3333-3333-333333333333"
 A = "A" * 22
 B = "B" * 22
 C = "C" * 22
-TITLE = "BaJ/P01/CVC-ARC/Gaine x Mur"
+TITLE = "BaN/P01/CVC-ARC/Gaine x Mur"
 RED = "FFE53935"
 BLUE = "FF1E88E5"
 
@@ -147,7 +147,7 @@ def _build(
 
 
 PIC = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
-ALLOWED = {"building": {"BaJ", "BaT"}, "trade_a": {"CVC"}, "trade_b": {"ARC"}}
+ALLOWED = {"building": {"BaN", "BaS"}, "trade_a": {"CVC"}, "trade_b": {"ARC"}}
 
 
 def _run(
@@ -183,7 +183,7 @@ def test_conforme(tmp_path: Path) -> None:
         ({"extra": True}, "membre inattendu"),
         ({"comments": 2}, "commentaires"),
         ({"header": False}, "Header/File"),
-        ({"second": False, "title": "BaJ/P01/CVC-ARC/Gaine x Mur (+2)"}, "titre non conforme"),
+        ({"second": False, "title": "BaN/P01/CVC-ARC/Gaine x Mur (+2)"}, "titre non conforme"),
         ({"title": "Gaine x Mur"}, "hors gabarit"),
         ({"truncated": True}, "tronqué"),
         ({"cls": "IfcOpeningElement"}, "IfcOpeningElement"),
@@ -228,7 +228,7 @@ def test_skip_titles(tmp_path: Path) -> None:
 
 
 def test_valeur_non_admise(tmp_path: Path) -> None:
-    res = _run(*_build(tmp_path, title="Jura/J_11_P01/CVC-ARC/Gaine x Mur"))
+    res = _run(*_build(tmp_path, title="Nord/N_11_P01/CVC-ARC/Gaine x Mur"))
     assert res["verdict"] is False
     assert res["titles_matching"] == 2 and res["titles_allowed"] == 1
     assert any("building" in f for f in res["failures"])

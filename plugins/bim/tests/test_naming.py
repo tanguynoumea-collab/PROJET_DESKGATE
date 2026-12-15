@@ -28,12 +28,12 @@ def _load() -> ModuleType:
 n = _load()
 
 
-PIC = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
+TITLE_TEMPLATE = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
 CHAMPS = "building, storey, trade_a, trade_b, type_a, type_b"
 
 
 def test_template_fields_ordre():
-    assert n.template_fields(PIC) == [
+    assert n.template_fields(TITLE_TEMPLATE) == [
         "building",
         "storey",
         "trade_a",
@@ -67,14 +67,14 @@ def test_template_fields_aucun_champ():
 
 def test_render_title_nominal():
     values = {
-        "building": "BaJ",
+        "building": "BaN",
         "storey": "P01",
         "trade_a": "CVC",
         "trade_b": "ARC",
         "type_a": "Gaine",
         "type_b": "Faux-plafond",
     }
-    assert n.render_title(PIC, values) == "BaJ/P01/CVC-ARC/Gaine x Faux-plafond"
+    assert n.render_title(TITLE_TEMPLATE, values) == "BaN/P01/CVC-ARC/Gaine x Faux-plafond"
 
 
 def test_render_title_assainit_et_tronque():
@@ -90,10 +90,10 @@ def test_render_title_repete_et_vide():
 
 
 def test_resolve():
-    assert n.resolve(None, ["Jura"], "Jura") == ("Jura", False)
-    assert n.resolve({"Jura": "BaJ"}, ["Jura"], "Jura") == ("BaJ", False)
-    assert n.resolve({"jura": "BaJ"}, ["Jura"], "Jura") == ("BaJ", False)
-    assert n.resolve({"Tour": "BaT"}, ["Jura"], "Jura") == ("Jura", True)
+    assert n.resolve(None, ["Nord"], "Nord") == ("Nord", False)
+    assert n.resolve({"Nord": "BaN"}, ["Nord"], "Nord") == ("BaN", False)
+    assert n.resolve({"nord": "BaN"}, ["Nord"], "Nord") == ("BaN", False)
+    assert n.resolve({"Sud": "BaS"}, ["Nord"], "Nord") == ("Nord", True)
 
 
 def test_type_candidates():
@@ -122,7 +122,7 @@ def test_type_raw():
 
 def test_pas_de_valeur_metier_dans_la_source():
     text = SRC.read_text(encoding="utf-8")
-    for banned in ("LABELS", "TRADE_CODES", "Charter", '"Gaine"', '"CVC"', '"BaJ"'):
+    for banned in ("LABELS", "TRADE_CODES", "Charter", '"Gaine"', '"CVC"', '"BaN"'):
         assert banned not in text
     assert not hasattr(n, "LABELS") and not hasattr(n, "TRADE_CODES")
     assert n.DEFAULT_TEMPLATE == "{type_a} x {type_b}"
@@ -137,19 +137,19 @@ def test_sanitize(value, expected):
 
 
 def test_lookup_exact_puis_casse():
-    m = {" Jura ": "BaJ", "Tour": "BaT"}
-    assert n.lookup(m, "Jura") == "BaJ"
-    assert n.lookup(m, "tour") == "BaT"
+    m = {" Nord ": "BaN", "Sud": "BaS"}
+    assert n.lookup(m, "Nord") == "BaN"
+    assert n.lookup(m, "sud") == "BaS"
     assert n.lookup(m, None) is None
     assert n.lookup(m, "autre") is None
 
 
-LEVELS = [(382.9, "J_11_P01"), (378.0, "J_10_P00"), (386.4, "J_12_P02")]
+LEVELS = [(382.9, "N_11_P01"), (378.0, "N_10_P00"), (386.4, "N_12_P02")]
 
 
 @pytest.mark.parametrize(
     ("z", "expected"),
-    [(382.8999, "J_11_P01"), (380.0, "J_10_P00"), (370.0, "J_10_P00"), (500.0, "J_12_P02")],
+    [(382.8999, "N_11_P01"), (380.0, "N_10_P00"), (370.0, "N_10_P00"), (500.0, "N_12_P02")],
 )
 def test_bracket_storey(z, expected):
     assert n.bracket_storey(LEVELS, z) == expected
@@ -180,9 +180,9 @@ def test_pick_principal_repli_classe():
 
 
 def test_missing_message():
-    assert n.missing_message(["storey : J_11_P01", "type : IfcFoo", "storey : J_11_P01"]) == (
+    assert n.missing_message(["storey : N_11_P01", "type : IfcFoo", "storey : N_11_P01"]) == (
         "Valeurs absentes des tables de correspondance (valeur brute dans le titre) : "
-        "storey : J_11_P01 ; type : IfcFoo."
+        "storey : N_11_P01 ; type : IfcFoo."
     )
     assert len(n.missing_message([f"v{i}" * 50 for i in range(500)])) <= 2000
 

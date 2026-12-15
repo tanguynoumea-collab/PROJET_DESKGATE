@@ -14,9 +14,9 @@ pytestmark = [pytest.mark.bim, pytest.mark.proc]
 
 PIC = "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}"
 TABLES: dict[str, Any] = {
-    "building": {"Jura": "BaJ", "Tour": "BaT"},
-    "storey": {"J_10_P00": "P00", "J_11_P01": "P01", "L0": "P00"},
-    "trade": {"PIC-CVC-etages": "CVC", "PIC-ARC-etages": "ARC"},
+    "building": {"Nord": "BaN", "Sud": "BaS"},
+    "storey": {"N_10_P00": "P00", "N_11_P01": "P01", "L0": "P00"},
+    "trade": {"PRJ-CVC-etages": "CVC", "PRJ-ARC-etages": "ARC"},
     "type": {"IfcDuctSegment": "Gaine", "IfcWall": "Mur", "IfcCovering/CEILING": "Faux-plafond"},
 }
 BASE: dict[str, Any] = {
@@ -28,9 +28,9 @@ BASE: dict[str, Any] = {
 }
 ETAGES: dict[str, Any] = {
     **BASE,
-    "ifc_a": "/data/depot/PIC-CVC-etages.ifc",
+    "ifc_a": "/data/depot/PRJ-CVC-etages.ifc",
     "selector_a": "IfcDuctSegment",
-    "ifc_b": "/data/depot/PIC-ARC-etages.ifc",
+    "ifc_b": "/data/depot/PRJ-ARC-etages.ifc",
     "selector_b": "IfcWall",
 }
 
@@ -61,44 +61,44 @@ def codes(res: dict[str, Any]) -> list[str]:
 
 
 def test_titres_gabarit_et_tables(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": TABLES})
     assert titres(clash_env) == [
-        "BaJ/P00/CVC-ARC/Gaine x Mur",
-        "BaJ/P01/CVC-ARC/Gaine x Mur",
+        "BaN/P00/CVC-ARC/Gaine x Mur",
+        "BaN/P01/CVC-ARC/Gaine x Mur",
     ]
     assert "mapping_missing" not in codes(res) and "naming_incomplete" not in codes(res)
 
 
 def test_titres_defaut_sans_gabarit(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     _, res = lance(clash_env, settings, ETAGES)
     assert titres(clash_env) == ["IfcDuctSegment x IfcWall", "IfcDuctSegment x IfcWall"]
     assert "mapping_missing" not in codes(res)
 
 
 def test_titres_gabarit_sans_tables(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC})
     assert titres(clash_env) == [
-        "Jura/J_10_P00/PIC-CVC-etages-PIC-ARC-etages/IfcDuctSegment x IfcWall",
-        "Jura/J_11_P01/PIC-CVC-etages-PIC-ARC-etages/IfcDuctSegment x IfcWall",
+        "Nord/N_10_P00/PRJ-CVC-etages-PRJ-ARC-etages/IfcDuctSegment x IfcWall",
+        "Nord/N_11_P01/PRJ-CVC-etages-PRJ-ARC-etages/IfcDuctSegment x IfcWall",
     ]
     assert "mapping_missing" not in codes(res)
 
 
 def test_valeur_absente_de_la_table(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
-    tables = {**TABLES, "storey": {"J_10_P00": "P00", "L0": "P00"}}
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
+    tables = {**TABLES, "storey": {"N_10_P00": "P00", "L0": "P00"}}
     _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": tables})
-    assert "BaJ/J_11_P01/CVC-ARC/Gaine x Mur" in titres(clash_env)
+    assert "BaN/N_11_P01/CVC-ARC/Gaine x Mur" in titres(clash_env)
     assert codes(res).count("mapping_missing") == 1
     (detail,) = [d for d in res["summary"]["warning_details"] if d["code"] == "mapping_missing"]
-    assert "storey : J_11_P01" in detail["message"]
+    assert "storey : N_11_P01" in detail["message"]
 
 
 def test_gabarit_invalide(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     row, _ = clash_env.run({**ETAGES, "title_template": "{floor}"}, settings=settings)
     assert row.status == "failed"
     assert row.error_message is not None
@@ -106,7 +106,7 @@ def test_gabarit_invalide(clash_env: ClashEnv, settings: dict[str, Any]) -> None
 
 
 def test_guid_stable_si_les_tables_changent(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
 
     def empreinte() -> dict[str, Any]:
         return {t["guid"]: (t["guids_a"], t["guids_b"]) for t in doc(clash_env)["topics"]}
@@ -129,7 +129,7 @@ def test_deux_batiments(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
         "mappings": TABLES,
     }
     lance(clash_env, settings, params)
-    assert titres(clash_env) == ["BaJ/P00/Gaine x Mur", "BaT/P00/Gaine x Mur"]
+    assert titres(clash_env) == ["BaN/P00/Gaine x Mur", "BaS/P00/Gaine x Mur"]
 
 
 def test_ifc2x3_par_type(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
@@ -147,7 +147,7 @@ def test_ifc2x3_par_type(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
 
 
 def test_un_seul_bcf_trie(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     _, res = lance(clash_env, settings, {**ETAGES, "title_template": PIC, "mappings": TABLES})
     assert [a["kind"] for a in res["artifacts"]].count("bcf") == 1
     liste = titres(clash_env)

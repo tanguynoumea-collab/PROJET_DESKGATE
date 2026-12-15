@@ -24,9 +24,9 @@ BASE: dict[str, Any] = {
 }
 DEUX: dict[str, Any] = {
     **BASE,
-    "ifc_a": "/data/depot/PIC-CVC-etages.ifc",
+    "ifc_a": "/data/depot/PRJ-CVC-etages.ifc",
     "selector_a": "IfcDuctSegment",
-    "ifc_b": "/data/depot/PIC-ARC-etages.ifc",
+    "ifc_b": "/data/depot/PRJ-ARC-etages.ifc",
     "selector_b": "IfcWall",
 }
 
@@ -73,12 +73,12 @@ def _files(markup: ET.Element) -> list[tuple[str, str | None]]:
 def test_header_deux_maquettes(
     clash_env: ClashEnv, settings: dict[str, Any], plugin_envs: dict[str, Any]
 ) -> None:
-    clash_env.place("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+    clash_env.place("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     row, _ = clash_env.run(DEUX, settings=settings)
     assert row.status == "succeeded", row.error_message
     attendu = [
         (nom, _project_guid(plugin_envs["bim"], clash_env.depot / nom))
-        for nom in ("PIC-CVC-etages.ifc", "PIC-ARC-etages.ifc")
+        for nom in ("PRJ-CVC-etages.ifc", "PRJ-ARC-etages.ifc")
     ]
     markups = _markups(clash_env)
     assert markups
