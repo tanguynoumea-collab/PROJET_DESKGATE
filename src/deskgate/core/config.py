@@ -197,6 +197,11 @@ class CallbackConfig(Strict):
     max_backoff_s: int = Field(default=300, ge=1, le=3600)
 
 
+class ExecutionConfig(Strict):
+    max_parallel_jobs: int = Field(default=1, ge=1, le=16)
+    memory_budget_mb: int | None = Field(default=None, ge=16)
+
+
 class RunnerConfig(Strict):
     allow_non_loopback: bool = False
     host: str = "127.0.0.1"
@@ -205,9 +210,39 @@ class RunnerConfig(Strict):
     paths: Paths
     callback_allowed_hosts: list[HostName] = ["localhost", "127.0.0.1"]
     callback: CallbackConfig = CallbackConfig()
+    execution: ExecutionConfig = ExecutionConfig()
     capabilities: dict[str, Capability] = {}
     mcp_servers: dict[Annotated[str, StringConstraints(pattern=_SERVER)], McpServer] = {}
     work_root: Annotated[str, AfterValidator(_host_root)] | None = None
+
+    @model_validator(mode="after")
+    def _execution_budget(self) -> RunnerConfig:
+        budget = self.execution.memory_budget_mb
+        if self.execution.max_parallel_jobs > 1:
+            if budget is None:
+                raise PydanticCustomError(
+                    "execution_budget_missing",
+                    "execution.memory_budget_mb : obligatoire quand "
+                    "execution.max_parallel_jobs > 1",
+                )
+            missing = [c for c, cap in self.capabilities.items() if cap.memory_mb is None]
+            if missing:
+                raise PydanticCustomError(
+                    "execution_memory_mb_missing",
+                    "capabilities sans memory_mb (obligatoire quand "
+                    "execution.max_parallel_jobs > 1) : {caps}",
+                    {"caps": ", ".join(sorted(missing))},
+                )
+        if budget is not None:
+            for cap_id, cap in self.capabilities.items():
+                if cap.memory_mb is not None and cap.memory_mb > budget:
+                    raise PydanticCustomError(
+                        "execution_memory_mb_over_budget",
+                        "capabilities.{cap}.memory_mb : supérieur à execution.memory_budget_mb "
+                        "(la tâche ne serait jamais lancée)",
+                        {"cap": cap_id},
+                    )
+        return self
 
     @field_validator("work_root")
     @classmethod
@@ -287,7 +322,7 @@ def _format_errors(exc: ValidationError, source: str) -> str:
             text = e["msg"].removeprefix("Value error, ")
         else:
             text = e["msg"]
-        lines.append(f"- {key} : {text}")
+        lines.append(f"- {key} : {text}" if key else f"- {text}")
     return f"Configuration invalide ({source}) :\n" + "\n".join(lines)
 
 

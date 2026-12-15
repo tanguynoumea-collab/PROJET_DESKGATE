@@ -21,11 +21,11 @@ références.
   `src/deskgate/api/routes_jobs.py:34` (`@router.get("/jobs/{job_id}")`), `src/deskgate/api/routes_jobs.py:39` (`/logs`),
   `src/deskgate/api/routes_jobs.py:54` (`/cancel`)). OpenAPI et pages de documentation sont désactivées
   (`src/deskgate/api/app.py:36` (`openapi_url=None`)).
-- Écoute sur `127.0.0.1` par défaut (`src/deskgate/core/config.py:202` (`host: str = "127.0.0.1"`)) ; un seul jeton,
-  stocké haché dans `runner.toml` (`src/deskgate/core/config.py:204` (`token_sha256`)).
+- Écoute sur `127.0.0.1` par défaut (`src/deskgate/core/config.py:207` (`host: str = "127.0.0.1"`)) ; un seul jeton,
+  stocké haché dans `runner.toml` (`src/deskgate/core/config.py:209` (`token_sha256`)).
 - Deux types d'exécution : `python` et `mcp` (`src/deskgate/core/config.py:119` (`Literal["python", "mcp"]`)). Les
   serveurs MCP sont lancés en stdio ; ils sont déclarés dans la table `[mcp_servers]` de `runner.toml`
-  (`src/deskgate/core/config.py:168` (`class McpServer`), `src/deskgate/core/config.py:209` (`mcp_servers:`)).
+  (`src/deskgate/core/config.py:168` (`class McpServer`), `src/deskgate/core/config.py:215` (`mcp_servers:`)).
 - Une seule tâche `running` à la fois pour tout le runner
   (`src/deskgate/store.py:371` (`NOT EXISTS (SELECT 1 FROM jobs WHERE status='running')`)) ; la colonne `resource` est
   enregistrée mais jamais lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).

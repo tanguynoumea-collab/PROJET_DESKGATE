@@ -52,6 +52,7 @@ def make_config(
     caps: Mapping[str, Mapping[str, object]] | None = None,
     *,
     mcp_servers: Mapping[str, Mapping[str, object]] | None = None,
+    execution: Mapping[str, object] | None = None,
     **top: object,
 ) -> RunnerConfig:
     """Configuration de test : racine `tmp_path/bim`, mapping `/data`, capacités `demo.*`."""
@@ -69,6 +70,9 @@ def make_config(
         'container = "/data"',
         f"host = '{_slash(root)}'",
     ]
+    if execution:
+        lines += ["", "[execution]"]
+        lines += [f"{key} = {json.dumps(value)}" for key, value in execution.items()]
     if caps is None:
         caps = {f"demo.{name}": {"entry": f"deskgate_fakes:{name}"} for name in DEFAULT_CAPS}
     for cap_id, options in caps.items():
