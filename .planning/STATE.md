@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
-stopped_at: Completed 12.1-06-PLAN.md
-last_updated: "2026-12-15T14:39:25.360Z"
+stopped_at: Completed 12.1-07-PLAN.md
+last_updated: "2026-12-15T15:13:36.911Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 18
   completed_phases: 7
-  total_plans: 56
-  completed_plans: 56
+  total_plans: 57
+  completed_plans: 57
   percent: 0
 ---
 
@@ -173,6 +173,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 12.1 P04 | 45min | 2 tasks | 6 files |
 | Phase 12.1 P05 | 55min | 3 tasks | 16 files |
 | Phase 12.1 P06 | 20min | 2 tasks | 0 files |
+| Phase 12.1 P07 | 1h30 | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -276,6 +277,7 @@ Recent decisions affecting current work:
 - [Phase 12.1]: Historique git public non réécrit (15/12) : les noms réels déjà publiés sur main restent dans l'historique ; la phase 12.1 nettoie l'état courant et ajoute une garde d'anonymat. Exception tolérée : prénom de l'auteur dans la copie gérée .claude/skills/gsd-file-manuelle/SKILL.md (empreinte contrôlée par ARTHEMIS). Décision de l'auteur.
 - [Phase 12.1]: input.json hors du partage (control/<job_id>/) ; result/events/cancel/log restent dans le dossier de travail ; échéance par le contrat
 - [Phase 12.1]: Réserve BCF = max(60 s, 0,02 s par sujet) ; budget d'images borné par l'échéance ; snapshots_aborted pour le repli global
+- [Phase 12.1]: SEC-015 : cwd du worker = dossier de contrôle privé (option A), racine control jonction refusée, purge filtrée par JOB_ID_RE
 
 ### Roadmap Evolution
 
@@ -307,6 +309,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T14:39:25.355Z
-Stopped at: Completed 12.1-06-PLAN.md
+Last session: 2026-12-15T15:13:36.905Z
+Stopped at: Completed 12.1-07-PLAN.md
 Resume file: None
