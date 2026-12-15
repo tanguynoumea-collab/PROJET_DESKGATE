@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""Cache de géométrie, usage detect : identité au bit près, compteurs, pannes de cache."""
+"""Cache de géométrie, usages detect et render : identité au bit près, compteurs, pannes."""
 
 from __future__ import annotations
 
+import shutil
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -131,3 +133,96 @@ def test_cache_desactive_inchange(clash_env: ClashEnv, plugin_envs: dict[str, An
     assert not [s for s in stages if s.startswith("geometry_cache")]
     assert not [k for k in c if k.startswith("geometry_cache")]
     assert not cache.exists()
+
+
+# --- Usage render : maillages des objets en conflit -------------------------------------------
+
+IMAGES: dict[str, Any] = {
+    "ifc_a": "/data/depot/cinq_gaines.ifc",
+    "selector_a": "IfcWall",
+    "selector_b": "IfcDuctSegment",
+    "mode": "hard",
+    "tolerance": 0.002,
+    "bcf": True,
+    "created_at": "2026-10-21T10:00:00Z",
+}
+
+
+def reglages_render(
+    plugin_envs: dict[str, Any], render: bool, cache_dir: Path | str, process: str = "inline"
+) -> dict[str, Any]:
+    return {
+        **reglages(plugin_envs, False, cache_dir, process),
+        "geometry_cache_render": render,
+        "render_workers": 1,
+    }
+
+
+def sorties_images(env: ClashEnv) -> tuple[dict[str, bytes], bytes]:
+    with zipfile.ZipFile(env.work_dir / "conflits.bcf") as z:
+        pngs = {n: z.read(n) for n in sorted(z.namelist()) if n.endswith("snapshot.png")}
+    return pngs, (env.work_dir / "bcf-input.json").read_bytes()
+
+
+def lancer_images(
+    env: ClashEnv, params: dict[str, Any], settings: dict[str, Any]
+) -> tuple[dict[str, bytes], bytes, dict[str, Any]]:
+    _, counters, _ = lancer(env, params, settings)
+    pngs, bcf_input = sorties_images(env)
+    return pngs, bcf_input, counters
+
+
+def test_cache_render_png_identiques(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    cache = clash_env.tmp_path / "cache"
+    off = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, False, cache))
+    froid = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, True, cache))
+    chaud = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, True, cache))
+    assert off[0] and off[0].keys() == froid[0].keys() == chaud[0].keys()
+    assert off[0] == froid[0] == chaud[0]
+    assert off[1] == froid[1] == chaud[1]
+
+
+def test_cache_render_compteurs(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    cache = clash_env.tmp_path / "cache"
+    cfg = reglages_render(plugin_envs, True, cache)
+    _, _, froid = lancer_images(clash_env, IMAGES, cfg)
+    assert froid["render_cache_misses"] > 0
+    assert froid["render_cache_hits"] == 0
+    _, _, chaud = lancer_images(clash_env, IMAGES, cfg)
+    assert chaud["render_cache_hits"] > 0
+    assert chaud["render_cache_misses"] == 0
+
+
+def test_cache_render_desactive_inchange(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    cache = clash_env.tmp_path / "cache"
+    _, _, c = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, False, cache))
+    assert not [k for k in c if k.startswith(("render_cache", "geometry_cache"))]
+    assert not cache.exists()
+
+
+def test_cache_render_mode_child(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    cache = clash_env.tmp_path / "cache"
+    ref = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, False, cache, "inline"))
+    lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, True, cache, "child"))
+    chaud = lancer_images(clash_env, IMAGES, reglages_render(plugin_envs, True, cache, "child"))
+    assert ref[0] and ref[0] == chaud[0]
+    assert ref[1] == chaud[1]
+    assert chaud[2]["render_cache_hits"] > 0
+
+
+def test_cache_render_premier_fichier_gagnant(
+    clash_env: ClashEnv, plugin_envs: dict[str, Any]
+) -> None:
+    clash_env.place("cinq_gaines.ifc")
+    shutil.copy(clash_env.depot / "cinq_gaines.ifc", clash_env.depot / "cinq_gaines_bis.ifc")
+    params = {**IMAGES, "ifc_b": "/data/depot/cinq_gaines_bis.ifc"}
+    cache = clash_env.tmp_path / "cache"
+    off = lancer_images(clash_env, params, reglages_render(plugin_envs, False, cache))
+    lancer_images(clash_env, params, reglages_render(plugin_envs, True, cache))
+    chaud = lancer_images(clash_env, params, reglages_render(plugin_envs, True, cache))
+    assert off[0] and off[0] == chaud[0]
+    assert off[1] == chaud[1]

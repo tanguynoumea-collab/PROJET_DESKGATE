@@ -99,6 +99,8 @@ class JobCache:
         self._by_ifc: dict[int, str] = {}
         self._readers: dict[str, geomcache.CacheReader] = {}
         self._writers: dict[str, geomcache.CacheWriter] = {}
+        self._render_readers: dict[str, geomcache.CacheReader] = {}
+        self._render_writers: dict[str, geomcache.CacheWriter] = {}
         self.errors = 0
 
     def prepare(self, paths: list[str], detect_settings: Any, render_settings: Any) -> None:
@@ -158,29 +160,62 @@ class JobCache:
             self._writers[key] = geomcache.CacheWriter(self.root, key)
         return self._writers[key]
 
-    def close_detect(self) -> None:
-        """Publie les segments écrits et ferme les lecteurs ; ne lève jamais."""
+    def render_maps(
+        self, opened: dict[str, Any]
+    ) -> dict[int, tuple[geomcache.CacheReader | None, geomcache.CacheWriter | None]]:
+        """Lecteur et écrivain render par fichier ouvert (créés à la demande, clé render)."""
+        out: dict[int, tuple[geomcache.CacheReader | None, geomcache.CacheWriter | None]] = {}
+        if not self.render:
+            return out
+        for path, ifc_file in opened.items():
+            key = self.render_keys.get(path)
+            if key is None:
+                continue
+            try:
+                if key not in self._render_readers:
+                    self._render_readers[key] = geomcache.CacheReader(self.root, key)
+                if key not in self._render_writers:
+                    self._render_writers[key] = geomcache.CacheWriter(self.root, key)
+            except Exception:
+                self.errors += 1
+                continue
+            out[id(ifc_file)] = (self._render_readers[key], self._render_writers[key])
+        return out
+
+    def _close(
+        self,
+        writers: dict[str, geomcache.CacheWriter],
+        readers: dict[str, geomcache.CacheReader],
+    ) -> None:
         written = 0
-        for writer in self._writers.values():
+        for writer in writers.values():
             try:
                 writer.close()
             except Exception:
                 self.errors += 1
             written += writer.bytes_written
             self.errors += writer.errors
-        for reader in self._readers.values():
+        for reader in readers.values():
             try:
                 reader.close()
             except Exception:
                 self.errors += 1
             self.errors += reader.errors
-        self._writers.clear()
-        self._readers.clear()
+        writers.clear()
+        readers.clear()
         if written:
             self.rec.count("geometry_cache_bytes_written", written)
         if self.errors:
             self.rec.count("geometry_cache_errors", self.errors)
             self.errors = 0
+
+    def close_detect(self) -> None:
+        """Publie les segments écrits et ferme les lecteurs ; ne lève jamais."""
+        self._close(self._writers, self._readers)
+
+    def close_render(self) -> None:
+        """Publie les segments render et ferme les lecteurs ; ne lève jamais."""
+        self._close(self._render_writers, self._render_readers)
 
 
 class DeskgateClasher(ifcclash.Clasher):
@@ -567,6 +602,7 @@ def triangulate_phase(
     doc: dict[str, Any],
     groups: list[dict[str, Any]],
     rec: Recorder,
+    cache: JobCache | None = None,
 ) -> Prepared:
     """Triangule une seule fois les objets en conflit, par lots croissants, vers le magasin."""
     chosen, capped = _plan(p, groups)
@@ -580,17 +616,28 @@ def triangulate_phase(
         geometry_settings=triangulate.GEOMETRY_SETTINGS,
     )
     files = list(opened.values())
+    render_cache = cache.render_maps(opened) if cache is not None and cache.render else None
     try:
         with rec.stage("triangulate_conflicts"):
-            got = snapshots.harvest_ordered(
-                chosen,
-                elements,
-                lambda gs: triangulate.triangulate_batch(
-                    files, gs, writer, threads, deadline=deadline, stats=rec
-                ),
-                deadline=deadline,
-                growth=snapshots.HARVEST_GROWTH,
-            )
+            try:
+                got = snapshots.harvest_ordered(
+                    chosen,
+                    elements,
+                    lambda gs: triangulate.triangulate_batch(
+                        files,
+                        gs,
+                        writer,
+                        threads,
+                        deadline=deadline,
+                        stats=rec,
+                        render_cache=render_cache,
+                    ),
+                    deadline=deadline,
+                    growth=snapshots.HARVEST_GROWTH,
+                )
+            finally:
+                if cache is not None and render_cache is not None:
+                    cache.close_render()
             writer.close(complete=not got.over_budget and not got.breaker)
     except BaseException:
         writer.abort()
@@ -733,12 +780,13 @@ def _render_snapshots(
     rec: Recorder,
     *,
     keep_meshes: bool = False,
+    cache: JobCache | None = None,
 ) -> dict[str, int]:
     """Images des points de vue sous garde-fous : aucune erreur d'image ne remonte."""
     released = False
     store_dir = Path(ctx.work_dir) / meshstore.STORE_DIR
     try:
-        prepared = triangulate_phase(p, ctx, opened, threads, doc, groups, rec)
+        prepared = triangulate_phase(p, ctx, opened, threads, doc, groups, rec, cache)
         released = True
         with rec.stage("release_ifc"):
             release_ifc(opened)
@@ -852,6 +900,7 @@ def postprocess(
     rec: Recorder,
     *,
     report: dict[str, Any] | None = None,
+    cache: JobCache | None = None,
 ) -> int:
     """Post-traitement après clashes.json : titres, document, maillages, image, BCF.
 
@@ -867,7 +916,17 @@ def postprocess(
     else:
         progress(93, "rendu des images", force=True)
         snap = _render_snapshots(
-            p, ctx, opened, threads, doc, groups, warn, progress, rec, keep_meshes=keep_meshes
+            p,
+            ctx,
+            opened,
+            threads,
+            doc,
+            groups,
+            warn,
+            progress,
+            rec,
+            keep_meshes=keep_meshes,
+            cache=cache,
         )
     if report is not None:
         report["snapshots"] = snap
@@ -1103,6 +1162,7 @@ def _run_inline(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
                 progress,
                 rec,
                 report=snap,
+                cache=det.cache,
             )
     return finish(
         p,

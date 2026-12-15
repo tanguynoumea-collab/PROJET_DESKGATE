@@ -159,7 +159,9 @@ def _triangulate(
         "error": None,
     }
     try:
-        prepared = clash.triangulate_phase(p, ctx, det.opened, det.threads, doc, det.groups, rec)
+        prepared = clash.triangulate_phase(
+            p, ctx, det.opened, det.threads, doc, det.groups, rec, det.cache
+        )
     except Exception as exc:  # y compris MemoryError : une image ne fait jamais échouer le job
         out["error"] = type(exc).__name__
         with suppress(Exception):
