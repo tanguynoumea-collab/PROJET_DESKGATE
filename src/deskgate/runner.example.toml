@@ -95,6 +95,7 @@ max_backoff_s = 300
 # # n'est lancée que si la somme des memory_mb des tâches en cours plus la sienne tient dans le budget
 # # (ordre d'arrivée strict). Réglez le budget sous la mémoire physique réellement libre en usage normal.
 # # Chaque tâche reçoit DESKGATE_CPU_SHARE = cœurs logiques / max_parallel_jobs.
+# # Nombre recommandé par la mesure de la phase 10 sur le PC de mesure : 1 (docs/mesures/phase-10-parallele.md).
 # [execution]
 # max_parallel_jobs = 2
 # memory_budget_mb = 16384
