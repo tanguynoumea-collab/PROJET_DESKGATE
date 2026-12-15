@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -92,5 +93,39 @@ def test_render_reglages_invalides(
 def test_render_reglages_valides(clash_env: ClashEnv, plugin_envs: dict[str, Any]) -> None:
     clash_env.place("mur_gaine.ifc")
     good = {"render_workers": 1, "render_engine": "painter", "png_mode": "rgb"}
+    row, _ = clash_env.run(OK, settings={"bcf_executable": str(plugin_envs["bcf_exe"]), **good})
+    assert row.status == "succeeded", row.error_message
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"geometry_cache": "oui"},
+        {"geometry_cache_render": 1},
+        {"geometry_cache_dir": "relatif/cache"},
+        {"geometry_cache_dir": 3},
+        {"geometry_cache_max_mb": 0},
+        {"geometry_cache_max_mb": True},
+    ],
+)
+def test_cache_reglages_invalides(
+    clash_env: ClashEnv, plugin_envs: dict[str, Any], bad: dict[str, Any]
+) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, _ = clash_env.run(OK, settings={"bcf_executable": str(plugin_envs["bcf_exe"]), **bad})
+    assert row.status == "failed"
+    assert (row.error_message or "").startswith("invalid_settings : ")
+    assert "relatif" not in (row.error_message or "")
+
+
+def test_cache_reglages_valides(
+    clash_env: ClashEnv, plugin_envs: dict[str, Any], tmp_path: Path
+) -> None:
+    clash_env.place("mur_gaine.ifc")
+    good = {
+        "geometry_cache": True,
+        "geometry_cache_dir": str(tmp_path / "cache"),
+        "geometry_cache_max_mb": 64,
+    }
     row, _ = clash_env.run(OK, settings={"bcf_executable": str(plugin_envs["bcf_exe"]), **good})
     assert row.status == "succeeded", row.error_message

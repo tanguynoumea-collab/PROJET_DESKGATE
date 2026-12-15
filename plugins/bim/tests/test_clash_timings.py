@@ -74,6 +74,8 @@ def settings(plugin_envs: dict[str, Any]) -> dict[str, Any]:
         "bcf_executable": str(plugin_envs["bcf_exe"]),
         "detection_process": "inline",
         "render_engine": "zbuffer",
+        "geometry_cache": False,
+        "geometry_cache_render": False,
     }
 
 

@@ -20,11 +20,13 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.geom
+import ifcopenshell.ifcopenshell_wrapper as ifc_wrapper
 import ifcopenshell.util.selector as sel
+import numpy as np
 from ifcclash import ifcclash
 from lark.exceptions import LarkError
 
-from . import bcfjob, meshstore, render, renderpool, snapshots, triangulate
+from . import bcfjob, geomcache, meshstore, render, renderpool, snapshots, triangulate
 from .bcfdoc import build_doc
 from .bcfjob import write_bcf
 from .grouping import build_groups, prepare
@@ -44,6 +46,10 @@ DETECTION_FAULTS = ("exit_before_result", "exit_after_result", "hang")
 REASON_INTERRUPTED = "préparation : processus interrompu"
 # Frontière retenue par la règle fixe de comparer.py (docs/mesures/phase-8-vs-v0.1.0.md).
 DEFAULT_DETECTION_PROCESS = "child"
+# Cache de géométrie : usages detect et render, basculés par la mesure de la phase 10 (10-12).
+DEFAULT_GEOMETRY_CACHE = False
+DEFAULT_GEOMETRY_CACHE_RENDER = False
+MAX_GEOMETRY_CACHE_MB = 1_048_576
 
 
 class _Progress:
@@ -65,6 +71,118 @@ class _Progress:
         self.ctx.progress(round(pct, 1), message)
 
 
+def geometry_fingerprint(settings: Any) -> dict[str, str]:
+    """Valeurs de tous les réglages de géométrie, pour la clé de cache."""
+    out: dict[str, str] = {}
+    for name in sorted(settings.setting_names()):
+        try:
+            out[name] = str(settings.get(name))
+        except Exception:
+            out[name] = "<illisible>"
+    return out
+
+
+class JobCache:
+    """Cache de géométrie d'un job : clés par fichier, lecteurs et écrivains partagés par clé.
+
+    Le dossier vient des réglages de la capacité (configuration de confiance), jamais des
+    paramètres n8n : aucune validation `allowed_roots`. Aucune erreur de cache ne remonte."""
+
+    def __init__(self, root: Path, max_mb: int, detect: bool, render: bool, rec: Recorder) -> None:
+        self.root = Path(root)
+        self.max_mb = max_mb
+        self.detect = detect
+        self.render = render
+        self.rec = rec
+        self.detect_keys: dict[str, str] = {}
+        self.render_keys: dict[str, str] = {}
+        self._by_ifc: dict[int, str] = {}
+        self._readers: dict[str, geomcache.CacheReader] = {}
+        self._writers: dict[str, geomcache.CacheWriter] = {}
+        self.errors = 0
+
+    def prepare(self, paths: list[str], detect_settings: Any, render_settings: Any) -> None:
+        try:
+            digests: dict[str, str] = {}
+            for path in dict.fromkeys(paths):
+                digests[path] = geomcache.file_digest(path)
+            version = ifcopenshell.version
+            if self.detect:
+                fp = geometry_fingerprint(detect_settings)
+                for path, digest in digests.items():
+                    self.detect_keys[path] = geomcache.cache_key(
+                        digest, ifcopenshell_version=version, usage="detect", settings=fp
+                    )
+            if self.render:
+                fp = geometry_fingerprint(render_settings)
+                for path, digest in digests.items():
+                    self.render_keys[path] = geomcache.cache_key(
+                        digest, ifcopenshell_version=version, usage="render", settings=fp
+                    )
+            keep = set(self.detect_keys.values()) | set(self.render_keys.values())
+            result = geomcache.evict(self.root, self.max_mb * 1_048_576, keep, time.time())
+            self.errors += result["errors"]
+            if result["evicted"]:
+                self.rec.count("geometry_cache_evicted", result["evicted"])
+        except OSError:
+            self.detect = self.render = False
+            self.detect_keys.clear()
+            self.render_keys.clear()
+            self.errors += 1
+
+    def bind(self, path: str, ifc_file: Any) -> None:
+        self._by_ifc[id(ifc_file)] = path
+
+    def _key(self, ifc_file: Any) -> str | None:
+        if not self.detect:
+            return None
+        path = self._by_ifc.get(id(ifc_file))
+        return self.detect_keys.get(path) if path is not None else None
+
+    def detect_active(self, ifc_file: Any) -> bool:
+        return self._key(ifc_file) is not None
+
+    def detect_reader(self, ifc_file: Any) -> geomcache.CacheReader | None:
+        key = self._key(ifc_file)
+        if key is None:
+            return None
+        if key not in self._readers:
+            self._readers[key] = geomcache.CacheReader(self.root, key)
+        return self._readers[key]
+
+    def detect_writer(self, ifc_file: Any) -> geomcache.CacheWriter | None:
+        key = self._key(ifc_file)
+        if key is None:
+            return None
+        if key not in self._writers:
+            self._writers[key] = geomcache.CacheWriter(self.root, key)
+        return self._writers[key]
+
+    def close_detect(self) -> None:
+        """Publie les segments écrits et ferme les lecteurs ; ne lève jamais."""
+        written = 0
+        for writer in self._writers.values():
+            try:
+                writer.close()
+            except Exception:
+                self.errors += 1
+            written += writer.bytes_written
+            self.errors += writer.errors
+        for reader in self._readers.values():
+            try:
+                reader.close()
+            except Exception:
+                self.errors += 1
+            self.errors += reader.errors
+        self._writers.clear()
+        self._readers.clear()
+        if written:
+            self.rec.count("geometry_cache_bytes_written", written)
+        if self.errors:
+            self.rec.count("geometry_cache_errors", self.errors)
+            self.errors = 0
+
+
 class DeskgateClasher(ifcclash.Clasher):
     """Pré-résout les sélecteurs, ignore l'absence de géométrie, impose check_all=True."""
 
@@ -74,6 +192,7 @@ class DeskgateClasher(ifcclash.Clasher):
         progress: _Progress,
         include_openings: bool = False,
         rec: Recorder | None = None,
+        cache: JobCache | None = None,
     ) -> None:
         settings = ifcclash.ClashSettings()
         settings.logger = logging.getLogger("deskgate_bim.clash")
@@ -81,6 +200,7 @@ class DeskgateClasher(ifcclash.Clasher):
         self.num_threads = num_threads
         self.progress = progress
         self.rec = rec or Recorder(sampler_hz=0)
+        self.cache = cache
         self.include_openings = include_openings
         self.openings_excluded: dict[str, int] = {}
         self.opened: dict[str, Any] = {}
@@ -117,18 +237,117 @@ class DeskgateClasher(ifcclash.Clasher):
             fresh = {e for e in with_geom if (id(ifc_file), e.id()) not in self._added}
         with self.rec.stage(f"triangulate_{name}"):
             if fresh:
-                it = ifcopenshell.geom.iterator(
-                    self.geom_settings, ifc_file, self.num_threads, include=fresh
-                )
-                if it.initialize():
-                    lo, hi = self._span
-                    while True:
-                        self.tree.add_element(it.get())  # pyright: ignore[reportOptionalMemberAccess]
-                        self.progress(lo + (hi - lo) * it.progress() / 100.0, f"géométrie {name}")
-                        if not it.next():
-                            break
+                cached = self.cache is not None and self.cache.detect_active(ifc_file)
+                todo = self._from_cache(name, ifc_file, fresh) if cached else fresh
+                if todo:
+                    self._iterate(name, ifc_file, todo, cached)
                 self._added.update((id(ifc_file), e.id()) for e in fresh)
             self.groups[name]["elements"].update({e.GlobalId: e for e in with_geom})
+
+    def _from_cache(self, name: str, ifc_file: Any, fresh: set[Any]) -> set[Any]:
+        """Ajoute à l'arbre les éléments connus du cache ; rend ceux qui restent à trianguler."""
+        reader = self.cache.detect_reader(ifc_file) if self.cache else None
+        if reader is None:
+            return fresh
+        misses: set[Any] = set()
+        hits = errors = 0
+        for e in sorted(fresh, key=lambda x: x.id()):
+            try:
+                entry = reader.get(e.id())
+                if entry is None or entry.guid != e.GlobalId:
+                    misses.add(e)
+                    continue
+                if entry.verts is not None:
+                    self.tree.add_element(self._tree_element(entry, e))  # pyright: ignore[reportOptionalMemberAccess]
+                hits += 1
+            except MemoryError:
+                raise
+            except Exception:
+                errors += 1
+                misses.add(e)
+        self.rec.count(f"geometry_cache_hits_{name}", hits)
+        self.rec.count(f"geometry_cache_misses_{name}", len(misses))
+        if errors:
+            self.rec.count("geometry_cache_errors", errors)
+        return misses
+
+    def _iterate(self, name: str, ifc_file: Any, todo: set[Any], cached: bool) -> None:
+        writer = self.cache.detect_writer(ifc_file) if cached and self.cache else None
+        seen: set[int] = set()
+        it = ifcopenshell.geom.iterator(
+            self.geom_settings, ifc_file, self.num_threads, include=todo
+        )
+        if it.initialize():
+            lo, hi = self._span
+            while True:
+                shape = it.get()
+                self.tree.add_element(shape)  # pyright: ignore[reportOptionalMemberAccess]
+                if writer is not None:
+                    seen.add(int(shape.id))
+                    self._write_shape(writer, shape)
+                self.progress(lo + (hi - lo) * it.progress() / 100.0, f"géométrie {name}")
+                if not it.next():
+                    break
+        if writer is not None:
+            for e in sorted(todo, key=lambda x: x.id()):
+                if e.id() not in seen:
+                    try:
+                        writer.add_empty(e.id(), e.GlobalId)
+                    except Exception:
+                        writer.failed = True
+
+    @staticmethod
+    def _write_shape(writer: geomcache.CacheWriter, shape: Any) -> None:
+        try:
+            matrix = np.array(shape.transformation.matrix, dtype=np.float64).reshape(4, 4).T
+            local = np.frombuffer(shape.geometry.verts_buffer, dtype="<f8").reshape(-1, 3)
+            world = local @ matrix[:3, :3].T + matrix[:3, 3]
+            faces = np.frombuffer(shape.geometry.faces_buffer, dtype="<i4").reshape(-1, 3)
+            writer.add(
+                int(shape.id),
+                str(shape.guid),
+                int(shape.parent_id),
+                str(shape.name),
+                str(shape.type),
+                str(shape.context),
+                world,
+                faces,
+            )
+        except Exception:
+            writer.failed = True
+            writer.errors += 1
+
+    def _tree_element(self, entry: geomcache.Entry, product: Any) -> Any:
+        """Élément d'arbre reconstruit depuis des tableaux (sommets déjà en coordonnées monde)."""
+        if entry.verts is None or entry.faces is None:
+            raise ValueError("entrée sans géométrie")
+        nf = len(entry.faces)
+        triangulation = ifc_wrapper.triangulation(
+            self.geom_settings,
+            product.is_a(),
+            str(entry.step_id),
+            np.asarray(entry.verts, dtype=np.float64).reshape(-1).tolist(),
+            np.asarray(entry.faces, dtype=np.int32).reshape(-1).tolist(),
+            [],
+            [],
+            [],
+            [-1] * nf,
+            [],
+            [0] * nf,
+            [],
+        )
+        element = ifc_wrapper.element(
+            self.geom_settings,
+            entry.step_id,
+            entry.parent_id,
+            entry.name,
+            entry.type,
+            entry.guid,
+            entry.context,
+            ifc_wrapper.matrix4(),
+            product,
+        )
+        return ifc_wrapper.triangulation_element(element, triangulation)
 
     def process_clash_set(self, clash_set: Any) -> None:
         with self.rec.stage("tree_init"):
@@ -150,6 +369,7 @@ class DeskgateClasher(ifcclash.Clasher):
         self.progress(90, "détection", force=True)
         if not self.groups["a"]["elements"] or not self.groups[other]["elements"]:
             clash_set["clashes"] = {}
+            self._publish_cache()
             return
         a = list(self.groups["a"]["elements"].values())
         b = list(self.groups[other]["elements"].values())
@@ -178,6 +398,12 @@ class DeskgateClasher(ifcclash.Clasher):
                 for r in results
             }
         del results, a, b
+        self._publish_cache()
+
+    def _publish_cache(self) -> None:
+        if self.cache is not None and self.cache.detect:
+            with self.rec.stage("geometry_cache_write"):
+                self.cache.close_detect()
 
 
 def release_detection(clasher: DeskgateClasher, clash_set: dict[str, Any]) -> None:
@@ -225,7 +451,9 @@ def _warning(
 
 
 def resolve_threads(p: ClashParams, settings: dict[str, Any]) -> int:
-    return p.threads or int(settings.get("threads", 0)) or min(4, os.cpu_count() or 1)
+    threads = p.threads or int(settings.get("threads", 0)) or min(4, os.cpu_count() or 1)
+    share = renderpool.cpu_share()
+    return min(threads, share) if share is not None else threads
 
 
 def _head(guids: Any) -> str:
@@ -278,7 +506,33 @@ def read_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
             "invalid_settings",
             "Réglage render_test_fault invalide (réservé aux tests, render_workers ≥ 2).",
         )
+    cache = settings.get("geometry_cache", DEFAULT_GEOMETRY_CACHE)
+    cache_render = settings.get("geometry_cache_render", DEFAULT_GEOMETRY_CACHE_RENDER)
+    for key, value in (("geometry_cache", cache), ("geometry_cache_render", cache_render)):
+        if not isinstance(value, bool):
+            raise ClashError("invalid_settings", f"Réglage {key} invalide : true ou false attendu.")
+    cache_dir = settings.get("geometry_cache_dir")
+    if cache_dir is not None and (
+        not isinstance(cache_dir, str) or not cache_dir or not os.path.isabs(cache_dir)
+    ):
+        raise ClashError(
+            "invalid_settings", "Réglage geometry_cache_dir invalide : chemin absolu attendu."
+        )
+    cache_mb = settings.get("geometry_cache_max_mb", geomcache.DEFAULT_MAX_MB)
+    if (
+        isinstance(cache_mb, bool)
+        or not isinstance(cache_mb, int)
+        or not 1 <= cache_mb <= MAX_GEOMETRY_CACHE_MB
+    ):
+        raise ClashError(
+            "invalid_settings",
+            "Réglage geometry_cache_max_mb invalide : entier de 1 à 1048576 attendu.",
+        )
     return {
+        "geometry_cache": cache,
+        "geometry_cache_render": cache_render,
+        "geometry_cache_dir": cache_dir,
+        "geometry_cache_max_mb": cache_mb,
         "keep_meshes": keep_meshes,
         "detection_process": mode,
         "detection_test_fault": fault,
@@ -630,6 +884,7 @@ class Detected:
     data: dict[str, Any]
     total: int
     truncated: bool
+    cache: JobCache | None = None
 
 
 def detect_phase(
@@ -644,10 +899,27 @@ def detect_phase(
     progress(0, "ouverture des fichiers", force=True)
     threads = resolve_threads(p, ctx.settings)
     clasher = DeskgateClasher(threads, progress, include_openings=p.include_openings, rec=rec)
+    conf = read_settings(ctx.settings)
+    cache: JobCache | None = None
+    if conf["geometry_cache"] or conf["geometry_cache_render"]:
+        root = conf["geometry_cache_dir"] or geomcache.default_dir(ctx.work_dir)
+        cache = JobCache(
+            Path(root),
+            conf["geometry_cache_max_mb"],
+            conf["geometry_cache"],
+            conf["geometry_cache_render"],
+            rec,
+        )
+        clasher.cache = cache
+        with rec.stage("geometry_cache_key"):
+            paths = [p.ifc_a] + ([p.ifc_b] if p.ifc_b else [])
+            cache.prepare(paths, clasher.geom_settings, triangulate.geometry_settings())
     for path in (p.ifc_a, p.ifc_b):
         if path and path not in clasher.opened:
             with rec.stage("open"):
                 clasher.opened[path] = _open(path)
+            if cache is not None:
+                cache.bind(path, clasher.opened[path])
     two_sides = p.ifc_b is not None or p.selector_b is not None
     clash_set: dict[str, Any] = {
         "name": "deskgate",
@@ -725,7 +997,7 @@ def detect_phase(
             json.dumps(data, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8"
         )
         ctx.artifact(str(out), "clashes")
-    return Detected(clasher.opened, clasher.num_threads, groups, data, total, truncated)
+    return Detected(clasher.opened, clasher.num_threads, groups, data, total, truncated, cache)
 
 
 def finish(
