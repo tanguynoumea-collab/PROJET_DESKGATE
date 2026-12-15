@@ -293,6 +293,7 @@ Recent decisions affecting current work:
 | 261021-e6p | Épingler astral-sh/setup-uv@v10.3.0 dans la CI | 2026-10-21 | cbe3e56 | Verified | [261021-e6p-pingler-astral-sh-setup-uv-v10-3-0-dans-](./quick/261021-e6p-pingler-astral-sh-setup-uv-v10-3-0-dans-/) |
 | 261214-wex | Contour d'image 4 fois plus rapide, octets identiques | 2026-12-14 | 90975ea | Verified | [261214-wex-contour-d-image-4-fois-plus-rapide-octet](./quick/261214-wex-contour-d-image-4-fois-plus-rapide-octet/) |
 | 261022-iea | Attendre tout l'arbre dans kill_tree des tests e2e | 2026-10-22 | b233760 | Verified | [261022-iea-attendre-tout-l-arbre-dans-kill-tree-des](./quick/261022-iea-attendre-tout-l-arbre-dans-kill-tree-des/) |
+| 261215-ebj | numpy et Pillow déclarés dans le groupe dev racine (gate du cycle 2) | 2026-12-15 | e731d9b | Verified | [261215-ebj-declarer-numpy-et-pillow-dans-le-groupe-](./quick/261215-ebj-declarer-numpy-et-pillow-dans-le-groupe-/) |
 
 ## Session Continuity
 
