@@ -1,0 +1,92 @@
+{
+ "motif": "plus petit N valide dans 10 % du meilleur makespan valide",
+ "note": "Le pipeline de coordination soumet aujourd'hui les paires une par une (sous-workflow attendu) : le gain mesuré ici n'apparaîtra qu'après le passage du pipeline à une soumission simultanée (suite hors de ce dépôt). Chaque scénario part d'un cache de géométrie vide. La recommandation vaut pour la configuration livrée (défauts du cache de géométrie de la phase 10). Défaut du code : max_parallel_jobs = 1.",
+ "phrase": "Nombre de tâches en parallèle recommandé : 1 (makespan 885 s contre 885 s pour N = 1).",
+ "recommande": 1,
+ "sans_cache": {
+  "scenarios": {
+   "1": {
+    "makespan_s": 887.752,
+    "statut": "mesuré",
+    "valide": true
+   },
+   "2": {
+    "makespan_s": null,
+    "statut": "non mesuré",
+    "valide": false
+   }
+  },
+  "titre": "Ordonnancement seul (cache de géométrie désactivé, information hors règle)"
+ },
+ "scenarios": {
+  "1": {
+   "budget_mb": 8192,
+   "commit_hausse_max_mb": 6811,
+   "conflits_identiques": true,
+   "makespan_s": 885.042,
+   "motif": "",
+   "phys_dispo_min_mb": 5432,
+   "statut": "mesuré",
+   "taches": [
+    {
+     "duration_s": 156.612,
+     "error_code": null,
+     "label": "paire-01",
+     "peak_job_mb": 4272.0,
+     "status": "succeeded"
+    },
+    {
+     "duration_s": 237.466,
+     "error_code": null,
+     "label": "paire-02",
+     "peak_job_mb": 4534.0,
+     "status": "succeeded"
+    },
+    {
+     "duration_s": 345.173,
+     "error_code": null,
+     "label": "paire-03",
+     "peak_job_mb": 6180.0,
+     "status": "succeeded"
+    },
+    {
+     "duration_s": 141.502,
+     "error_code": null,
+     "label": "paire-04",
+     "peak_job_mb": 3692.0,
+     "status": "succeeded"
+    }
+   ],
+   "valide": true
+  },
+  "2": {
+   "budget_mb": 16384,
+   "commit_hausse_max_mb": null,
+   "conflits_identiques": false,
+   "makespan_s": null,
+   "motif": "budget mémoire au-delà de la mémoire physique disponible",
+   "phys_dispo_min_mb": null,
+   "statut": "non mesuré",
+   "taches": [],
+   "valide": false
+  },
+  "4": {
+   "budget_mb": 32768,
+   "commit_hausse_max_mb": null,
+   "conflits_identiques": false,
+   "makespan_s": null,
+   "motif": "budget mémoire au-delà de la mémoire physique disponible",
+   "phys_dispo_min_mb": null,
+   "statut": "non mesuré",
+   "taches": [],
+   "valide": false
+  }
+ },
+ "schema": 1,
+ "seuils": {
+  "makespan_tol": 1.1,
+  "phys_min_mb": 1024
+ },
+ "titre": "Exécution parallèle de la phase 10 (P1, P2, P4)",
+ "verdict": "fixé"
+}
