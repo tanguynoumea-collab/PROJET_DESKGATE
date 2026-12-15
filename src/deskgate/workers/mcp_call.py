@@ -74,8 +74,10 @@ async def _call(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
         for k in srv.get("env_keys", [])
         if mcp_env_var(name, k) in os.environ
     }
+    # Dossier courant privé (SEC-016) : `python -m` ne charge rien depuis le partage.
+    cwd = getattr(ctx, "control_dir", None) or ctx.work_dir
     sp = StdioServerParameters(
-        command=srv["command"], args=list(srv.get("args", [])), env=env, cwd=ctx.work_dir
+        command=srv["command"], args=list(srv.get("args", [])), env=env, cwd=cwd
     )
     ctx.log(f"Appel de l'outil « {tool} » sur le serveur MCP « {name} ».")
     box: dict[str, Any] = {}
