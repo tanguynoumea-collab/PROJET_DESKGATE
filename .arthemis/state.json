@@ -22,7 +22,7 @@
   },
   "route": "full",
   "phase": "AUDIT_COUNCIL",
-  "phase_status": "en_cours",
+  "phase_status": "attente_humaine",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
@@ -159,6 +159,54 @@
       "source": "cadrage cycle 2",
       "ref": ".arthemis/reports/cadrage-2.md",
       "condition_levee": "renonce le 2026-12-15 : preuve sur le jeu de l'auteur (cas B), lots absents en 11-D2"
+    },
+    {
+      "id": "SEC-013",
+      "type": "finding",
+      "titre": "input.json executable dans le dossier de travail partage (depuis v0.1.0) ; canal detect-*.json du cycle 2",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "saas-council cycle 2",
+      "ref": "audits/saas-council-2026-12-15.md",
+      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
+    },
+    {
+      "id": "ARCH-001",
+      "type": "finding",
+      "titre": "clash.py carrefour (1472 l.), sequence ecrite trois fois ; point d'audit 4 non tenu",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "saas-council cycle 2",
+      "ref": "audits/saas-council-2026-12-15.md",
+      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
+    },
+    {
+      "id": "LIV-001",
+      "type": "finding",
+      "titre": "plugins installes en editable vers le clone : git pull = deploiement sans gate",
+      "gravite": "majeur",
+      "statut": "ouvert",
+      "proprietaire": "ia",
+      "ouvert_le": "2026-12-15",
+      "source": "saas-council cycle 2",
+      "ref": "audits/saas-council-2026-12-15.md",
+      "condition_levee": "corrige en phase inseree et re-verifie, ou reporte au triage"
+    },
+    {
+      "id": "triage-2",
+      "type": "decision",
+      "titre": "triage a faire : 3 majeurs, 35 mineurs ; decisions produit avant v0.2",
+      "gravite": "majeur",
+      "statut": "en_attente_decision",
+      "proprietaire": "humain",
+      "ouvert_le": "2026-12-15",
+      "source": "saas-council cycle 2",
+      "ref": "audits/saas-council-2026-12-15.md",
+      "condition_levee": "checkpoint triage date"
     }
   ],
   "livraisons": [
