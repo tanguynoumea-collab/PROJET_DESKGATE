@@ -26,7 +26,7 @@ human_verification:
 
 ## Méthode
 
-Les SUMMARY n'ont pas été crus sur parole. Contrôlés directement : code (`scheduler.py`, `installer.py`, `doctor.py`, `runtime.py`), `n8n/docker-compose.yml`, workflow d'exemple, preuves JSON `C:\BIM\recette\*.json`, sorties `C:\BIM\install\*` (`doctor.txt`), artefacts réels du job `1ec19b03b33d` et maquettes dans `C:\BIM\depot`. Le jeton n'a pas été lu.
+Les SUMMARY n'ont pas été crus sur parole. Contrôlés directement : code (`scheduler.py`, `installer.py`, `doctor.py`, `runtime.py`), `n8n/docker-compose.yml`, workflow d'exemple, preuves JSON `C:\BIM\recette\*.json`, sorties `C:\BIM\install\*` (`doctor.txt`), artefacts réels du job `<job_id>` et maquettes dans `C:\BIM\depot`. Le jeton n'a pas été lu.
 
 ## Vérités observables
 
@@ -36,8 +36,8 @@ Les SUMMARY n'ont pas été crus sur parole. Contrôlés directement : code (`sc
 | 2 | n8n 2.43.8 épinglé avec Postgres, `C:\BIM` monté sur `/data` (INS-03) | ✓ VÉRIFIÉ | Compose : image `2.43.8@sha256:a18edcf0…`, port `127.0.0.1:${N8N_HOST_PORT:-5679}:5678`, volume `${DESKGATE_SHARE:-C:/BIM}:/data`. Smoke `d6e17341c4b3` exécuté dessus (05-07) |
 | 3 | Workflow d'exemple importable : HTTP, Wait, test du `status` (INS-04) | ✓ VÉRIFIÉ | `n8n/examples/ifc-clash.json` contient `$execution.resumeUrl` ; le smoke et les scénarios passent par le nœud « Succes » (`smoke.json`, `acc01-p4.json`) |
 | 4 | Depuis le conteneur, `host.docker.internal:8765/health` répond (INS-05) | ✓ VÉRIFIÉ | Contrôle intégré à `n8n_setup.py`, constaté en 05-07 ; la soumission HTTP du workflow depuis n8n vers le runner aboutit (livraison du rappel 1 tentative) |
-| 5 | ACC-01 : calcul de coordination réel et complet depuis n8n, runner démarré par la tâche, reprise avec résumé et chemin BCF | ✓ VÉRIFIÉ (critère revu) | Job `1ec19b03b33d` : succeeded, 485,8 s, branche « Succes », `callback_state=delivered` en 1 tentative, provenance pythonw sous svchost (tâche), artefacts `/data/travail/1ec19b03b33d/clashes.json` et `conflits.bcf`. Contrôle direct de `clashes.json` : `truncated=False`, `counts.clashes=3690`, `returned=3690`, 526 groupes, sélection A 34 628 éléments, B 8 070 ; `conflits.bcf` 2 518 670 octets |
-| 6 | ACC-02 : arrêt brutal pendant une tâche, rappel `interrupted` reçu par n8n | ✓ VÉRIFIÉ | `acc02.json` : job `0cf1a5960612`, `interrupted`, `runner_restarted`, nœud « Echec ou delai », rappel delivered en 1 tentative, relance par `schtasks /Run` (provenance tâche), aucun survivant |
+| 5 | ACC-01 : calcul de coordination réel et complet depuis n8n, runner démarré par la tâche, reprise avec résumé et chemin BCF | ✓ VÉRIFIÉ (critère revu) | Job `1ec19b03b33d` : succeeded, 485,8 s, branche « Succes », `callback_state=delivered` en 1 tentative, provenance pythonw sous svchost (tâche), artefacts `/data/travail/<job_id>/clashes.json` et `conflits.bcf`. Contrôle direct de `clashes.json` : `truncated=False`, `counts.clashes=3690`, `returned=3690`, 526 groupes, sélection A 34 628 éléments, B 8 070 ; `conflits.bcf` 2 518 670 octets |
+| 6 | ACC-02 : arrêt brutal pendant une tâche, rappel `interrupted` reçu par n8n | ✓ VÉRIFIÉ | `acc02.json` : job `<job_id>`, `interrupted`, `runner_restarted`, nœud « Echec ou delai », rappel delivered en 1 tentative, relance par `schtasks /Run` (provenance tâche), aucun survivant |
 
 **Score :** 6/6 vérités, 7/7 exigences.
 
@@ -87,7 +87,7 @@ Aucun TODO bloquant ni stub relevé dans les modules vérifiés. Les tests unita
 
 1. **05-D1** : ouverture de session Windows et démarrage seul du runner.
 2. **05-D2** : recette sur le n8n de l'utilisateur 2.42.5 (port 5678), import manuel.
-3. **04-D1** : BCF `C:\BIM\travail\1ec19b03b33d\conflits.bcf` à ouvrir dans BIMcollab Zoom.
+3. **04-D1** : BCF `C:\BIM\travail\<job_id>\conflits.bcf` à ouvrir dans BIMcollab Zoom.
 
 ## Synthèse
 

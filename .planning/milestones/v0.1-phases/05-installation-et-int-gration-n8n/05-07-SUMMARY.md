@@ -42,7 +42,7 @@ n8n 2.43.8 tourne sur 127.0.0.1:5679, l'exemple `ifc.clash` est importé sans ex
 
 ## Preuve du smoke (masquée, sans secret)
 
-`C:\BIM\recette\smoke.json` : job `d6e17341c4b3`, `job_status` succeeded, `n8n_status` success, nœud « Succes », `duration_s` 1,575, résumé `clashes 1, groups 1, bcf_topics 1`, `callback_state` delivered, `callback_attempts` 1, `bcf_host_path` `C:/BIM/travail/d6e17341c4b3/conflits.bcf` (2684 octets), `verdict` true. Aucune occurrence de `signature=` non masquée. Un premier passage (job `03b3364b4d8a`) a réussi côté n8n et runner mais le script ne lisait pas encore les artefacts objets ; corrigé.
+`C:\BIM\recette\smoke.json` : job `<job_id>`, `job_status` succeeded, `n8n_status` success, nœud « Succes », `duration_s` 1,575, résumé `clashes 1, groups 1, bcf_topics 1`, `callback_state` delivered, `callback_attempts` 1, `bcf_host_path` `C:/BIM/travail/<job_id>/conflits.bcf` (2684 octets), `verdict` true. Aucune occurrence de `signature=` non masquée. Un premier passage (job `<job_id>`) a réussi côté n8n et runner mais le script ne lisait pas encore les artefacts objets ; corrigé.
 
 ## Écart de version
 

@@ -20,7 +20,7 @@ runner lancé par la tâche planifiée à l'ouverture de session, `ifc.clash` et
 2.42.5, rappel garanti. Milestone GSD v0.1 « Runner minimal » archivé (`milestones/v0.1-ROADMAP.md`).
 Point ouvert : verrous SQLite au repos (backlog 999.11).
 
-Premier usage réel le 2026-12-09 par un collègue (projet 001-BAJ, 8 IFC d'exécution, CVC de 25 926 éléments) :
+Premier usage réel le 2026-12-09 par un collègue (run terrain RUN-T1, 8 IFC d'exécution, CVC de 25 926 éléments) :
 18 paires en 4 h 34, 7 en échec après une détection réussie (6 `memory_limit` à l'étape « contexte » sous 8 Go,
 1 timeout pendant le rendu des images).
 
@@ -38,8 +38,8 @@ une détection réussie.
 - Garde-fous : une image n'échoue jamais un job, budget de temps et plafond d'images
 - Jobs en parallèle et géométrie partagée entre les paires d'un même fichier, retenus sur mesure
 
-**Source :** rapport terrain 001-BAJ du 2026-12-10 et analyse JARVIS
-`.arthemis/reports/retour-001-BAJ-analyse-2026-12-14.md` ; todos `area: exploitation` du 2026-12-14.
+**Source :** rapport terrain RUN-T1 du 2026-12-10 et analyse JARVIS
+`.arthemis/reports/retour-RUN-T1-analyse-2026-12-14.md` ; todos `area: exploitation` du 2026-12-14.
 
 ## Requirements
 
@@ -129,7 +129,7 @@ une détection réussie.
 | Licence MIT | Cohérence avec l'écosystème de l'auteur | ✓ Good |
 | `data` du plugin exposé à n8n (≤ 1 Mio, repli fichier) | Le résultat de `mcp.call` n'atteignait pas n8n (DS-ARCH-1) | ✓ Good (v0.1) |
 | ACC-01 jugé sur un calcul réel complet, pas sur la durée | Décision de l'auteur du 2026-10-21 : la coordination la plus fiable | ✓ Good |
-| Une image par sujet, sans contexte gris ; un sujet par conflit | Décision de l'auteur du 2026-12-14 après 001-BAJ : le contexte faisait tomber les jobs, le regroupement n'était pas maîtrisé | — Pending |
+| Une image par sujet, sans contexte gris ; un sujet par conflit | Décision de l'auteur du 2026-12-14 après RUN-T1 : le contexte faisait tomber les jobs, le regroupement n'était pas maîtrisé | — Pending |
 | Optimisation poussée au maximum, chaque gain prouvé par mesure | Décision de l'auteur du 2026-12-14 : un timeout dû aux images est inacceptable | — Pending |
 
 ## Evolution

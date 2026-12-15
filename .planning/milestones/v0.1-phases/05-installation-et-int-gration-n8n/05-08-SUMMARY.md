@@ -26,7 +26,7 @@ ACC-02 est constaté (kill brutal, relance par la tâche, rappel `interrupted` r
 ## Réalisé
 
 - **ACC-01** : trois calculs réels CVC x ARC depuis n8n, runner lancé par la tâche (pythonw sous svchost). Palier 0 `d0d658690e26` 218,9 s ; palier 1 `f98099bfcce9` 281,4 s (2312 conflits tronqué, 359 sujets BCF, 1694464 octets) ; palier 2 `595286f5ba6e` 278,1 s (9522 conflits tronqué, 206 sujets). Tous : nœud « Succes », rappel delivered, artefacts `clashes.json` et `conflits.bcf`. Pic mémoire 3,7 à 5,1 Go.
-- **ACC-02** : job `0cf1a5960612`, kill `/F /T` à 09:41:28Z après 90 s, `schtasks /Run`, job `interrupted` / `runner_restarted`, nœud « Echec ou delai » (`resultat: interrupted`), rappel delivered, aucun survivant. Runner relancé par la tâche, `/health` ok, `doctor` 7 lignes [ok].
+- **ACC-02** : job `<job_id>`, kill `/F /T` à 09:41:28Z après 90 s, `schtasks /Run`, job `interrupted` / `runner_restarted`, nœud « Echec ou delai » (`resultat: interrupted`), rappel delivered, aucun survivant. Runner relancé par la tâche, `/health` ok, `doctor` 7 lignes [ok].
 - Preuves de recette sous `C:\BIM\recette\` (`--out` explicite, virtualisation MSIX). `05-ACCEPTANCE.md` sans secret (grep vide), commit 313657f.
 
 ## Deviations from Plan
@@ -42,7 +42,7 @@ Aucun défaut de code, aucun correctif.
 
 - différé : 05-D1 — le runner démarre seul à l'ouverture de session Windows
 - différé : 05-D2 — recette du workflow d'exemple sur le n8n de l'utilisateur (2.42.5, port 5678)
-- différé : 04-D1 — C:\BIM\travail\f98099bfcce9\conflits.bcf (à ouvrir dans BIMcollab Zoom avec C:\BIM\depot\PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4.ifc et C:\BIM\depot\PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400.ifc)
+- différé : 04-D1 — C:\BIM\travail\<job_id>\conflits.bcf (à ouvrir dans BIMcollab Zoom avec C:\BIM\depot\PRJ-EXE-CVC-BaN-IFC4.ifc et C:\BIM\depot\PRJ_REV_ARC_BaN.ifc)
 
 ## Known Stubs
 

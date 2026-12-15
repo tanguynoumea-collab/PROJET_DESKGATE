@@ -55,11 +55,11 @@ Hors phase : nœud n8n communautaire, interface web, manifeste de plugins (v0.2/
 - **D-08:** `host.docker.internal` → runner sur 127.0.0.1 : **vérifié** le 2026-10-21 (01-D1).
 
 ### Acceptation (ACC-01, ACC-02)
-- **D-09:** Calcul long : `ifc.clash` mode `hard`, `ifc_a` = `PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4.ifc`
+- **D-09:** Calcul long : `ifc.clash` mode `hard`, `ifc_a` = `PRJ-EXE-CVC-BaN-IFC4.ifc`
   (532 Mo) avec `selector_a` gaines, tuyaux et accessoires (`IfcFlowSegment, IfcFlowFitting`),
-  `ifc_b` = `PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400.ifc` (51 Mo) avec `selector_b` murs, dalles, poutres,
+  `ifc_b` = `PRJ_REV_ARC_BaN.ifc` (51 Mo) avec `selector_b` murs, dalles, poutres,
   poteaux (`IfcWall, IfcSlab, IfcBeam, IfcColumn`), `bcf: true`. Maquettes copiées depuis
-  `G:\Mon Drive\07_PROJETS\DESKGATE` vers `C:\BIM\depot\`. Si le calcul dure moins de 10 min, élargir
+  `<dossier source des maquettes>` vers `C:\BIM\depot\`. Si le calcul dure moins de 10 min, élargir
   les sélections ou la tolérance plutôt que d'ajouter une attente artificielle.
 - **D-10:** ACC-01 depuis le runner **démarré par la tâche planifiée** (pas depuis un terminal).
   ACC-02 : arrêt brutal du runner (`taskkill /F /T`) pendant un calcul, relance par

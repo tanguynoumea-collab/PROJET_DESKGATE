@@ -474,7 +474,7 @@ Remarques : `--strict-markers` fait échouer tout marqueur non déclaré ; `memb
 | Python 3.14 | tests/dev | oui | 3.14.4 | — |
 | Python 3.12 / 3.13 | cible dev (STACK.md) | non (local) | — | CI matrice 3.11 + 3.13 |
 | uv | workspace, gate | oui | 0.12.17 (dernier : 0.13.3) | — |
-| uv — Pythons gérés | `uv venv --python 3.13` | **cassé** : le lien `...\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none` est introuvable ; le téléchargement tenté pendant la recherche a échoué avec « Missing expected target directory for Python minor version link » | — | `UV_PYTHON` vers le Python système (`C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe`) |
+| uv — Pythons gérés | `uv venv --python 3.13` | **cassé** : le lien `...\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none` est introuvable ; le téléchargement tenté pendant la recherche a échoué avec « Missing expected target directory for Python minor version link » | — | `UV_PYTHON` vers le Python système (`C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe`) |
 | Node.js | pyright (PyPI) | oui | v24.14.1 | — |
 | Docker Desktop | spike D-13(a), INS-05 | **non démarré** | CLI 29.8.2 | spike différé (action humaine) |
 | Mode développeur / privilège symlink | tests `fs` symlink | non | — | `skipif` explicite ; jonctions OK |

@@ -43,7 +43,7 @@ Avec `geometry_cache = true`, les éléments déjà vus sont relus du cache et l
 ## Deviations from Plan
 
 - Les deux tâches partagent `clash.py` : le code des deux est dans le premier commit, le second ne porte que les tests de la tâche 2.
-- Le plan évoquait `PIC-CVC-etages.ifc` ou `cinq_gaines.ifc` pour le recouvrement : `cinq_gaines.ifc` retenu (A = murs + gaines, B = gaines), car il produit de vrais conflits ; l'identité n'est donc pas triviale.
+- Le plan évoquait `PRJ-CVC-etages.ifc` ou `cinq_gaines.ifc` pour le recouvrement : `cinq_gaines.ifc` retenu (A = murs + gaines, B = gaines), car il produit de vrais conflits ; l'identité n'est donc pas triviale.
 
 ## Known Stubs
 

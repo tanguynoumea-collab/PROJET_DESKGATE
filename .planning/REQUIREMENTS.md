@@ -6,7 +6,7 @@
 ## v1 Requirements
 
 Milestone v0.2 : optimisation du post-traitement de `ifc.clash`, poussée au maximum, chaque gain prouvé par mesure.
-Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteur du 2026-12-14.
+Source : premier run réel (run terrain RUN-T1, 2026-12-09) et décisions de l'auteur du 2026-12-14.
 
 ### Mesure
 

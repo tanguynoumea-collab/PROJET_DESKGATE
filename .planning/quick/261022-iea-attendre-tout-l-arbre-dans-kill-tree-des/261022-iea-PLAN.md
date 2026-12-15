@@ -110,7 +110,7 @@ enfant qui tient `deskgate.db` (WAL), et qu'on attend donc tout l'arbre collect�
 Ne modifier aucun autre helper ni aucun appelant. Aucune modification sous `src/deskgate`.
   </action>
   <verify>
-    <automated>UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff check tests/e2e/conftest.py &amp;&amp; UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff format --check tests/e2e/conftest.py &amp;&amp; UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pyright tests/e2e/conftest.py</automated>
+    <automated>UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff check tests/e2e/conftest.py &amp;&amp; UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff format --check tests/e2e/conftest.py &amp;&amp; UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pyright tests/e2e/conftest.py</automated>
   </verify>
   <done>kill_tree collecte les descendants via psutil avant taskkill, attend lanceur + descendants
   (10 s chacun), échoue en français si l'un survit ; signature inchangée ; ruff et pyright propres.</done>
@@ -142,7 +142,7 @@ Puis lancer toute la suite e2e (les ~23 appels existants doivent passer sans mod
 ruff/pyright sur les deux fichiers.
   </action>
   <verify>
-    <automated>UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff check tests/e2e/conftest.py tests/e2e/test_kill_tree.py &amp;&amp; UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pyright tests/e2e/conftest.py tests/e2e/test_kill_tree.py &amp;&amp; UV_PYTHON="C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pytest -m e2e tests/e2e -q</automated>
+    <automated>UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run ruff check tests/e2e/conftest.py tests/e2e/test_kill_tree.py &amp;&amp; UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pyright tests/e2e/conftest.py tests/e2e/test_kill_tree.py &amp;&amp; UV_PYTHON="C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe" uv run pytest -m e2e tests/e2e -q</automated>
   </verify>
   <done>Nouveau test vert ; suite `pytest -m e2e tests/e2e` entièrement verte (dont
   test_callback_secret.py::test_audit_parcours) ; ruff/pyright propres.</done>

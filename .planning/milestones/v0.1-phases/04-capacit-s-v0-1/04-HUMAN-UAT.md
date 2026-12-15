@@ -30,7 +30,7 @@ diagnostic_initial: chaque sujet a 2 fichiers .bcfv (camera, visibilite, couleur
 id: 04-D1
 kind: verify
 source: 04-07/T2
-where: C:\BIM\travail\835bfaaa2745\conflits.bcf (recette 2 de la phase 5.1, vue 2 isolée A, 526 sujets, 2026-10-22), ouvert dans BIMcollab Zoom avec C:\BIM\depot\PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4.ifc et C:\BIM\depot\PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400.ifc
+where: C:\BIM\travail\<job_id>\conflits.bcf (recette 2 de la phase 5.1, vue 2 isolée A, 526 sujets, 2026-10-22), ouvert dans BIMcollab Zoom avec C:\BIM\depot\PRJ-EXE-CVC-BaN-IFC4.ifc et C:\BIM\depot\PRJ_REV_ARC_BaN.ifc
 do: Ouvrir l'IFC puis le BCF, parcourir trois sujets, afficher pour chacun le point de vue 1 puis le point de vue 2
 blocks: 5
 if_fail: gap, /gsd:plan-phase 4 --gaps

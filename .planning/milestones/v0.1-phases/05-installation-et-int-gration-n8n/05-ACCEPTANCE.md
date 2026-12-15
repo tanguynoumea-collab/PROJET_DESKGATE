@@ -34,7 +34,7 @@ Aucune attente artificielle. Aucune modification de `runner.toml`.
   rappel vient seulement de l'omission des paires au-delà de 900 Ko (règle 7, artefact complet). succeeded,
   « Succes », delivered en 1 tentative, provenance tâche planifiée. Preuve `C:\BIM\recette\acc01-p4.json` ;
   le verdict du script est faux sur le seul ancien critère de durée. **ACC-01 constaté selon le critère revu.**
-- BCF retenu pour 04-D1 (remplace celui du palier 1) : `C:\BIM\travail\1ec19b03b33d\conflits.bcf`.
+- BCF retenu pour 04-D1 (remplace celui du palier 1) : `C:\BIM\travail\<job_id>\conflits.bcf`.
 - Les paliers 1 à 3 étaient tronqués à 1000 paires (`max_clashes` par défaut) et le palier 3 incluait les
   réservations ARC : findings `clash-troncature` et `clash-reservations` ouverts dans l'état ARTHEMIS.
 - Palier 3 (demandé par l'utilisateur le 2026-10-21) : mêmes constats (succeeded, « Succes », delivered, provenance
@@ -45,7 +45,7 @@ Aucune attente artificielle. Aucune modification de `runner.toml`.
   `/data/travail/<job_id>/clashes.json` et `/data/travail/<job_id>/conflits.bcf`.
 - Provenance : `pythonw.exe, pythonw.exe, svchost.exe, services.exe, wininit.exe` (tâche planifiée).
 - Preuves JSON : `C:\BIM\recette\acc01-p0.json`, `acc01-p1.json`, `acc01-p2.json`.
-- BCF retenu pour 04-D1 : `C:\BIM\travail\f98099bfcce9\conflits.bcf`.
+- BCF retenu pour 04-D1 : `C:\BIM\travail\<job_id>\conflits.bcf`.
 
 Écart : le critère « calcul de plus de 600 s » n'est pas atteint. Même avec tous les `IfcElement` des deux
 maquettes (palier 3), la durée maximale est de 461 s. Les sélections ne contiennent plus de classe IFC utile à ajouter ;
@@ -54,7 +54,7 @@ plus de 200 s, avec un fichier de 530 Mo et un de 51 Mo. Au vérificateur de dé
 
 ## ACC-02
 
-Palier 2, job `0cf1a5960612`. Début 2026-10-21T09:39:54Z, kill (`taskkill /F /T`) à 09:41:28Z (après 90 s de calcul),
+Palier 2, job `<job_id>`. Début 2026-10-21T09:39:54Z, kill (`taskkill /F /T`) à 09:41:28Z (après 90 s de calcul),
 fin du scénario 09:42:19Z. Relance par `schtasks /Run /TN Deskgate`.
 
 - Job `interrupted`, erreur `runner_restarted` (« Runner redémarré pendant l'exécution. »).
@@ -76,4 +76,4 @@ fin du scénario 09:42:19Z. Relance par `schtasks /Run /TN Deskgate`.
 
 - 05-D1 : le runner démarre seul à l'ouverture de session Windows.
 - 05-D2 : recette du workflow d'exemple sur le n8n de l'utilisateur (2.42.5, port 5678).
-- 04-D1 : BCF à ouvrir dans BIMcollab Zoom : `C:\BIM\travail\f98099bfcce9\conflits.bcf`.
+- 04-D1 : BCF à ouvrir dans BIMcollab Zoom : `C:\BIM\travail\<job_id>\conflits.bcf`.

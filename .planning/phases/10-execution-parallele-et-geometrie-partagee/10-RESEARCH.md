@@ -674,7 +674,7 @@ Aucune dépendance manquante bloquante.
   clés de premier niveau) ; aide `submit` répétée ; `FakeLauncher` déjà multi-procs (`procs[index]`).
 - [ ] `tests/unit/test_config_execution.py`, `tests/unit/test_admission.py`.
 - [ ] `plugins/bim/tests/test_geomcache.py`, `plugins/bim/tests/test_clash_cache.py` (scènes de `ifc_synth.py` :
-  `mille_conflits.ifc` (1 024 conflits), `cinq_gaines.ifc`, `PIC-CVC-etages.ifc`).
+  `mille_conflits.ifc` (1 024 conflits), `cinq_gaines.ifc`, `PRJ-CVC-etages.ifc`).
 - [ ] `tests/fs/test_bench_parallele.py` (règle EXE-01 sur JSON synthétiques, anonymat).
 - [ ] Faux plugin « dort N s puis écrit son PID » : `deskgate_fakes.sleep` suffit (PID déjà relevé par
   `test_engine_timeout`).

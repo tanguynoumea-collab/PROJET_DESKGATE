@@ -53,7 +53,7 @@ Aucun ancêtre bash, cmd, powershell, pwsh, WindowsTerminal ou Code : le runner 
 
 **1. [Rule 3 - Blocage] Virtualisation MSIX de %LOCALAPPDATA% / %APPDATA%**
 - **Constaté pendant** : tâche 1, première tentative depuis le bac à sable de Claude.
-- **Problème** : Claude est une application MSIX ; les écritures sous `%LOCALAPPDATA%` et `%APPDATA%` étaient redirigées vers `C:\Users\Tanguy\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache`, et la tâche planifiée échouait avec 0x8007010B (répertoire de travail introuvable pour le Planificateur).
+- **Problème** : Claude est une application MSIX ; les écritures sous `%LOCALAPPDATA%` et `%APPDATA%` étaient redirigées vers `C:\Users\moi\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache`, et la tâche planifiée échouait avec 0x8007010B (répertoire de travail introuvable pour le Planificateur).
 - **Correctif** : option A (décision dans STATE.md). Copies virtualisées supprimées (`...\LocalCache\Local\Deskgate` et `...\Roaming\uv\tools\deskgate`), ancienne tâche « Deskgate » supprimée, puis installation complète rejouée depuis le terminal de l'application (non virtualisé, vérifié par un fichier marqueur) avec le script `C:\BIM\install\install.ps1`. Sorties : transcription `C:\BIM\install\install.log`, `C:\BIM\install\doctor.txt` (UTF-16), `C:\BIM\install\hash.out`.
 - **Fichiers du dépôt modifiés** : aucun.
 

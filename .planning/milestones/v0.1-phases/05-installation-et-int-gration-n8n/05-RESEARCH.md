@@ -45,11 +45,11 @@
 - **D-08:** `host.docker.internal` → runner sur 127.0.0.1 : **vérifié** le 2026-10-21 (01-D1).
 
 **Acceptation (ACC-01, ACC-02)**
-- **D-09:** Calcul long : `ifc.clash` mode `hard`, `ifc_a` = `PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4.ifc`
+- **D-09:** Calcul long : `ifc.clash` mode `hard`, `ifc_a` = `PRJ-EXE-CVC-BaN-IFC4.ifc`
   (532 Mo) avec `selector_a` gaines, tuyaux et accessoires (`IfcFlowSegment, IfcFlowFitting`),
-  `ifc_b` = `PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400.ifc` (51 Mo) avec `selector_b` murs, dalles, poutres,
+  `ifc_b` = `PRJ_REV_ARC_BaN.ifc` (51 Mo) avec `selector_b` murs, dalles, poutres,
   poteaux (`IfcWall, IfcSlab, IfcBeam, IfcColumn`), `bcf: true`. Maquettes copiées depuis
-  `G:\Mon Drive\07_PROJETS\DESKGATE` vers `C:\BIM\depot\`. Si le calcul dure moins de 10 min, élargir
+  `<dossier source des maquettes>` vers `C:\BIM\depot\`. Si le calcul dure moins de 10 min, élargir
   les sélections ou la tolérance plutôt que d'ajouter une attente artificielle.
 - **D-10:** ACC-01 depuis le runner **démarré par la tâche planifiée** (pas depuis un terminal).
   ACC-02 : arrêt brutal du runner (`taskkill /F /T`) pendant un calcul, relance par
@@ -348,7 +348,7 @@ JSON complet recommandé (à placer dans `n8n/examples/ifc-clash.json`). Il port
     {
       "parameters": {
         "mode": "raw",
-        "jsonOutput": "={{ { capability: $json.body?.capability ?? 'ifc.clash', params: $json.body?.params ?? { ifc_a: '/data/depot/PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4.ifc', selector_a: 'IfcFlowSegment, IfcFlowFitting', ifc_b: '/data/depot/PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400.ifc', selector_b: 'IfcWall, IfcSlab, IfcBeam, IfcColumn', mode: 'hard', tolerance: 0.01, bcf: true }, timeout: $json.body?.timeout ?? 14400 } }}",
+        "jsonOutput": "={{ { capability: $json.body?.capability ?? 'ifc.clash', params: $json.body?.params ?? { ifc_a: '/data/depot/PRJ-EXE-CVC-BaN-IFC4.ifc', selector_a: 'IfcFlowSegment, IfcFlowFitting', ifc_b: '/data/depot/PRJ_REV_ARC_BaN.ifc', selector_b: 'IfcWall, IfcSlab, IfcBeam, IfcColumn', mode: 'hard', tolerance: 0.01, bcf: true }, timeout: $json.body?.timeout ?? 14400 } }}",
         "options": {}
       },
       "id": "11111111-1111-4111-8111-111111111103",
@@ -547,7 +547,7 @@ La tâche ne transmet pas l'environnement. **Éviter :** `init` refuse d'install
 Le bloc d'exemples met `memory_mb = 8192` ; l'ouverture d'un IFC de 532 Mo avec géométrie peut dépasser (issue `memory_limit`). **Éviter :** pour la recette, `memory_mb` généreux (la machine a 32 Gio, 24 processeurs) et `threads` réglé ; si le job sort `memory_limit`, le consigner plutôt que de baisser les sélections à l'aveugle.
 
 ### Piège 8 : copie des maquettes depuis Google Drive
-`G:\Mon Drive\...` est un lecteur de flux : la copie de 532 Mo peut déclencher un téléchargement lent. **Éviter :** copier d'abord (`robocopy`/`Copy-Item`) et vérifier tailles (532 804 942 et 51 088 640 octets observés) avant le calcul.
+`<dossier source des maquettes>` est un lecteur de flux : la copie de 532 Mo peut déclencher un téléchargement lent. **Éviter :** copier d'abord (`robocopy`/`Copy-Item`) et vérifier tailles (532 804 942 et 51 088 640 octets observés) avant le calcul.
 
 ### Piège 9 : mise à jour de l'outil pendant que le runner tourne
 `uv tool upgrade deskgate` échoue sur les fichiers verrouillés. **Éviter :** `schtasks /End` avant, `schtasks /Run` après.
@@ -660,7 +660,7 @@ def parse_task(xml_text: str) -> ET.Element:
 | Docker Desktop / Compose | INS-03..05, ACC | oui | Docker 29.8.2, Compose v5.5.1 | — |
 | Ports 8765 et 5679 | runner, n8n du dépôt | libres | — | `port` / `N8N_HOST_PORT` |
 | n8n de l'utilisateur | recette D-07 | en cours (5678, 2.42.5) | 2.42.5 | ne pas le modifier |
-| Maquettes `G:\Mon Drive\07_PROJETS\DESKGATE` | ACC-01 | oui | CVC 531 804 942 o ; ARC 51 088 640 o | — |
+| Maquettes `<dossier source des maquettes>` | ACC-01 | oui | CVC 531 804 942 o ; ARC 51 088 640 o | — |
 | Espace disque `C:` | copie, bases | oui | ≈ 830 Go libres | — |
 | Mémoire / CPU | calcul | oui | 32 Gio / 24 processeurs | — |
 | `%LOCALAPPDATA%\Deskgate`, `C:\BIM` | installation | absents | — | créés par `init` (accord D-01) |

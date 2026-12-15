@@ -3,7 +3,7 @@
 ## Overview
 
 Le milestone v0.1 (runner minimal) est livré : version produit 0.1.0, détail dans `milestones/v0.1-ROADMAP.md`.
-Le milestone v0.2 optimise le post-traitement de `ifc.clash` (premier run réel 001-BAJ, 2026-12-09) : mesurer d'abord,
+Le milestone v0.2 optimise le post-traitement de `ifc.clash` (premier run réel RUN-T1, 2026-12-09) : mesurer d'abord,
 alléger le BCF et rendre les images non fatales, puis triangulation unique, rendu rapide, preuve sur jeu lourd et
 exécution parallèle. La feuille de route produit (v0.1 à v0.4) reste dans `ROADMAP.md` à la racine. Les findings
 reportés attendent dans le backlog ci-dessous.

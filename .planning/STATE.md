@@ -200,9 +200,9 @@ Recent decisions affecting current work:
 - [Phase 04]: deskgate-bcf : stderr forcé en UTF-8 (page de code Windows)
 - [Phase 04]: 04-04 : NS du GUID v5 de groupe figé ; p1/p2 échangés avec a/b (p1 sur A vérifié)
 - [Phase 04]: Contexte gris BCF : arbre BREP natif + select_box (voie A du spike)
-- [Phase 5]: Accord utilisateur du 2026-10-21 : créer C:\BIM (depot, travail, livrables), %LOCALAPPDATA%\Deskgate, et installer la tâche du Planificateur ; recette sur le compose du dépôt (n8n 2.43.8, port 5679) ET sur le n8n de l'utilisateur (2.42.5, port 5678, non modifié) ; calcul long CVC (PIC-EXE-AW-CVC, 532 Mo) × ARC (PIC_REV_HRS_ARC) en mode hard, maquettes copiées depuis G:\Mon Drive\07_PROJETS\DESKGATE — Décisions de la discussion de la phase 5 ; 01-D1 (host.docker.internal) vérifié le 2026-10-21
+- [Phase 5]: Accord utilisateur du 2026-10-21 : créer C:\BIM (depot, travail, livrables), %LOCALAPPDATA%\Deskgate, et installer la tâche du Planificateur ; recette sur le compose du dépôt (n8n 2.43.8, port 5679) ET sur le n8n de l'utilisateur (2.42.5, port 5678, non modifié) ; calcul long CVC (PRJ-EXE-CVC, 532 Mo) × ARC (PRJ_REV_ARC) en mode hard, maquettes copiées depuis <dossier source des maquettes> — Décisions de la discussion de la phase 5 ; 01-D1 (host.docker.internal) vérifié le 2026-10-21
 - [Phase 5]: Recherche phase 5 : action de la tâche = pythonw.exe -m deskgate serve + journal fichier après le mutex ; RestartOnFailure ne relance pas après taskkill /F (relance ACC-02 par schtasks /Run) ; N8N_WEBHOOK_URL ; workflow avec déclencheur Webhook ; test If sur $json.body?.status ; import CLI n8n (id requis) ; n8n de l'utilisateur : import manuel sauf accord — Expériences de 05-RESEARCH.md (tâche jetable supprimée, n8n 2.42.5 jetable)
-- [Phase 5]: Pythons gérés par uv (AppData\Roaming\uv\python 3.13/3.14) cassés depuis une recherche de la phase 1 ; en attendant réparation, UV_PYTHON=C:\Users\Tanguy\AppData\Local\Python\pythoncore-3.14-64\python.exe — Report de la passation 2026-10-21T09:41 ; réparation proposée, réponse utilisateur attendue
+- [Phase 5]: Pythons gérés par uv (AppData\Roaming\uv\python 3.13/3.14) cassés depuis une recherche de la phase 1 ; en attendant réparation, UV_PYTHON=C:\Users\moi\AppData\Local\Python\pythoncore-3.14-64\python.exe — Report de la passation 2026-10-21T09:41 ; réparation proposée, réponse utilisateur attendue
 - [Phase 5]: Exécution des plans séquentielle dans l'arbre principal (pas de worktree), un gsd-executor à la fois ; n8n de l'utilisateur (pipelines-n8n, 2.42.5, port 5678) jamais modifié — Report de la passation 2026-10-21T09:41
 - [Phase 5]: scheduler.py autorisé à importer ctypes et subprocess (tests d'architecture)
 - [Phase 5]: 05-02 : journal fichier après le mutex, échec d'ouverture non bloquant ; --version ajouté
@@ -211,11 +211,11 @@ Recent decisions affecting current work:
 - [Phase 05]: Recette: paramètres et preuves sous C:\BIM\recette (MSIX), n8n 2.43.8 sans écart
 - [Phase 05]: ACC-01 non marqué complet : durée max 281 s < 600 s après paliers D-09; ACC-02 constaté
 - [Phase 5]: ACC-01 : la durée n'est pas un objectif ; le critère retenu est un calcul de coordination réel et complet (maquettes réelles, aucun conflit tronqué, réservations exclues, mode hard 1 cm) lancé depuis n8n, runner démarré par la tâche, repris avec résumé et chemin du BCF — Décision utilisateur du 2026-10-21 : « peu importe le temps de calcul, la coordination la plus fiable »
-- [Phase 5]: Titre des sujets BCF : « <trigramme bâtiment>/<étage>/<techniques>/<sujet> », ex. « BaJ/P01/CVC-ARC/Gaine x Faux-plafond » ; trigramme et code étage tirés d'une charte passée en paramètre du job (bâtiment IFC → trigramme, ex. Jura → BaJ, Tour → BaT ; niveau → code court) ; sujet = types des deux objets principaux ; entrée absente de la charte → valeur IFC brute + avertissement dans le résumé — Décision utilisateur du 2026-10-21 (04-D1) : trier facilement les sujets
+- [Phase 5]: Titre des sujets BCF : « <trigramme bâtiment>/<étage>/<techniques>/<sujet> », ex. « BaN/P01/CVC-ARC/Gaine x Faux-plafond » ; trigramme et code étage tirés d'une charte passée en paramètre du job (bâtiment IFC → trigramme, ex. Nord → BaN, Sud → BaS ; niveau → code court) ; sujet = types des deux objets principaux ; entrée absente de la charte → valeur IFC brute + avertissement dans le résumé — Décision utilisateur du 2026-10-21 (04-D1) : trier facilement les sujets
 - [Phase 5]: Phase insérée 5.1 : BCF exploitable dans BIMcollab Zoom (points de vue absents, 04-D1), nommage des sujets, findings clash-troncature et clash-reservations — 04-D1 en échec le 2026-10-21 ; findings d'audit corrigés par phase insérée, jamais en quick
 - [Phase 5.1]: Test BIMcollab Zoom V0..V5 : seules V4 (Header/File IFC) et V5 (viewpoint.bcfv/snapshot.png) affichent les deux points de vue ; V1 cadre bien en coordonnées monde. Retenu : coordonnées monde, snapshot.png par vue, Header/File, noms conventionnels, Comment et Index — Verdict utilisateur du 2026-10-21 sur C:\BIM\recherche-5.1\zoom-tests
 - [Phase 05.1]: 07 : maj-5.1.ps1 réinstalle les paquets des plugins (--reinstall-package), non éditables ; Header/File par maquette, caméras monde
-- [Phase 5.1]: Nommage générique : Deskgate reçoit du job un gabarit de titre (champs bâtiment, étage, techniques, types) et des tables de correspondance ; aucun libellé ni code métier en dur dans le plugin (table française et liste de techniques retirées). La charte PIC, les libellés et les codes vivent dans le pipeline n8n (exemple) — Décision utilisateur du 2026-10-22 : Deskgate est une passerelle, pas un pipeline
+- [Phase 5.1]: Nommage générique : Deskgate reçoit du job un gabarit de titre (champs bâtiment, étage, techniques, types) et des tables de correspondance ; aucun libellé ni code métier en dur dans le plugin (table française et liste de techniques retirées). La charte PRJ, les libellés et les codes vivent dans le pipeline n8n (exemple) — Décision utilisateur du 2026-10-22 : Deskgate est une passerelle, pas un pipeline
 - [Phase 5.1]: Vue 2 du BCF : le contexte gris transparent doit couvrir tout ce qui est visible ; les éléments hors contexte ne doivent pas rester dans leurs couleurs d'origine — 04-D1 rejoué le 2026-10-22 : certains éléments non grisés
 - [Phase 5.1]: Vue 2 : approche A retenue (DefaultVisibility false, exceptions = conflit + contexte à 5 m, contexte gris transparent, reste masqué) — Choix utilisateur du 2026-10-22 dans BIMcollab Zoom (zoom-tests-v2), B1 de 05.1-12 levé
 - [Phase 05.1]: Vue 2 : approche A (isolé) retenue par l'utilisateur après essai dans Zoom
@@ -246,8 +246,8 @@ Recent decisions affecting current work:
 - [Phase 05.4]: Seuil de déport mcp.call mesuré en octets UTF-8 (DS3-1)
 - [Phase 05.4]: Purge: candidats en SQL, filtre is_marker en Python (règle unique, DS3-2)
 - [Clôture v0.1]: 05-D1 (démarrage du runner à l'ouverture de session) reporté : publié avec file ouverte, vérifié avec la 11a après le tag v0.1.0
-- [Phase 6]: Cadrage cycle 2 valide le 2026-12-14 : optimisation au maximum du post-traitement, un sujet par conflit, une image par sujet sans contexte gris, images jamais fatales ; defauts 1 200 s d'images et 5 000 images par job, revisables apres mesure — Run reel 001-BAJ : 7 paires sur 18 en echec apres detection (memoire du contexte, delai des images)
-- [Phase 6]: Jeu de reference : CVC du projet BaJ deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
+- [Phase 6]: Cadrage cycle 2 valide le 2026-12-14 : optimisation au maximum du post-traitement, un sujet par conflit, une image par sujet sans contexte gris, images jamais fatales ; defauts 1 200 s d'images et 5 000 images par job, revisables apres mesure — Run reel RUN-T1 : 7 paires sur 18 en echec apres detection (memoire du contexte, delai des images)
+- [Phase 6]: Jeu de reference : CVC du projet BaN deja sur le PC de l'auteur (paire HYD x HYD) des la phase 6 ; maquettes SAN, SPK et ELE a obtenir du testeur pour prouver SAN x SAN avant publication — Choix de l'auteur le 2026-12-14 : commencer sans attendre, prouver le cas du delai d'images sur le vrai cas
 - [Phase 7]: Apres le conseil d'approche (2026-12-14) : phases reagencees (garde-fous et liberation precoce en phase 7, mesure intermediaire en fin de 7, preuve finale apres les jobs paralleles) ; pas de plafond d'images par defaut ; PERF-03 reformule pour ne perdre aucun triangle visible — .arthemis/reports/llm-council-2.md, choix de l'auteur
 - [Phase 06]: stages.py: pic d'étape exact seulement si PeakJobMemoryUsed monte pendant l'étape, sinon minorant
 - [Phase 08]: detection_process reste inline par défaut jusqu'à la mesure (08-07)
@@ -288,7 +288,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-5 todos (area exploitation, collecte 11b du 14/12/2026, run réel 001-BAJ) : `.planning/todos/pending/`
+5 todos (area exploitation, collecte 11b du 14/12/2026, run réel RUN-T1) : `.planning/todos/pending/`
 
 ### Blockers/Concerns
 

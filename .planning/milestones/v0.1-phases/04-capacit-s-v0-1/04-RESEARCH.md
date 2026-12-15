@@ -149,14 +149,14 @@ tests/
 ```toml
 [capabilities."ifc.clash"]
 kind = "python"
-python = 'C:/Users/me/AppData/Local/Deskgate/plugins/bim/Scripts/python.exe'
+python = 'C:/Users/moi/AppData/Local/Deskgate/plugins/bim/Scripts/python.exe'
 entry = "deskgate_bim.clash:run"
 timeout_max = 14400
 memory_mb = 8192
 resource = "cpu-heavy"
 path_params = ["ifc_a", "ifc_b"]            # clés de params à convertir /data/... -> C:/BIM/... (str ou list[str])
 [capabilities."ifc.clash".settings]          # table libre, non secrète, lue par le plugin via ctx.settings
-bcf_executable = 'C:/Users/me/AppData/Local/Deskgate/plugins/bcf/Scripts/deskgate-bcf.exe'
+bcf_executable = 'C:/Users/moi/AppData/Local/Deskgate/plugins/bcf/Scripts/deskgate-bcf.exe'
 threads = 4
 
 [mcp_servers.demo]                           # format proche de la config MCP de Claude

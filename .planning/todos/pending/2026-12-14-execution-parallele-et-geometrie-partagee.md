@@ -9,7 +9,7 @@ files:
 
 ## Problem
 
-Run 001-BAJ : 18 paires en 4 h 34, une tâche à la fois (le moteur ne garde qu'un job courant). Le fichier CVC est
+Run terrain RUN-T1 : 18 paires en 4 h 34, une tâche à la fois (le moteur ne garde qu'un job courant). Le fichier CVC est
 rouvert et retriangulé dans chacune des 6 paires qui le concernent.
 
 ## Solution
