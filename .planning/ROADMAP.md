@@ -133,7 +133,7 @@ Plans:
   1. Le nombre maximal de jobs en parallèle se règle dans `runner.toml` ; plusieurs jobs avancent ensemble sans dépasser la mémoire allouée.
   2. Le cœur du runner reste sans dépendance au BIM (tests d'architecture verts).
   3. Un même fichier IFC n'est plus triangulé une fois par paire, ou l'option est écartée sur mesure avec l'écart et son motif consignés.
-**Plans:** 2/12 plans executed
+**Plans:** 3/12 plans executed
 
 Plans:
 - [x] 10-01-PLAN.md — Table [execution] validée au chargement (memory_mb obligatoire si N > 1), admission pure, exemple commenté
@@ -141,7 +141,7 @@ Plans:
 - [ ] 10-03-PLAN.md — DESKGATE_CPU_SHARE dans l'environnement des workers, avertissement de doctor, architecture livrée
 - [ ] 10-04-PLAN.md — Tests obligatoires avec deux tâches réelles en parallèle (délai, annulation, mémoire, redémarrage)
 - [x] 10-05-PLAN.md — Module geomcache : clé par contenu, segments immuables, lecture memmap, éviction, écriture concurrente
-- [ ] 10-06-PLAN.md — Choix canonique des doublons dans prepare, pool de rendu borné par la part de cœurs
+- [x] 10-06-PLAN.md — Choix canonique des doublons dans prepare, pool de rendu borné par la part de cœurs
 - [ ] 10-07-PLAN.md — Usage detect du cache : arbre reconstruit depuis le cache, réglages, compteurs, identité au bit près
 - [ ] 10-08-PLAN.md — Usage render du cache : maillages des conflits relus, PNG identiques, COMP-01, README du plugin
 - [ ] 10-09-PLAN.md — Règle fixe EXE-02 dans comparer.py (--cache), deux verdicts, avant la mesure
@@ -179,7 +179,7 @@ Plans:
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
 | 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
-| 10. Exécution parallèle et géométrie partagée | 2/12 | In Progress|  |
+| 10. Exécution parallèle et géométrie partagée | 3/12 | In Progress|  |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
 
