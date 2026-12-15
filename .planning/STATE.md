@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
 stopped_at: Completed 10-12-PLAN.md
-last_updated: "2026-12-15T05:02:59.484Z"
+last_updated: "2026-12-15T05:07:34.043Z"
 last_activity: 2026-12-15 -- Phase 11 execution started
 progress:
   total_phases: 17
@@ -253,6 +253,8 @@ Recent decisions affecting current work:
 - [Phase 10]: Cache de géométrie, usage détection écarté (critère 3, règle fixe de comparer.py, docs/mesures/phase-10-vs-phase-9.md)
 - [Phase 10]: Cache de géométrie, usage rendu écarté (critère 3, règle fixe de comparer.py, docs/mesures/phase-10-vs-phase-9.md)
 - [Phase 10]: Nombre de tâches en parallèle recommandé : 1 (makespan 885 s contre 885 s pour N = 1). — règle fixe de parallele.py; H4 clos, défaut du code 1
+- [Phase 11]: Défaut de render_workers : 12 (code renderpool.DEFAULT_RENDER_WORKERS et README du plugin, commit 9d083e2) ; remplace la ligne « 4 » de la phase 09, périmée — Recherche 11 : le code et le README font foi
+- [Phase 11]: Cache de géométrie à froid hors phase 11, au backlog 999.12 ; défauts geometry_cache et geometry_cache_render restent false ; règle EXE-02 inchangée et non rejouée — Cache de géométrie : surcoût à froid de 12,5 s (détection) et 10,4 s (rendu) non expliqué par l'écriture (0,06 ms par élément mesuré en recherche 11) ; bruit entre séries de 22 à 26 % au même code. Pour un cycle ultérieur : protocole à passages répétés et règle nouvelle, décidés avant la mesure. Gain à chaud mesuré : jeu de 4 paires 856 s → 554 s (départ froid) → 281 s (chaud). Effet de bord à garder en tête : activer le cache rend le BCF étape la plus longue sur paire-03 (G2), donc le correctif BCF est un préalable de toute future activation.
 
 ### Roadmap Evolution
 
