@@ -71,15 +71,15 @@ Les paramètres complets du projet pilote PIC sont dans `n8n/examples/ifc-clash-
 {
   "title_template": "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}",
   "mappings": {
-    "building": { "Jura": "BaJ", "Tour": "BaT" },
-    "storey": { "J_10_P00": "P00", "J_11_P01": "P01" },
-    "trade": { "PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4": "CVC", "PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400": "ARC" },
+    "building": { "Nord": "BaN", "Sud": "BaS" },
+    "storey": { "N_10_P00": "P00", "N_11_P01": "P01" },
+    "trade": { "PRJ-EXE-CVC-BaN-IFC4": "CVC", "PRJ_REV_ARC_BaN": "ARC" },
     "type": { "IfcDuctSegment": "Gaine", "IfcCovering/CEILING": "Faux-plafond" }
   }
 }
 ```
 
-Ce qui donne par exemple `BaJ/P01/CVC-ARC/Gaine x Faux-plafond`.
+Ce qui donne par exemple `BaN/P01/CVC-ARC/Gaine x Faux-plafond`.
 
 ## Sélecteurs
 

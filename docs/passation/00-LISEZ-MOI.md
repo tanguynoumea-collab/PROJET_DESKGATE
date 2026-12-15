@@ -6,7 +6,7 @@ Il sert à démarrer **un nouveau projet Claude Code** sans perdre aucun context
 
 ## Comment l'utiliser
 
-1. Créer un dossier vide pour le nouveau projet (ex. `C:\Users\tanguy.delrieu\source\repos\deskgate`)
+1. Créer un dossier vide pour le nouveau projet (ex. `C:\Users\moi\source\repos\deskgate`)
    et y initialiser un dépôt git.
 2. Ouvrir une session Claude Code dans ce dossier.
 3. Glisser-déposer **tous les fichiers de ce dossier** dans la conversation.
@@ -42,7 +42,7 @@ Il sert à démarrer **un nouveau projet Claude Code** sans perdre aucun context
 
 ## Projet d'origine (référence)
 
-- Dépôt d'origine : `C:\Users\tanguy.delrieu\source\repos\PROJET MCP`
+- Dépôt d'origine : `C:\Users\moi\source\repos\PROJET MCP`
 - Moteur IFC réutilisable : `PROJET MCP\bim-assistant\bim_assistant\`
   (`ifc_engine.py`, `geometry.py`, `clash.py`, `snapshot.py`, `zoom_bridge.py`, `server.py`)
 - Harnais Zoom : `PROJET MCP\bimcollab-zoom\agent-harness\` (paquet `cli-anything-bczoom`)

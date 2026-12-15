@@ -170,8 +170,8 @@ Déposer un IFC d'exemple dans `C:\BIM\depot\`, puis `POST http://127.0.0.1:5679
 `uv run python scripts/recette/recette.py smoke`. Exemple de corps avec gabarit de titre et tables (détails : [`plugins/bim/README.md`](plugins/bim/README.md)) :
 `{"params": {"ifc_a": "...", "selector_a": "IfcWall", "mode": "hard", "tolerance": 0.01, "bcf": true,
 "title_template": "{building}/{storey}/{trade_a}-{trade_b}/{type_a} x {type_b}",
-"mappings": {"building": {"Jura": "BaJ"}, "storey": {"J_11_P01": "P01"},
-"trade": {"PIC-EXE-AW-CVC-MNQ-BaJ-SUP-30701-IFC4": "CVC", "PIC_REV_HRS_ARC_MNQ_BaJ_SUP_30400": "ARC"}}}}`.
+"mappings": {"building": {"Nord": "BaN"}, "storey": {"N_11_P01": "P01"},
+"trade": {"PRJ-EXE-CVC-BaN-IFC4": "CVC", "PRJ_REV_ARC_BaN": "ARC"}}}}`.
 Les paramètres complets du projet pilote sont dans `n8n/examples/ifc-clash-params.json`.
 Le workflow se met en attente puis reprend avec un
 résumé et le chemin d'un BCF. Si `recette.py` tourne dans un contexte virtualisé, donner `--out`

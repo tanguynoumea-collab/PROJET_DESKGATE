@@ -6,7 +6,7 @@ sélection), une image `snapshot.png` par sujet ou le sujet listé dans
 dans BIMcollab Zoom.
 
 Usage : bcf_check.py --bcf X.bcf --clashes clashes.json --template GABARIT
-        --allowed building=BaJ,BaT --snapshot-size 800x450 [--skip-titles] --out preuve.json
+        --allowed building=BaN,BaS --snapshot-size 800x450 [--skip-titles] --out preuve.json
 Code de sortie 0 si le verdict est vrai, 1 sinon.
 """
 

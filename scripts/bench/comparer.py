@@ -72,14 +72,14 @@ HERE = Path(__file__).resolve().parent
 RECUL_MIN_MB = 256
 GAIN_MIN_MB = RECUL_MIN_MB
 SURCOUT_MAX_S = 5.0
-PIC_MARGE_MB = 256
+PEAK_MARGIN_MB = 256
 SEUIL_FRONT_PCT = 40
 TEMPS_MAX_RATIO = 0.5
-PIC_MOTEUR_MARGE_MB = 1024
+ENGINE_PEAK_MARGIN_MB = 1024
 CACHE_GAIN_MAX_RATIO = 0.80
 CACHE_FROID_RATIO = 1.05
 CACHE_FROID_MARGE_S = 2.0
-CACHE_PIC_MARGE_MB = 256
+CACHE_PEAK_MARGIN_MB = 256
 CACHE_ETAPES = {
     "detection": (
         "triangulate_a",
@@ -396,7 +396,7 @@ def frontiere(
         "seuils": {
             "gain_min_mb": GAIN_MIN_MB,
             "surcout_max_s": SURCOUT_MAX_S,
-            "pic_marge_mb": PIC_MARGE_MB,
+            "pic_marge_mb": PEAK_MARGIN_MB,
         },
         "paires": paires,
         "sorties_identiques": identiques,
@@ -430,7 +430,7 @@ def _verdict(paires: list[dict[str, Any]], comp: dict[str, Any] | None) -> tuple
     for p in paires:
         if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None:
             return ind, f"critère 4 : valeur absente ({p['label']})"
-        if p["pic_essai_mb"] > p["pic_temoin_mb"] + PIC_MARGE_MB:
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + PEAK_MARGIN_MB:
             return "écartée", (
                 f"critère 4 : pic du Job de l'essai supérieur au témoin + 256 Mio ({p['label']})"
             )
@@ -478,7 +478,7 @@ def moteur(
         "verdict": verdict,
         "motif": motif,
         "phrase": phrase,
-        "seuils": {"temps_max_ratio": TEMPS_MAX_RATIO, "pic_marge_mb": PIC_MOTEUR_MARGE_MB},
+        "seuils": {"temps_max_ratio": TEMPS_MAX_RATIO, "pic_marge_mb": ENGINE_PEAK_MARGIN_MB},
         "paires": paires,
         "oracle": oracle if isinstance(oracle, dict) else None,
     }
@@ -508,7 +508,7 @@ def _verdict_moteur(
     for p in paires:
         if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None or memory_mb is None:
             return ind, f"critère 3 : valeur absente ({p['label']})"
-        if p["pic_essai_mb"] > p["pic_temoin_mb"] + PIC_MOTEUR_MARGE_MB or (
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + ENGINE_PEAK_MARGIN_MB or (
             p["pic_essai_mb"] >= memory_mb
         ):
             return "painter", (
@@ -561,7 +561,7 @@ def cache_geometrie(
             "gain_max_ratio": CACHE_GAIN_MAX_RATIO,
             "froid_ratio": CACHE_FROID_RATIO,
             "froid_marge_s": CACHE_FROID_MARGE_S,
-            "pic_marge_mb": CACHE_PIC_MARGE_MB,
+            "pic_marge_mb": CACHE_PEAK_MARGIN_MB,
         },
     }
     for usage, noms in CACHE_ETAPES.items():
@@ -660,7 +660,7 @@ def _verdict_cache(
     for p in paires:
         if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None or memory_mb is None:
             return ind, f"critère 4 : valeur absente ({p['label']})"
-        if p["pic_essai_mb"] > p["pic_temoin_mb"] + CACHE_PIC_MARGE_MB or (
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + CACHE_PEAK_MARGIN_MB or (
             p["pic_essai_mb"] >= memory_mb
         ):
             return "écarté", (
