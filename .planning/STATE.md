@@ -4,7 +4,7 @@ milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
 stopped_at: Completed 11-06-PLAN.md
-last_updated: "2026-12-15T07:23:07.319Z"
+last_updated: "2026-12-15T07:50:47.946Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 17
@@ -265,6 +265,7 @@ Recent decisions affecting current work:
 - [Phase 11]: Preuve PERF-06 sur le jeu rejouable (serie-h0 et serie-h2) : tenu, 4 paires sous 8 192 Mio et 3 600 s (pic max 6224 Mio, 342.4 s) — PERF-06 reste ouverte jusqu'à 11-07
 - [Phase 11]: Bilan final : durée du jeu 4508.2 s → 759.6 s (H2) et 924.9 s (H0), pic max 8715 → 6224 Mio, paires au-delà de 8 192 Mio : 3 → 0
 - [Phase 11]: parallélisme non rejoué (mémoire libre insuffisante, 10-D1) ; preuve valable pour max_parallel_jobs = 1
+- [Phase 11]: Fichiers du testeur indisponibles (15/12) : la preuve PERF-06 de 11-07 porte sur le jeu de l'auteur (maquettes réelles disponibles : CVC multi-lots, ARC, façade), paires du pipeline dont les paires internes à la CVC par lot — Décision de l'auteur : tester avec ses propres maquettes faute des fichiers du testeur
 
 ### Roadmap Evolution
 
