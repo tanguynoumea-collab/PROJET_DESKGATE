@@ -23,6 +23,10 @@ REASON_MEMORY = "mémoire"
 REASON_BREAKER = "mémoire (disjoncteur)"
 REASON_TOO_LARGE = "image trop grosse"
 REASON_INCOMPLETE = "géométrie incomplète"
+# Réserve d'écriture du BCF retirée du temps restant avant l'échéance de la tâche.
+# Phase 11 : 3,8 à 6,1 ms par sujet ; marge environ x3. Le plancher couvre la fin du job.
+BCF_RESERVE_MIN_S = 60.0
+BCF_RESERVE_S_PER_TOPIC = 0.02
 
 
 class SnapshotTooLarge(Exception):
@@ -31,6 +35,31 @@ class SnapshotTooLarge(Exception):
 
 class UnsafeSnapshotPath(ValueError):
     """Chemin d'image refusé : erreur d'image, jamais erreur de contrat."""
+
+
+def bcf_reserve_s(n_topics: int) -> float:
+    """Temps gardé pour écrire le BCF : `max(60 s, 0,02 s par sujet)`."""
+    return max(BCF_RESERVE_MIN_S, BCF_RESERVE_S_PER_TOPIC * n_topics)
+
+
+def remaining_budget(
+    budget_s: float | None,
+    used_s: float,
+    time_left_s: float | None,
+    reserve_s: float,
+) -> tuple[float | None, bool]:
+    """Budget d'images restant : le plus court du budget d'images et du temps avant l'échéance.
+
+    Renvoie `(secondes ou None, borné par l'échéance)`. `None` : aucune borne. Le temps restant
+    est amputé de la réserve d'écriture du BCF ; jamais négatif.
+    """
+    b = None if budget_s is None else max(0.0, budget_s - used_s)
+    t = None if time_left_s is None else max(0.0, time_left_s - reserve_s)
+    if t is None:
+        return b, False
+    if b is None or t < b:
+        return t, True
+    return b, False
 
 
 def png_path(out_dir: str | os.PathLike[str], guid: object) -> Path:

@@ -398,3 +398,28 @@ def test_preparation_echeance_au_milieu_du_lot() -> None:
     assert h.over_budget == order[1:]
     assert h.failed == {}
     assert h.breaker is False
+
+
+def test_bcf_reserve() -> None:
+    assert m.bcf_reserve_s(0) == 60.0
+    assert m.bcf_reserve_s(1000) == 60.0
+    assert m.bcf_reserve_s(5000) == 100.0
+
+
+@pytest.mark.parametrize(
+    ("budget", "used", "left", "expected"),
+    [
+        (None, 0, None, (None, False)),
+        (1200, 100, None, (1100.0, False)),
+        (None, 0, 500, (440.0, True)),
+        (1200, 0, 500, (440.0, True)),
+        (1200, 0, 5000, (1200.0, False)),
+        (1200, 0, 30, (0.0, True)),
+        (100, 150, None, (0.0, False)),
+        (1200, 0, 1260, (1200.0, False)),
+    ],
+)
+def test_budget_restant(
+    budget: float | None, used: float, left: float | None, expected: tuple[float | None, bool]
+) -> None:
+    assert m.remaining_budget(budget, used, left, 60) == expected
