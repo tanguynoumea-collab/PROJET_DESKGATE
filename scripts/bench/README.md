@@ -338,3 +338,78 @@ qui n'arrête que le runner de banc, par son PID (jamais un autre processus, jam
   entre deux passages.
 - La recommandation du nombre de tâches vaut pour la configuration livrée (défauts du cache fixés en 10-12) : P1 et
   P2 sans cache ne sont qu'une information sur l'ordonnancement seul, hors règle.
+
+## Mesure de la phase 11
+
+Deux séries sur les paires rejouables de la campagne de référence, chacune dans un dossier **hors dépôt** (`<serie-h2>`,
+`<serie-h0>`), avec `jeu.json` et `interdits.txt` copiés depuis la campagne de référence ; `<serie-f>` est la série F de
+la phase 10. Les deux séries partent sans `runs/` (aucune reprise d'une mesure d'une autre session). Aucune autre suite
+de tests ne tourne pendant une mesure ; mémoire physique libre vérifiée avant chaque série (au moins 9 216 Mio).
+`<python-bim>` est le Python du plugin `bim` en installation éditable, `<bcf-exe>` le `deskgate-bcf.exe` éditable.
+
+```
+# séries H2 puis H0, puis banc BCF sur l'entrée réelle de la plus grande paire de H0 (une seule commande chaînée)
+uv run python scripts/bench/campagne.py mesurer --out <serie-h2> --python <python-bim> \
+    --bcf-exe <bcf-exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 --param group_radius=2 && \
+uv run python scripts/bench/campagne.py mesurer --out <serie-h0> --python <python-bim> \
+    --bcf-exe <bcf-exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 1 --param group_radius=0 && \
+uv run python scripts/bench/bcf_scaling.py --input <serie-h0>/runs/paire-03/pass-1/work/bcf-input.json \
+    --bcf-exe <bcf-exe> --out <serie-h0>/banc/bcf-scaling --sizes 1000,3690,7380,14760,29520 --passes 3 --profile-at 1000
+# rapports anonymes (code 3 = fuite : corriger le générateur, jamais le rapport)
+uv run python scripts/bench/rapport.py --out <serie-h2> --dest docs/mesures/phase-11-serie-h2 \
+    --interdits <serie-h0>/interdits.txt --titre "Mesure finale de la phase 11, série H2 (rayon 2)"
+uv run python scripts/bench/rapport.py --out <serie-h0> --dest docs/mesures/phase-11-serie-h0 \
+    --interdits <serie-h0>/interdits.txt --titre "Mesure finale de la phase 11, série H0 (défauts livrés)"
+# sorties : H0 contre F, puis contrat du pipeline des deux séries
+uv run python scripts/bench/sorties.py --comparer serie-f=<serie-f> serie-h0=<serie-h0> \
+    --contrat serie-h0=<serie-h0> --contrat serie-h2=<serie-h2> \
+    --dest docs/mesures/phase-11-sorties --titre "Sorties de la phase 11" --interdits <serie-h0>/interdits.txt
+# comparatif MES-03 et verdicts PERF-05 / PERF-06 (jeu rejouable)
+uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
+    --apres serie-h2=docs/mesures/phase-11-serie-h2.json --apres serie-h0=docs/mesures/phase-11-serie-h0.json \
+    --echelle serie-h0 --preuve serie-h2 --preuve serie-h0 --final \
+    --parallele docs/mesures/phase-10-parallele.json --sorties docs/mesures/phase-11-sorties.json \
+    --dest docs/mesures/phase-11-final --titre "Mesure finale de la phase 11 contre la référence v0.1.0" \
+    --interdits <serie-h0>/interdits.txt
+```
+
+Preuve sur le run du testeur (plan 11-07), après le geste humain. `<terrain>` contient `maquettes\` et `taches\` ;
+`<campagne-18>` est le dossier de la campagne.
+
+```
+uv run python scripts/bench/campagne.py inventaire --source <terrain>/taches --toutes-paires \
+    --depot <terrain>/maquettes --out <campagne-18> --bcf-exe <bcf-exe>
+# mesure sans --param : les paramètres sont ceux des fichiers de tâche
+uv run python scripts/bench/campagne.py mesurer --out <campagne-18> --python <python-bim> \
+    --bcf-exe <bcf-exe> --memory-mb 8192 --timeout-s 3600 --passes 1 --budget-h 3
+uv run python scripts/bench/rapport.py --out <campagne-18> --dest docs/mesures/phase-11-jeu-18 \
+    --interdits <campagne-18>/interdits.txt --titre "Preuve sur les 18 paires du run terrain"
+uv run python scripts/bench/sorties.py --contrat jeu-18=<campagne-18> --dest docs/mesures/phase-11-contrat-18 \
+    --interdits <campagne-18>/interdits.txt
+uv run python scripts/bench/comparer.py --avant docs/mesures/phase-11-jeu-18.json \
+    --apres jeu-18=docs/mesures/phase-11-jeu-18.json --preuve jeu-18 \
+    --dest docs/mesures/phase-11-preuve-18 --interdits <campagne-18>/interdits.txt
+```
+
+### Règles fixes (commitées en 11-01, avant toute mesure)
+
+- **PERF-05, échelle** : paires d'au moins 2 000 sujets ; étape la plus longue du post-traitement, hors `titles`,
+  `bcf_doc` et `bcf_write` ; ms par sujet au plus 1,5 fois celui de la plus petite paire d'au moins 1 000 sujets ;
+  exposant du banc BCF au plus 1,15 ; compteur `titles_spatial_s` exigé (absent : « indéterminé »).
+- **PERF-06, preuve** : plafonds de 8 192 Mio et 3 600 s exigés ; chaque paire mesurée sans erreur, pic sous
+  8 192 Mio, durée sous 3 600 s ; aucune paire non mesurée ni non rejouable ; un échec prime sur le reste.
+- **Bilan final** : sommes sur les paires mesurées des deux côtés ; les plafonds différents de la référence
+  (24 576 Mio, 10 800 s) sont signalés.
+- Les phrases `Échelle PERF-05`, `Preuve PERF-06`, `Bilan final` et `Contrat du pipeline` sont produites par les
+  générateurs, jamais écrites à la main.
+
+### Notes
+
+- Une série par configuration, **aucune relance** pour faire passer une règle : le bruit entre séries au même code
+  est de 22 à 26 %. Un run en erreur, en dépassement de délai ou planté est une donnée.
+- H2 reprend le rayon de la référence et du pipeline actuel ; H0 est le défaut livré (un sujet par conflit).
+- Les réglages hérités `threads` et `snapshot_size` (3 paires en 3 840 x 2 160) sont conservés pour la comparabilité.
+- Le banc BCF, joué hors job, n'est pas l'étape `bcf_write` d'un job (première lecture des PNG).
+- Le cache de géométrie reste désactivé (décision de la phase 10, au backlog).
+- Le parallélisme n'est pas rejoué : la preuve vaut pour la configuration livrée (`max_parallel_jobs = 1`).
+- Aucun `--setting` : la preuve vaut pour les défauts livrés.
