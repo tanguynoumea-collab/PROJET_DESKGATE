@@ -37,8 +37,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### Exécution
 
-- [ ] **EXE-01**: Le runner exécute plusieurs jobs en parallèle, nombre maximal réglable dans `runner.toml`, sans dépasser la mémoire allouée ; le cœur reste sans dépendance au BIM
-- [ ] **EXE-02**: Un même fichier IFC n'est plus triangulé une fois par paire (regroupement des paires d'un fichier dans un job, ou cache de géométrie) ; retenu ou écarté sur mesure, l'écart consigné avec son motif
+- [x] **EXE-01**: Le runner exécute plusieurs jobs en parallèle, nombre maximal réglable dans `runner.toml`, sans dépasser la mémoire allouée ; le cœur reste sans dépendance au BIM
+- [x] **EXE-02**: Un même fichier IFC n'est plus triangulé une fois par paire (regroupement des paires d'un fichier dans un job, ou cache de géométrie) ; retenu ou écarté sur mesure, l'écart consigné avec son motif
 
 ### Compatibilité
 
@@ -97,8 +97,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 | GARD-01 | Phase 7 | Complete |
 | GARD-02 | Phase 7 | Complete |
 | GARD-03 | Phase 7 | Complete |
-| EXE-01 | Phase 10 | Pending |
-| EXE-02 | Phase 10 | Pending |
+| EXE-01 | Phase 10 | Complete |
+| EXE-02 | Phase 10 | Complete |
 | COMP-01 | Phase 11 | Pending |
 | SOC-01 | Phase 12 | Pending |
 | SOC-02 | Phase 12 | Pending |
