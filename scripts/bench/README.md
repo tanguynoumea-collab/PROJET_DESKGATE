@@ -58,6 +58,10 @@ uv run python scripts/bench/rapport.py --check docs/mesures/<nom>.md --interdits
 - `inventaire` ne retient que les paires **rejouables sur ce PC** (la maquette lourde et ses fichiers
   compagnons) ; leurs paramètres sont relus dans les `input.json` des dossiers de tâches existants,
   jamais inventés. Étiquettes `paire-01`, `paire-02`, … ; sortie standard : comptes seulement.
+- Une tâche sans `ifc_b` (paire interne à une maquette, auto-détection du plugin) est rejouable, avec
+  `kind` `un_fichier` : un seul fichier, aucune clé `ifc_b`. Avant 11-07, elle était comptée non
+  rejouable (écart voulu). Les paires d'évidement (`include_openings`) ne sont pas confondues avec les
+  paires ordinaires au dédoublonnage.
 - `mesurer` saute un run dont `run.json` existe : relancer la même commande reprend là où elle s'est
   arrêtée. Au-delà du budget, plus aucun run n'est lancé : le rapport marque les paires « non mesurée »
   ou « délai atteint à 3 h ».

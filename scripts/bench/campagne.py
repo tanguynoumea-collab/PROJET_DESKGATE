@@ -13,6 +13,9 @@ Mode `--source <fichiers de tâche>` : fichiers `*.json` de tâches `ifc.clash` 
 requis, `--toutes-paires` supprime le filtre sur la maquette la plus lourde. Une paire non
 rattachée est comptée non rejouable, jamais devinée.
 
+Une tâche sans `ifc_b` (paire interne à une maquette, auto-détection du plugin) est rejouable :
+kind `un_fichier`, un seul fichier, aucune clé `ifc_b` dans les paramètres.
+
 Les paramètres des paires ne sont jamais inventés : ils sont relus dans les `input.json` des
 dossiers de tâches existants. Le plafond (24 576 Mio) et le délai (10 800 s) sont portés par les
 arguments du pilote, jamais par la configuration du runner. `jeu.json` contient des chemins : il
@@ -233,6 +236,7 @@ def _pair_key(params: dict[str, Any], a: Any, b: Any) -> tuple[Any, ...]:
         params.get("selector_b"),
         params.get("mode"),
         params.get("tolerance", params.get("clearance")),
+        params.get("include_openings"),
     )
 
 
@@ -249,7 +253,8 @@ def _build_pair(
     if bcf_exe:
         settings["bcf_executable"] = bcf_exe
     files: list[dict[str, Any]] = []
-    for path in dict.fromkeys([params["ifc_a"], params["ifc_b"]]):
+    b = params.get("ifc_b") if isinstance(params.get("ifc_b"), str) else None
+    for path in dict.fromkeys([params["ifc_a"], *([b] if b else [])]):
         schema, strings = header_info(Path(path))
         strings_by_file[path] = strings
         files.append(
@@ -261,7 +266,9 @@ def _build_pair(
         )
     pair: dict[str, Any] = {
         "label": "",
-        "kind": "auto" if norm(params["ifc_a"]) == norm(params["ifc_b"]) else "deux_fichiers",
+        "kind": "un_fichier"
+        if b is None
+        else ("auto" if norm(params["ifc_a"]) == norm(b) else "deux_fichiers"),
         "params": params,
         "settings": settings,
         "source": source,
@@ -297,9 +304,8 @@ def _collect_travail(args: argparse.Namespace, depots: list[Path]) -> tuple[dict
         if heavy_n and not any(norm(x) == heavy_n for x in names):
             continue
         key = _pair_key(params, a, b)
-        if not (
-            isinstance(a, str) and isinstance(b, str) and Path(a).is_file() and Path(b).is_file()
-        ):
+        b_ok = b is None or (isinstance(b, str) and Path(b).is_file())
+        if not (isinstance(a, str) and Path(a).is_file() and b_ok):
             missing.add(key)
             continue
         mtime = inp.stat().st_mtime
@@ -345,21 +351,22 @@ def _collect_source(
     ambigues = 0
     for key, (_mtime, doc, inp) in best.items():
         params = dict(doc["params"])
-        if not isinstance(params.get("ifc_b"), str):
-            non_rej += 1
-            continue
-        origine = [params["ifc_a"], params["ifc_b"]]
+        origine = [params["ifc_a"]]
+        if isinstance(params.get("ifc_b"), str):
+            origine.append(params["ifc_b"])
         local: list[Path | None] = []
         ambig = False
         for orig in origine:
             path, amb = rattacher(nom_de_base(orig), indexes)
             local.append(path)
             ambig = ambig or amb
-        if local[0] is None or local[1] is None:
+        if any(x is None for x in local):
             non_rej += 1
             ambigues += 1 if ambig else 0
             continue
-        params["ifc_a"], params["ifc_b"] = str(local[0]), str(local[1])
+        params["ifc_a"] = str(local[0])
+        if len(local) == 2:
+            params["ifc_b"] = str(local[1])
         found[key] = ({**doc, "params": params, "_origine": origine}, str(inp))
     return found, non_rej, ambigues
 

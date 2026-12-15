@@ -305,6 +305,20 @@ def test_contrat_respecte(tmp_path: Path) -> None:
     assert _phrase(tmp_path, c) == "Contrat du pipeline (h0) : respecté (2 paire(s) contrôlée(s))."
 
 
+def test_contrat_paire_un_fichier(tmp_path: Path) -> None:
+    c = _contrat_campagne(tmp_path / "c")
+    _ecrire(
+        c,
+        "jeu.json",
+        {
+            "paires": [
+                {"label": lab, "kind": "un_fichier", "fichiers": [{"path": "x"}]} for lab in LABELS
+            ]
+        },
+    )
+    assert _phrase(tmp_path, c) == "Contrat du pipeline (h0) : respecté (2 paire(s) contrôlée(s))."
+
+
 def test_contrat_drapeau_tronque(tmp_path: Path) -> None:
     c = _contrat_campagne(tmp_path / "c")
     doc = _clashes_doc("paire-01") | {"pairs_omitted": True}

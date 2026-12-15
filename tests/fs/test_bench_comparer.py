@@ -884,6 +884,14 @@ def test_preuve_tenue(tmp_path: Path) -> None:
     assert e["pic_max_mb"] == 6224
 
 
+def test_preuve_paire_un_fichier(tmp_path: Path) -> None:
+    rep = _serie_preuve()
+    for pair in rep["pairs"]:
+        pair["kind"] = "un_fichier"
+    e = _preuve(tmp_path, rep)
+    assert e["verdict"] == "tenu"
+
+
 def test_preuve_plafond_releve(tmp_path: Path) -> None:
     e = _preuve(tmp_path, _serie_preuve(limits=(24576, 10800)))
     assert e["verdict"] == "indéterminé"

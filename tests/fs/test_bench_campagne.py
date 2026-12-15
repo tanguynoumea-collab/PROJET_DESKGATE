@@ -85,6 +85,8 @@ def monde(tmp_path: Path) -> dict[str, Path]:
     del manque["ifc_b"]
     _task(travail, "t4", manque, 1500)
     _task(travail, "t5", _base(heavy, other), 1500, capability="autre.chose")
+    # écart voulu (11-07) : t4 (sans ifc_b) est une paire un_fichier ; t6 reste non rejouable
+    _task(travail, "t6", _base(heavy, depot / "absente.ifc"), 1500)
     return {"travail": travail, "depot": depot, "out": tmp_path / "out"}
 
 
@@ -107,11 +109,15 @@ def _inventaire(m: dict[str, Path], *, check: bool = True) -> subprocess.Complet
 
 def test_inventaire_dedoublonne_et_etiquette(monde: dict[str, Path]) -> None:
     r = _inventaire(monde)
-    assert json.loads(r.stdout) == {"paires": 2, "non_rejouables": 1}
+    # écart voulu (11-07) : sans ifc_b = paire un_fichier, rejouable (3 paires, 1 non rejouable)
+    assert json.loads(r.stdout) == {"paires": 3, "non_rejouables": 1}
     jeu = json.loads((monde["out"] / "jeu.json").read_text(encoding="utf-8"))
-    p1, p2 = jeu["paires"]
-    assert (p1["label"], p1["kind"]) == ("paire-01", "deux_fichiers")
-    assert (p2["label"], p2["kind"]) == ("paire-02", "auto")
+    par_kind = {p["kind"]: p for p in jeu["paires"]}
+    assert sorted(par_kind) == ["auto", "deux_fichiers", "un_fichier"]
+    assert sorted(p["label"] for p in jeu["paires"]) == ["paire-01", "paire-02", "paire-03"]
+    p1, p2, p3 = par_kind["deux_fichiers"], par_kind["auto"], par_kind["un_fichier"]
+    assert len(p3["fichiers"]) == 1
+    assert "ifc_b" not in p3["params"]
     assert p1["params"]["group_radius"] == 7  # le plus récent
     assert p1["settings"]["bcf_executable"] == "C:/exemple/deskgate-bcf.exe"
     assert all(f["schema"] == "IFC2X3" for p in jeu["paires"] for f in p["fichiers"])
@@ -156,7 +162,7 @@ def test_budget_epuise_ne_lance_rien(monde: dict[str, Path]) -> None:
     fin = json.loads((monde["out"] / "mesurer-termine.json").read_text(encoding="utf-8"))
     assert fin == {"runs": 0, "partiel": True}
     etat = json.loads((monde["out"] / "campagne-etat.json").read_text(encoding="utf-8"))
-    assert sorted(etat["non_mesuree"]) == ["paire-01/pass-1", "paire-02/pass-1"]
+    assert sorted(etat["non_mesuree"]) == ["paire-01/pass-1", "paire-02/pass-1", "paire-03/pass-1"]
     assert not (monde["out"] / "runs").exists()
 
 
@@ -343,15 +349,18 @@ def test_source_rattache_par_nom(tmp_path: Path) -> None:
     r = _src(tmp_path, depot)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
-    assert out["paires"] == 2
-    assert out["non_rejouables"] == 1  # c : sans ifc_b
+    # écart voulu (11-07) : c (sans ifc_b) est une paire un_fichier rattachée
+    assert out["paires"] == 3
+    assert out["non_rejouables"] == 0
     jeu = _jeu(tmp_path)
     for p in jeu["paires"]:
         assert Path(p["params"]["ifc_a"]).is_file()
-        assert Path(p["params"]["ifc_b"]).is_file()
         assert str(depot) in p["params"]["ifc_a"]
         assert p["settings"]["bcf_executable"] == "bcf-local.exe"
         assert p["settings"]["snapshot_size"] == 640
+        if p["kind"] == "un_fichier":
+            continue
+        assert Path(p["params"]["ifc_b"]).is_file()
         assert len(p["chemins_origine"]) == 2
 
 
@@ -488,3 +497,112 @@ def test_source_interdits_incluent_chemins_d_origine(tmp_path: Path) -> None:
     lines = (tmp_path / "out" / "interdits.txt").read_text(encoding="utf-8").splitlines()
     for terme in ("fichier-etranger", "client-mystere", "projet-lune", "mystere"):
         assert terme in lines
+
+
+# ------------------------------------------------------------------ paires un_fichier (11-07)
+
+
+def _un(travail: Path, nom: str, ifc_a: Path, mtime: float = 1000, **extra: object) -> None:
+    p = _base(ifc_a, ifc_a, **extra)
+    del p["ifc_b"]
+    del p["selector_b"]
+    _task(travail, nom, p, mtime)
+
+
+def _inv_travail(tmp: Path, depot: Path, travail: Path) -> subprocess.CompletedProcess[str]:
+    cmd = [sys.executable, str(CAMPAGNE), "inventaire", "--travail", str(travail)]
+    cmd += ["--depot", str(depot), "--out", str(tmp / "out"), "--min-mo", "0"]
+    cmd += ["--toutes-paires"]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def test_travail_un_fichier_rejouable(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    t = tmp_path / "travail"
+    _un(t, "t1", depot / "x.ifc")
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout) == {"paires": 1, "non_rejouables": 0}
+    p = _jeu(tmp_path)["paires"][0]
+    assert p["kind"] == "un_fichier"
+    assert len(p["fichiers"]) == 1
+    assert "ifc_b" not in p["params"]
+
+
+def test_travail_un_fichier_maquette_absente(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    t = tmp_path / "travail"
+    _un(t, "t1", depot / "absente.ifc")
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout) == {"paires": 0, "non_rejouables": 1}
+
+
+def test_un_fichier_dedoublonne(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    t = tmp_path / "travail"
+    _un(t, "vieux", depot / "x.ifc", mtime=1000, group_radius=1)
+    _un(t, "recent", depot / "x.ifc", mtime=2000, group_radius=7)
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout)["paires"] == 1
+    assert _jeu(tmp_path)["paires"][0]["params"]["group_radius"] == 7
+
+
+def test_un_fichier_et_auto_distincts(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    t = tmp_path / "travail"
+    _un(t, "interne", depot / "x.ifc")
+    _task(t, "croise", _base(depot / "x.ifc", depot / "x.ifc"), 1000)
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout) == {"paires": 2, "non_rejouables": 0}
+    assert sorted(p["kind"] for p in _jeu(tmp_path)["paires"]) == ["auto", "un_fichier"]
+
+
+def test_source_un_fichier_rattache(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\Client-Mystere\\Projet-Lune\\x.ifc", None)
+    r = _src(tmp_path, depot)
+    assert json.loads(r.stdout) == {"paires": 1, "non_rejouables": 0, "ambigues": 0}
+    p = _jeu(tmp_path)["paires"][0]
+    assert p["kind"] == "un_fichier"
+    assert len(p["chemins_origine"]) == 1
+    assert "ifc_b" not in p["params"]
+    assert Path(p["params"]["ifc_a"]).is_file()
+    lines = (tmp_path / "out" / "interdits.txt").read_text(encoding="utf-8").splitlines()
+    assert "client-mystere" in lines
+    assert "projet-lune" in lines
+
+
+def test_source_un_fichier_absent_compte(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000)
+    s = tmp_path / "source"
+    _tache(s, "a", "D:\\z\\absente.ifc", None)
+    r = _src(tmp_path, depot, extra=["--toutes-paires"])
+    assert json.loads(r.stdout) == {"paires": 0, "non_rejouables": 1, "ambigues": 0}
+
+
+def test_deux_fichiers_inchange(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    t = tmp_path / "travail"
+    _task(t, "t1", _base(depot / "x.ifc", depot / "y.ifc"), 1000)
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout) == {"paires": 1, "non_rejouables": 0}
+    p = _jeu(tmp_path)["paires"][0]
+    assert p["kind"] == "deux_fichiers"
+    assert len(p["fichiers"]) == 2
+
+
+def test_cle_include_openings(tmp_path: Path) -> None:
+    depot = _depot(tmp_path, x_ifc=3000, y_ifc=2000)
+    t = tmp_path / "travail"
+    a, b = depot / "x.ifc", depot / "y.ifc"
+    _task(t, "t1", _base(a, b, include_openings=True), 1000)
+    _task(t, "t2", _base(a, b, include_openings=False), 1000)
+    r = _inv_travail(tmp_path, depot, t)
+    assert json.loads(r.stdout)["paires"] == 2
+    t2 = tmp_path / "travail2"
+    _task(t2, "t1", _base(a, b, include_openings=True), 1000)
+    _task(t2, "t2", _base(a, b, include_openings=True), 2000)
+    cmd = [sys.executable, str(CAMPAGNE), "inventaire", "--travail", str(t2)]
+    cmd += ["--depot", str(depot), "--out", str(tmp_path / "out2"), "--min-mo", "0"]
+    r2 = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert json.loads(r2.stdout)["paires"] == 1

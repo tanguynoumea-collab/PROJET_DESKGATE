@@ -228,6 +228,32 @@ def test_rapport_par_etape(camp: Path, tmp_path: Path) -> None:
     assert json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["pairs"]
 
 
+def test_rapport_paire_un_fichier(tmp_path: Path) -> None:
+    out = tmp_path / "camp"
+    _write(
+        out / "jeu.json",
+        {
+            "paires": [
+                {
+                    "label": "paire-01",
+                    "kind": "un_fichier",
+                    "fichiers": [{"path": "x", "size_mb": 10.5, "schema": "IFC2X3"}],
+                }
+            ],
+            "non_rejouables": 0,
+        },
+    )
+    _success(out / "runs" / "paire-01" / "pass-1")
+    _banc(out)
+    dest = tmp_path / "rapport"
+    r = _rapport(out, dest)
+    assert r.returncode == 0, r.stderr
+    assert "### paire-01" in _md(dest)
+    pair = json.loads(Path(f"{dest}.json").read_text(encoding="utf-8"))["pairs"][0]
+    assert pair["kind"] == "un_fichier"
+    assert len(pair["sizes_mb"]) == 1
+
+
 def test_etape_fatale_nommee(camp: Path, tmp_path: Path) -> None:
     dest = tmp_path / "rapport"
     assert _rapport(camp, dest).returncode == 0
