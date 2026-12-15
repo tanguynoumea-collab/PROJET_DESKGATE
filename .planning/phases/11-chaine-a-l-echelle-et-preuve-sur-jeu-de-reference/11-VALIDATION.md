@@ -3,7 +3,7 @@ phase: 11
 slug: chaine-a-l-echelle-et-preuve-sur-jeu-de-reference
 status: approved
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-12-15
 ---
 
