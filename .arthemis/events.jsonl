@@ -94,7 +94,7 @@
 {"ts":"2026-10-27T15:00","type":"transition","ref":"EXPLOITATION -> RETOUR_ROADMAP","commit":"42f7a4e","note":"11a ok le 2026-10-27, 11b differee au cycle suivant"}
 {"ts":"2026-10-27T15:30","type":"checkpoint","ref":"roadmap","commit":"15329d0","note":"checkpoint roadmap differe par Tanguy ; liste consignee (item roadmap-cycle-1)"}
 {"ts":"2026-10-27T16:00","type":"cycle_clos","ref":"cycle 1","commit":"e3d1465","note":"cycle 1 clos : v0.1.0 publiee, milestone v0.1 archive ; restent ouverts roadmap-cycle-1, sqlite-verrou-repos, uv-pythons, odm-backlog ; collecte 11b due"}
-{"ts":"2026-12-14T09:30","type":"rapport","ref":"11b collecte","commit":"7e0d64a","note":"collecte 11b : run reel 001-BAJ (rapport terrain du 10/12), 5 todos area exploitation ; collecte_due false"}
+{"ts":"2026-12-14T09:30","type":"rapport","ref":"11b collecte","commit":"7e0d64a","note":"collecte 11b : run reel RUN-T1 (rapport terrain du 10/12), 5 todos area exploitation ; collecte_due false"}
 {"ts":"2026-12-14T10:30","type":"cycle_ouvert","ref":"cycle 2","commit":"dd9a554","note":"cycle 2 ouvert : milestone GSD v0.2 (phases 6 a 12), version cible 0.2.0, route full, branche cycle/optimisation-post-traitement"}
 {"ts":"2026-12-14T11:00","type":"rapport","ref":".arthemis/reports/cadrage-2.md","commit":"8f58068","note":"note de cadrage cycle 2 ; impact_ui false ; attente validation cadrage"}
 {"ts":"2026-12-14T11:20","type":"checkpoint","ref":"cadrage","commit":"4825ad6","note":"cadrage cycle 2 valide par Tanguy ; jeu de reference CVC locale + SAN SPK ELE du testeur ; passage COUNCIL_APPROCHE"}
@@ -106,3 +106,4 @@
 {"ts": "2026-12-15T10:45:00+01:00", "type": "transition", "ref": "GATE->AUDIT_COUNCIL", "commit": "5fa4497", "note": "gate vert, impact_ui false : DESIGN_REVIEW sautee"}
 {"ts": "2026-12-15T13:30:00+01:00", "type": "rapport", "ref": "audits/saas-council-2026-12-15.md", "commit": "6972a2d", "note": "saas-council cycle 2 : 0 bloquant, 3 majeurs (SEC-013, ARCH-001, LIV-001), 35 mineurs, 26 info"}
 {"ts": "2026-12-15T13:45:00+01:00", "type": "checkpoint", "ref": "triage", "commit": "26f6821", "note": "Tanguy : « Essentiel avant 0.2 (Recommande) » ; anonymat : « Oui, alias + squash (Recommande) »"}
+{"ts":"2026-12-15T14:00:00+01:00","type":"fermeture","ref":"SEC-012 (.arthemis)","commit":"45f47f6","note":"anonymisation du code du run terrain dans .arthemis (alias RUN-T1), decision de Tanguy du 15/12"}

@@ -152,7 +152,7 @@
     {
       "id": "maquettes-san-spk-ele",
       "type": "action_humaine",
-      "titre": "Obtenir du testeur les maquettes SAN, SPK et ELE du projet 001-BAJ pour la mesure finale (SAN x SAN)",
+      "titre": "Obtenir du testeur les maquettes SAN, SPK et ELE du run terrain RUN-T1 pour la mesure finale (SAN x SAN)",
       "gravite": "majeur",
       "statut": "renonce",
       "proprietaire": "humain",

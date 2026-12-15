@@ -1,7 +1,7 @@
 # Note de cadrage : cycle 2 : 2026-12-14
 
-Source : rapport de test terrain du projet 001-BAJ (run `20261209-152350-001-BAJ-coordination`, 10/12/2026),
-analyse `PROJET JARVIS/.arthemis/reports/retour-001-BAJ-analyse-2026-12-14.md`, décisions de Tanguy du 14/12.
+Source : rapport de test terrain du run terrain RUN-T1 (run du testeur, 10/12/2026),
+analyse du retour terrain (dépôt du pipeline, hors de ce dépôt), décisions de Tanguy du 14/12.
 
 ## Idées du cycle
 
@@ -42,12 +42,12 @@ parallèle et géométrie partagée entre paires, retenus ou écartés sur mesur
 
 | # | Hypothèse | Réversible ? | Coût si fausse | Todo GSD |
 |---|---|---|---|---|
-| H1 | La maquette CVC présente sur le PC de l'auteur (IFC2X3, 531 Mo, rangée dans `C:\BIM\depot`) est celle du run 001-BAJ ; elle suffit pour les paires CVC × CVC (HYD × HYD, la plus lourde) | oui | mesure de référence à refaire sur les fichiers du testeur | non |
+| H1 | La maquette CVC présente sur le PC de l'auteur (IFC2X3, 531 Mo, rangée dans le dossier de dépôt des maquettes) est celle du run terrain RUN-T1 ; elle suffit pour les paires CVC × CVC (HYD × HYD, la plus lourde) | oui | mesure de référence à refaire sur les fichiers du testeur | non |
 | H2 | L'image unique garde le rendu actuel de l'image 1 (objets A et B en couleur, fond neutre), à taille identique | oui | une passe de rendu de plus | non |
 | H3 | Le passage à un sujet par conflit ne sera visible dans Convergence qu'après le cycle 20 de JARVIS (réglage `group_radius = 0`) | oui | aucun, sinon le dire au testeur | non |
 | H4 | Défauts des garde-fous : budget d'images 1 200 s par job, plafond 5 000 images par job, un seul job à la fois tant que la mesure n'a pas tranché EXE-01 | oui | valeurs à régler après mesure | oui |
 | H5 | Les images sont rendues sur tous les cœurs moins un par défaut, sans dépasser la mémoire allouée au job | oui | réglage à revoir | non |
-| H6 | Le volume par run augmente (environ 1 940 sujets au lieu de 742 sur 001-BAJ) : Deskgate doit le tenir (PERF-05), Convergence et l'IA du pipeline sont traités au cycle 20 | oui | ralentissement côté pipeline | non |
+| H6 | Le volume par run augmente (environ 1 940 sujets au lieu de 742 sur le run terrain RUN-T1) : Deskgate doit le tenir (PERF-05), Convergence et l'IA du pipeline sont traités au cycle 20 | oui | ralentissement côté pipeline | non |
 
 ## Contexte SaaS (→ six faits de contexte du council)
 
@@ -58,7 +58,7 @@ parallèle et géométrie partagée entre paires, retenus ou écartés sur mesur
 | Données personnelles | aucune collectée ; maquettes IFC des projets restent sur le PC | PROJECT.md § Constraints |
 | Facturation | sans objet, open source MIT | PROJECT.md § Constraints |
 | Environnements | un seul : le PC de l'utilisateur (runner natif + n8n Docker) | PROJECT.md § Constraints |
-| Stade | v0.1.0 publiée ; deux utilisateurs (l'auteur et un collègue), sur projets réels | rapport 001-BAJ du 10/12 |
+| Stade | v0.1.0 publiée ; deux utilisateurs (l'auteur et un collègue), sur projets réels | rapport du run terrain RUN-T1 du 10/12 |
 
 ## Impact données
 
