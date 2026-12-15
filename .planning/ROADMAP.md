@@ -305,3 +305,12 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.13: Dette du cycle 2 reportée au triage de l'audit du 2026-12-15 (BACKLOG)
+
+**Goal:** [Captured for future planning] Source : audits/saas-council-2026-12-15.md. ARCH-001 découper clash.py (séquence d'orchestration unique, childproc typé, ClashSettings) APRÈS les tests de repli et une mesure de couverture en sous-processus (TEST-002 à TEST-006, XC-003) ; cache de géométrie à durcir ou retirer (SEC-007, SEC-008, DATA-001, TEN-007, TEST-004, MAINT-008) ; FIAB-01 si le parallélisme est gardé ; FIAB-03 pool de rendu ; MAINT-003 documentation du pipeline ; MAINT-004 pyright du plugin et du banc ; MAINT-005 à 007, MAINT-010, PER-014 (banc et code mort).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
