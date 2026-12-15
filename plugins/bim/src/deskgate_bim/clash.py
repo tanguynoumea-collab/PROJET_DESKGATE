@@ -1186,6 +1186,7 @@ def _run_inline(p: ClashParams, ctx: Any, rec: Recorder) -> dict[str, Any]:
 
 
 PKG_ROOT = str(Path(__file__).resolve().parents[1])
+# Fichiers de dialogue worker <-> enfant, dans `ctx.control_dir` (hors partage).
 DETECT_FILES = {
     "input": "detect-input.json",
     "pid": "detect-pid.json",
@@ -1194,6 +1195,14 @@ DETECT_FILES = {
     "harvest": "detect-harvest.json",
     "timings": "detect-timings.json",
 }
+
+
+def control_dir_of(ctx: Any) -> Path:
+    """Dossier privé de la tâche ; repli sur le dossier de travail (runner v0.1.0, banc)."""
+    private = getattr(ctx, "control_dir", None)
+    if isinstance(private, str) and private:
+        return Path(private)
+    return Path(ctx.work_dir)
 
 
 def child_env(base: Mapping[str, str]) -> dict[str, str]:
@@ -1245,9 +1254,9 @@ def _snapshots_fallback(
     }
 
 
-def _absorb_child_timings(rec: Recorder, work: Path, elapsed: float) -> None:
+def _absorb_child_timings(rec: Recorder, private: Path, elapsed: float) -> None:
     """Reprend la mesure de l'enfant dans la liste unique, sans étape englobante côté parent."""
-    timings = _read_json(work / DETECT_FILES["timings"])
+    timings = _read_json(private / DETECT_FILES["timings"])
     spent = 0.0
     if timings is not None:
         rec.absorb(timings)
@@ -1279,7 +1288,7 @@ def _child_snapshots(
 ) -> dict[str, int]:
     """Rend les images depuis le magasin écrit par l'enfant ; aucune erreur d'image ne remonte."""
     store_dir = work / meshstore.STORE_DIR
-    h = _read_json(work / DETECT_FILES["harvest"])
+    h = _read_json(control_dir_of(ctx) / DETECT_FILES["harvest"])
     if h is None:
         # Enfant mort après le point de reprise : BCF livré, sujets sans image (GARD-01).
         ctx.log(
@@ -1356,8 +1365,9 @@ def _run_child(
 ) -> dict[str, Any]:
     """Ouverture, détection, titres, document et triangulation dans un sous-processus."""
     work = Path(ctx.work_dir)
+    private = control_dir_of(ctx)
     progress = _Progress(ctx)
-    inp = work / DETECT_FILES["input"]
+    inp = private / DETECT_FILES["input"]
     write_json(
         inp,
         {
@@ -1365,6 +1375,7 @@ def _run_child(
             "params": params,
             "settings": dict(ctx.settings),
             "work_dir": str(work),
+            "control_dir": str(private),
             "sampler_hz": _sampler_hz(ctx.settings),
             "last_pct": progress.last_pct,
             "fault": conf.get("detection_test_fault"),
@@ -1385,8 +1396,8 @@ def _run_child(
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-    _absorb_child_timings(rec, work, time.perf_counter() - t0)
-    result = _read_json(work / DETECT_FILES["result"])
+    _absorb_child_timings(rec, private, time.perf_counter() - t0)
+    result = _read_json(private / DETECT_FILES["result"])
     if result is None:
         raise ClashError(
             "detection_failed",
@@ -1412,7 +1423,7 @@ def _run_child(
         if not groups:
             _skip_bcf_no_clash(warnings, details, ctx)
         else:
-            doc = json.loads((work / DETECT_FILES["doc"]).read_text(encoding="utf-8"))
+            doc = json.loads((private / DETECT_FILES["doc"]).read_text(encoding="utf-8"))
             counts = dict.fromkeys(SNAPSHOT_KEYS, 0)
             if p.snapshots:
                 counts = _child_snapshots(

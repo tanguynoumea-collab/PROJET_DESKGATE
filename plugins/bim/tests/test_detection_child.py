@@ -77,8 +77,22 @@ def test_fumee_child_cinq_gaines(clash_env: ClashEnv, settings: dict[str, Any]) 
     inline = (clash_env.work_dir / "clashes.json").read_bytes()
     run_mode(clash_env, settings, "child")
     assert (clash_env.work_dir / "clashes.json").read_bytes() == inline
-    result = json.loads((clash_env.work_dir / "detect-result.json").read_text(encoding="utf-8"))
+    result = json.loads((clash_env.control_dir / "detect-result.json").read_text(encoding="utf-8"))
     assert result["ok"] is True
+
+
+def test_fichiers_de_dialogue_hors_du_dossier_de_travail(
+    clash_env: ClashEnv, settings: dict[str, Any]
+) -> None:
+    run_mode(clash_env, settings, "child")
+    assert sorted(clash_env.work_dir.glob("detect-*")) == []
+    assert not (clash_env.work_dir / "render-subjects.json").exists()
+    private = clash_env.control_dir
+    assert private != clash_env.work_dir
+    for nom in ("input", "result", "doc", "timings", "pid"):
+        assert (private / f"detect-{nom}.json").is_file(), nom
+    entree = json.loads((private / "detect-input.json").read_text(encoding="utf-8"))
+    assert entree["control_dir"] == str(private)
 
 
 def test_sorties_identiques_child_inline(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
@@ -178,7 +192,7 @@ def test_openblas_un_thread(plugin_envs: dict[str, Any], monkeypatch: pytest.Mon
 
 def test_openblas_transmis_a_l_enfant(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     run_mode(clash_env, settings, "child")
-    pid = json.loads((clash_env.work_dir / "detect-pid.json").read_text(encoding="utf-8"))
+    pid = json.loads((clash_env.control_dir / "detect-pid.json").read_text(encoding="utf-8"))
     assert pid["openblas_threads"] == "1"
     assert pid["pid"] != pid["parent_pid"]
 
@@ -220,7 +234,7 @@ def test_delai_tue_l_arbre(clash_env: ClashEnv, settings: dict[str, Any]) -> Non
         BASE, settings={**settings, "detection_test_fault": "hang"}, timeout_s=20
     )
     assert row.status == "timeout", row.error_message
-    pid_file = clash_env.work_dir / "detect-pid.json"
+    pid_file = clash_env.control_dir / "detect-pid.json"
     assert pid_file.is_file()
     ids = json.loads(pid_file.read_text(encoding="utf-8"))
     assert wait_dead(ids["pid"], 10)

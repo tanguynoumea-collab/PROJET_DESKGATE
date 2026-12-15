@@ -4,7 +4,9 @@
 Tout ce qui a besoin des IFC (ouverture, détection, préparation, clashes.json, titres, document
 BCF, triangulation vers le magasin de maillages) tourne ici, puis le processus s'arrête par
 `os._exit(0)` : la mémoire engagée revient au système avant le rendu des images, qui reste dans
-le worker. Aucun import du cœur ; les fichiers de dialogue sont décrits dans `clash.DETECT_FILES`.
+le worker. Aucun import du cœur ; les fichiers de dialogue (`clash.DETECT_FILES`) sont écrits
+dans le dossier de contrôle privé de la tâche (`control_dir`, hors partage) ;
+`stages.jsonl` et `events.jsonl` restent dans le dossier de travail.
 """
 
 from __future__ import annotations
@@ -28,8 +30,16 @@ write_json = clash.write_json
 class ChildCtx:
     """Surface du Ctx du SDK pour la détection ; le parent déclare les artefacts."""
 
-    def __init__(self, work_dir: str, settings: dict[str, Any], params: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        work_dir: str,
+        settings: dict[str, Any],
+        params: dict[str, Any],
+        *,
+        control_dir: str | None = None,
+    ) -> None:
         self.work_dir = work_dir
+        self.control_dir = control_dir or work_dir
         self.settings = settings
         self.params = params
         self.artifacts: list[dict[str, str]] = []
@@ -65,10 +75,11 @@ def main(argv: list[str]) -> NoReturn:
     parser.add_argument("--input", required=True)
     inp = json.loads(Path(parser.parse_args(argv).input).read_text(encoding="utf-8"))
     work = Path(inp["work_dir"])
-    ctx = ChildCtx(str(work), inp["settings"], inp["params"])
+    private = Path(inp.get("control_dir") or inp["work_dir"])
+    ctx = ChildCtx(str(work), inp["settings"], inp["params"], control_dir=str(private))
     files = clash.DETECT_FILES
     write_json(
-        work / files["pid"],
+        private / files["pid"],
         {
             "pid": os.getpid(),
             "parent_pid": os.getppid(),
@@ -97,9 +108,9 @@ def main(argv: list[str]) -> NoReturn:
         doc: dict[str, Any] | None = None
         if p.bcf and det.groups:
             doc = clash.prepare_post(p, ctx, det.opened, det.groups, warn, progress, rec)
-            write_json(work / files["doc"], doc)
+            write_json(private / files["doc"], doc)
         write_json(
-            work / files["result"],
+            private / files["result"],
             {
                 "schema": 1,
                 "ok": True,
@@ -117,18 +128,18 @@ def main(argv: list[str]) -> NoReturn:
             os._exit(18)
         if doc is not None and p.snapshots:
             progress(93, "rendu des images", force=True)
-            _triangulate(p, ctx, det, doc, rec, progress, work / files["harvest"])
+            _triangulate(p, ctx, det, doc, rec, progress, private / files["harvest"])
     except ClashError as exc:
-        write_json(work / files["result"], _failure(exc.error_code, str(exc)), atomic=True)
+        write_json(private / files["result"], _failure(exc.error_code, str(exc)), atomic=True)
     except MemoryError:
-        write_json(work / files["result"], _failure("memory", clash.MEMORY_MESSAGE), atomic=True)
+        write_json(private / files["result"], _failure("memory", clash.MEMORY_MESSAGE), atomic=True)
     except Exception as exc:
         message = f"{type(exc).__name__} : {exc}"[:2000]
-        write_json(work / files["result"], _failure("detection_failed", message), atomic=True)
+        write_json(private / files["result"], _failure("detection_failed", message), atomic=True)
     finally:
         rec.close(write_close=False)
         with suppress(Exception):
-            write_json(work / files["timings"], rec.summary())
+            write_json(private / files["timings"], rec.summary())
         ctx.close()
         with suppress(Exception):
             sys.stdout.flush()
