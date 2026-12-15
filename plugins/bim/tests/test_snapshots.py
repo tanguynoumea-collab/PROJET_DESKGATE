@@ -105,6 +105,9 @@ def test_snapshots_stdlib_seule() -> None:
     assert mods <= {
         "__future__",
         "gc",
+        "os",
+        "re",
+        "pathlib",
         "time",
         "collections",
         "collections.abc",

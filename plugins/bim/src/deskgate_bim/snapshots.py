@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import gc
+import os
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 MAX_SNAPSHOT_BYTES = 2_097_152  # même borne que deskgate-bcf (cli.MAX_SNAPSHOT)
@@ -14,6 +17,8 @@ MAX_MEMORY_ERRORS = 3  # disjoncteur : MemoryError consécutives
 LIST_HEAD = 20  # GUID cités dans un message d'avertissement
 HARVEST_BATCH = 256  # GUID d'éléments par lot de préparation
 HARVEST_GROWTH = 4  # lots de 256, 1 024, 4 096, … GUID nouveaux (08-RESEARCH Motif 2)
+# Même motif que bcfdoc.UUID_PATTERN (GUID de sujet) : verrouillé par test contre le contrat v3.
+UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 REASON_MEMORY = "mémoire"
 REASON_BREAKER = "mémoire (disjoncteur)"
 REASON_TOO_LARGE = "image trop grosse"
@@ -22,6 +27,30 @@ REASON_INCOMPLETE = "géométrie incomplète"
 
 class SnapshotTooLarge(Exception):
     """Un PNG dépasse `MAX_SNAPSHOT_BYTES` : erreur d'image, jamais erreur de contrat."""
+
+
+class UnsafeSnapshotPath(ValueError):
+    """Chemin d'image refusé : erreur d'image, jamais erreur de contrat."""
+
+
+def png_path(out_dir: str | os.PathLike[str], guid: object) -> Path:
+    """Chemin sûr de `<guid>.png` : GUID au format UUID, résolution restant dans `out_dir`."""
+    if not isinstance(guid, str) or not re.fullmatch(UUID_PATTERN, guid):
+        raise UnsafeSnapshotPath("chemin d'image refusé : GUID hors format")
+    root = Path(out_dir).resolve()
+    target = Path(out_dir) / f"{guid}.png"
+    if not target.resolve().is_relative_to(root):
+        raise UnsafeSnapshotPath("chemin d'image refusé : hors du dossier des images")
+    return target
+
+
+def safe_out_dir(work_dir: str | os.PathLike[str], name: str = "snapshots") -> Path:
+    """Dossier des images `<travail>/<name>` créé ; refusé s'il sort du travail."""
+    out = Path(work_dir) / name
+    out.mkdir(parents=True, exist_ok=True)
+    if out.resolve() != Path(work_dir).resolve() / name:
+        raise UnsafeSnapshotPath("dossier des images refusé : hors du dossier de travail")
+    return out
 
 
 class OverBudget(Exception):

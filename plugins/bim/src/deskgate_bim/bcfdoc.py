@@ -4,12 +4,19 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 DEFAULT_COLORS: dict[str, str] = {"a": "FFE53935", "b": "FF1E88E5"}
 TITLE_MAX = 512
 DESCRIPTION_MAX = 4000
+# Motifs du contrat bcf-write-v3 ($defs), verrouillés par test contre le contrat JSON.
+UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+IFC_GUID_PATTERN = "^[0-9A-Za-z_$]{22}$"
+ARGB_PATTERN = "^[0-9A-Fa-f]{8}$"
+MAX_TOPICS = 100_000
+MAX_ELEMENT_GUIDS = 10_000
 
 
 def _label(pair: dict[str, Any], side: str) -> str:
@@ -119,3 +126,42 @@ def build_doc(
             {"filename": h["filename"], "ifc_project": h["ifc_project"]} for h in header_files
         ]
     return doc
+
+
+def _guid_list(value: Any, index: int, key: str) -> None:
+    ok = isinstance(value, list) and 1 <= len(value) <= MAX_ELEMENT_GUIDS
+    if not ok or not all(isinstance(g, str) and re.fullmatch(IFC_GUID_PATTERN, g) for g in value):
+        raise ValueError(f"sujet {index} : {key} hors format")
+
+
+def check_document(doc: Any) -> None:
+    """Valide un document relu du disque ; `ValueError` sans recopier la valeur fautive."""
+    if not isinstance(doc, dict):
+        raise ValueError("document : objet attendu")
+    if doc.get("schema_version") != 3:
+        raise ValueError("document : schéma attendu 3")
+    colors = doc.get("colors")
+    if not isinstance(colors, dict):
+        raise ValueError("document : couleurs absentes")
+    for side in ("a", "b"):
+        c = colors.get(side)
+        if not isinstance(c, str) or not re.fullmatch(ARGB_PATTERN, c):
+            raise ValueError(f"document : couleur {side} hors format")
+    topics = doc.get("topics")
+    if not isinstance(topics, list) or not 1 <= len(topics) <= MAX_TOPICS:
+        raise ValueError("document : liste de sujets invalide")
+    for i, topic in enumerate(topics):
+        if not isinstance(topic, dict):
+            raise ValueError(f"sujet {i} : objet attendu")
+        guid = topic.get("guid")
+        if not isinstance(guid, str) or not re.fullmatch(UUID_PATTERN, guid):
+            raise ValueError(f"sujet {i} : GUID hors format")
+        _guid_list(topic.get("guids_a"), i, "guids_a")
+        _guid_list(topic.get("guids_b"), i, "guids_b")
+        if not isinstance(topic.get("camera"), dict):
+            raise ValueError(f"sujet {i} : caméra absente")
+        snaps = topic.get("snapshots")
+        if snaps is not None and not (
+            isinstance(snaps, dict) and all(isinstance(v, str) for v in snaps.values())
+        ):
+            raise ValueError(f"sujet {i} : images invalides")

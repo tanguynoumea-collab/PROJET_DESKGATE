@@ -179,3 +179,64 @@ def test_bcfdoc_stdlib_seule() -> None:
         elif isinstance(n, ast.ImportFrom) and n.module:
             mods.add(n.module.split(".")[0])
     assert mods <= set(sys.stdlib_module_names)
+
+
+def _doc_valide() -> dict[str, Any]:
+    g = group([pair(GUID_A, GUID_B, [0, 0, 0], [0, 0.2, 0])], [0, 0.1, 0])
+    return doc([g])
+
+
+def test_check_document_accepte_le_document_produit() -> None:
+    m.check_document(_doc_valide())
+
+
+@pytest.mark.parametrize("guid", ["../x", "C:/x", "\\\\srv\\p\\x", GROUP_ID.upper(), "", 42])
+def test_check_document_refuse_guid_hors_format(guid: Any) -> None:
+    d = _doc_valide()
+    d["topics"][0]["guid"] = guid
+    with pytest.raises(ValueError):
+        m.check_document(d)
+
+
+@pytest.mark.parametrize("valeur", [["../x"], [], [42]])
+def test_check_document_refuse_guid_ifc_hors_format(valeur: Any) -> None:
+    for cle in ("guids_a", "guids_b"):
+        d = _doc_valide()
+        d["topics"][0][cle] = valeur
+        with pytest.raises(ValueError):
+            m.check_document(d)
+
+
+def test_check_document_refuse_structure() -> None:
+    cas: list[Any] = []
+    d = _doc_valide()
+    d["schema_version"] = 2
+    cas.append(d)
+    for topics in ([], "x"):
+        d = _doc_valide()
+        d["topics"] = topics
+        cas.append(d)
+    d = _doc_valide()
+    del d["topics"][0]["camera"]
+    cas.append(d)
+    d = _doc_valide()
+    d["colors"]["a"] = "rouge"
+    cas.append(d)
+    cas.append([])
+    for c in cas:
+        with pytest.raises(ValueError):
+            m.check_document(c)
+
+
+def test_motifs_egaux_au_contrat() -> None:
+    defs = json.loads(SCHEMA.read_text(encoding="utf-8"))["$defs"]
+    assert defs["uuid"]["pattern"] == m.UUID_PATTERN
+    assert defs["ifc_guid"]["pattern"] == m.IFC_GUID_PATTERN
+    assert defs["argb"]["pattern"] == m.ARGB_PATTERN
+    snap = SCHEMA.parent.parent.parent / "plugins" / "bim" / "src" / "deskgate_bim" / "snapshots.py"
+    spec = importlib.util.spec_from_file_location("dg_snapshots_pat", snap)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["dg_snapshots_pat"] = mod
+    spec.loader.exec_module(mod)
+    assert defs["uuid"]["pattern"] == mod.UUID_PATTERN
