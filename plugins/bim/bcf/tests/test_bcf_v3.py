@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Any
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -136,3 +139,53 @@ def test_v3_relecture_bcf_client(ecrire, doc_v3, plugin_envs, tmp_path):
     for t in res["topics"]:
         assert len(t["viewpoints"]) == 1
         assert not t["viewpoints"][0]["has_selection"]
+
+
+# Empreintes du contenu du BCF (noms et octets des entrées), figées avec le code d'avant
+# le partage du gestionnaire XML : le correctif de performance ne doit changer aucun octet.
+EMPREINTE_V1 = "69c18e52863d90e369462a27898f477ba01a91e17ee64c42392dc099e8cc32c8"
+EMPREINTE_V2 = "177dee667f888e35c8bf632aa9464ee37710ce2d78cb0568286bb47df84bacde"
+EMPREINTE_V3 = "df9f653a7bc5fde96e65ba8cee742c7c577b05561a48440fa119367b50831918"
+EMPREINTE_V3_20 = "df2361381aaf29c0897efa5c66451b6188ca5583b30591ed9681d0c3f9ac715d"
+
+
+def empreinte_bcf(chemin: Path) -> str:
+    h = hashlib.sha256()
+    with zipfile.ZipFile(chemin) as z:
+        for nom in sorted(z.namelist()):
+            h.update(nom.encode("utf-8"))
+            h.update(z.read(nom))
+    return h.hexdigest()
+
+
+def _doc_vingt_sujets(doc: dict[str, Any]) -> dict[str, Any]:
+    base = doc["topics"][0]
+    topics = [base]
+    for i in range(1, 20):
+        t = copy.deepcopy(base)
+        t["guid"] = str(uuid.uuid5(uuid.UUID(base["guid"]), f"copie-{i}"))
+        t["title"] = f"{base['title']} {i}"
+        topics.append(t)
+    doc = copy.deepcopy(doc)
+    doc["topics"] = topics
+    return doc
+
+
+def test_empreinte_v1(ecrire, doc_valide, tmp_path):
+    assert ecrire(doc_valide).returncode == 0
+    assert empreinte_bcf(tmp_path / "out.bcf") == EMPREINTE_V1
+
+
+def test_empreinte_v2(ecrire, doc_v2, tmp_path):
+    assert ecrire(doc_v2).returncode == 0
+    assert empreinte_bcf(tmp_path / "out.bcf") == EMPREINTE_V2
+
+
+def test_empreinte_v3(ecrire, doc_v3, tmp_path):
+    assert ecrire(doc_v3).returncode == 0
+    assert empreinte_bcf(tmp_path / "out.bcf") == EMPREINTE_V3
+
+
+def test_empreinte_v3_vingt_sujets(ecrire, doc_v3, tmp_path):
+    assert ecrire(_doc_vingt_sujets(doc_v3)).returncode == 0
+    assert empreinte_bcf(tmp_path / "out.bcf") == EMPREINTE_V3_20
