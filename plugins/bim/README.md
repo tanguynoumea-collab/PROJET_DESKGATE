@@ -108,8 +108,8 @@ Posés dans les `settings` de la capacité, jamais dans les paramètres de la t�
 | `threads` | entier | min(4, CPU) | Threads de calcul de la géométrie, si le paramètre `threads` est absent |
 | `snapshot_size` | `[largeur, hauteur]` | `[800, 450]` | Taille des images |
 | `timings_sampler_hz` | nombre | `10` | Fréquence de l'échantillonneur mémoire (0 = sans, maximum 50) |
-| `geometry_cache` | booléen | `false` (fixé par la mesure de la phase 10) | Cache disque de géométrie pour l'arbre de détection : un fichier déjà maillé n'est plus retriangulé |
-| `geometry_cache_render` | booléen | `false` (fixé par la mesure de la phase 10) | Cache des maillages des objets en conflit, relus à la place de la triangulation avant les images |
+| `geometry_cache` | booléen | `false` (mesure de la phase 10, `docs/mesures/phase-10-vs-phase-9.md`) | Cache disque de géométrie pour l'arbre de détection : un fichier déjà maillé n'est plus retriangulé |
+| `geometry_cache_render` | booléen | `false` (mesure de la phase 10, `docs/mesures/phase-10-vs-phase-9.md`) | Cache des maillages des objets en conflit, relus à la place de la triangulation avant les images |
 | `geometry_cache_dir` | chemin absolu | `<dossier des tâches>/_cache/geometrie` | Dossier du cache ; réglage de la capacité, jamais un paramètre de tâche |
 | `geometry_cache_max_mb` | entier | `8192` | Plafond souple, éviction des clés les moins récemment utilisées au début de chaque job |
 | `bcf_executable` | chemin absolu | obligatoire avec `bcf` | Exécutable `deskgate-bcf` |
@@ -181,6 +181,13 @@ job : l'élément est simplement retriangulé et `geometry_cache_errors` le comp
 champs (`geometry_cache_*`, `render_cache_*` dans `timings.counters`, étapes `geometry_cache_key` et
 `geometry_cache_write`). Le dossier du cache peut être supprimé à la main à tout moment, runner arrêté ou non
 (un fichier ouvert par un job en cours est simplement gardé) ; aucune commande de purge dans cette version.
+
+Verdicts de la mesure de la phase 10 (`docs/mesures/phase-10-vs-phase-9.md`), qui laissent les deux défauts à `false` :
+
+- Cache de géométrie, usage détection : écarté (critère 3 : surcoût à froid supérieur à 5 % + 2 s (paire-01 : 68.5 s contre 55.3 s)). À chaud, les étapes passent de 195.7 s à 128.9 s sur la plus lourde paire et de 53.3 s à 4.2 s sur la dernière.
+- Cache de géométrie, usage rendu : écarté (critère 3 : surcoût à froid supérieur à 5 % + 2 s (paire-01 : 49.3 s contre 38.9 s)). À chaud, les étapes passent de 68.2 s à 5.1 s, puis de 22.2 s à 0.1 s.
+
+Le gain à chaud est réel, mais le premier passage coûte l'écriture du cache : les réglages restent disponibles en option pour un poste qui rejoue les mêmes fichiers.
 
 La variable `DESKGATE_CPU_SHARE`, posée par le runner, borne `render_workers` et `threads` à la part de
 cœurs réservée à la tâche.

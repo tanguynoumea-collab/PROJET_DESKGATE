@@ -46,7 +46,9 @@ DETECTION_FAULTS = ("exit_before_result", "exit_after_result", "hang")
 REASON_INTERRUPTED = "préparation : processus interrompu"
 # Frontière retenue par la règle fixe de comparer.py (docs/mesures/phase-8-vs-v0.1.0.md).
 DEFAULT_DETECTION_PROCESS = "child"
-# Cache de géométrie : usages detect et render, basculés par la mesure de la phase 10 (10-12).
+# Fixé par la règle de la phase 10 (docs/mesures/phase-10-vs-phase-9.md) : usages detect et render
+# écartés (critère 3 : surcoût à froid supérieur à 5 % + 2 s sur la première paire), donc inactifs
+# par défaut ; réglages conservés en option.
 DEFAULT_GEOMETRY_CACHE = False
 DEFAULT_GEOMETRY_CACHE_RENDER = False
 MAX_GEOMETRY_CACHE_MB = 1_048_576
