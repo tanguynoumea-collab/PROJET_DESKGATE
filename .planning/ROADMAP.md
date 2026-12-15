@@ -35,7 +35,7 @@ reportés attendent dans le backlog ci-dessous.
 - [x] **Phase 6: Mesure par étape** - Durée et pic mémoire de chaque étape, banc de rejeu du post-traitement, mesure de référence sous v0.1.0 (completed 2026-12-14)
 - [x] **Phase 7: BCF allégé, images jamais fatales et garde-fous** - Une image par sujet sans contexte gris, un sujet par conflit, erreur d'image non fatale, budget de temps et plafond d'images, libération précoce de la mémoire (completed 2026-12-14)
 - [x] **Phase 8: Triangulation unique et magasin de maillages** - Géométrie triangulée une seule fois pour les seuls objets en conflit, stockée dans un magasin compact lu en memmap (completed 2026-12-14)
-- [ ] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible
+- [x] **Phase 9: Rendu rapide** - Rendu qui écarte l'inutile sans perdre un triangle visible, par lots et sur plusieurs cœurs, reproductible (completed 2026-12-15)
 - [ ] **Phase 10: Exécution parallèle et géométrie partagée** - Plusieurs jobs en parallèle sans dépasser la mémoire, géométrie par fichier non répétée
 - [ ] **Phase 11: Chaîne à l'échelle et preuve sur jeu de référence** - Titres, références et BCF tiennent des milliers de sujets ; rapport comparatif avant/après sur le jeu CVC lourd
 - [ ] **Phase 12: Gate, audits et publication 0.2.0** - Gate vert, council et dev-senior, version 0.2.0 publiée et vérifiée sur la machine cible
@@ -112,7 +112,7 @@ Plans:
   1. L'étape « images » est mesurablement plus courte qu'à la référence : le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible.
   2. Les images sont rendues par lots vectorisés sur plusieurs cœurs (nombre réglable), et deux exécutions d'une même entrée donnent les mêmes images.
   3. Le moteur de rendu (z-buffer cible, peintre vectorisé en repli) est tranché par images de référence sur une dizaine de sujets réels et par le temps mesuré, le choix et son motif consignés.
-**Plans:** 9 plans
+**Plans:** 9/9 plans complete
 
 Plans:
 - [x] 09-01-PLAN.md — Z-buffer numpy par segments (raster.py), élimination sans perte, règle des segments, oracle par rayons
@@ -164,7 +164,7 @@ Plans:
 | 6. Mesure par étape | 0/7 | Complete    | 2026-12-14 |
 | 7. BCF allégé, images jamais fatales et garde-fous | 0/? | Complete    | 2026-12-14 |
 | 8. Triangulation unique et magasin de maillages | 6/7 | Complete    | 2026-12-14 |
-| 9. Rendu rapide | 0/? | Not started | - |
+| 9. Rendu rapide | 0/? | Complete    | 2026-12-15 |
 | 10. Exécution parallèle et géométrie partagée | 0/? | Not started | - |
 | 11. Chaîne à l'échelle et preuve sur jeu de référence | 0/? | Not started | - |
 | 12. Gate, audits et publication 0.2.0 | 0/? | Not started | - |
