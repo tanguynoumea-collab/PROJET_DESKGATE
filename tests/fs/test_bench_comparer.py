@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -522,3 +523,133 @@ def test_moteur_options(tmp_path: Path) -> None:
     assert subprocess.run(sans_banc, capture_output=True, text=True, check=False).returncode == 2
     sans_moteur = [*base, "--banc", str(tmp_path / "banc.json")]
     assert subprocess.run(sans_moteur, capture_output=True, text=True, check=False).returncode == 2
+
+
+# ------------------------------------------------------------ règle du cache de géométrie (10-09)
+
+
+def _module() -> Any:
+    spec = importlib.util.spec_from_file_location("comparer_cache", COMPARER)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["comparer_cache"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+LABELS = ("paire-01", "paire-02", "paire-03", "paire-04")
+
+
+def _serie_cache(
+    det: float, rendu: float, *, pic: float = 5000, premiere_det: float | None = None
+) -> dict[str, dict[str, Any]]:
+    """Quatre paires : détection répartie sur trois étapes, rendu sur une."""
+    out: dict[str, dict[str, Any]] = {}
+    for i, lab in enumerate(LABELS):
+        d = premiere_det if (i == 0 and premiere_det is not None) else det
+        stages = [
+            _stage("triangulate_a", d * 0.3, 1000),
+            _stage("triangulate_b", d * 0.3, 1000),
+            _stage("detect", d * 0.4, 1000),
+            _stage("triangulate_conflicts", rendu, 1000),
+            _stage("images", 20.0, 1000),
+        ]
+        out[lab] = _pair(lab, 5, stages, peak_job_mb=pic)
+    return out
+
+
+def _sorties_cache(**ecart: Any) -> dict[str, Any]:
+    pairs = []
+    for lab in LABELS:
+        p: dict[str, Any] = {
+            "label": lab,
+            "comparee": True,
+            "clashes_identique": True,
+            "bcf_input_identique": True,
+            "png": {"differents": 0, "absents_essai": 0, "absents_temoin": 0},
+        }
+        if lab == LABELS[1]:
+            p.update(ecart)
+        pairs.append(p)
+    return {
+        "schema": 1,
+        "comparaisons": [{"temoin": "f", "essai": "g", "identique": True, "pairs": pairs}],
+    }
+
+
+def _cache(
+    temoin: dict[str, dict[str, Any]],
+    essai: dict[str, dict[str, Any]],
+    sorties: dict[str, Any] | None,
+    memoire: float | None = 8192,
+) -> dict[str, Any]:
+    res: dict[str, Any] = _module().cache_geometrie(
+        temoin, essai, sorties, ("f", "g"), memoire, LABELS[0]
+    )
+    return res
+
+
+def test_cache_retenu_deux_usages() -> None:
+    temoin = _serie_cache(100.0, 20.0)
+    essai = _serie_cache(50.0, 10.0, premiere_det=101.0)
+    res = _cache(temoin, essai, _sorties_cache())
+    assert res["detection"]["phrase"] == (
+        "Cache de géométrie, usage détection : retenu (4 critères tenus)."
+    )
+    assert res["rendu"]["phrase"] == "Cache de géométrie, usage rendu : retenu (4 critères tenus)."
+    assert res["detection"]["somme_temoin_s"] == pytest.approx(400.0)
+
+
+def test_cache_png_differents() -> None:
+    sorties = _sorties_cache(png={"differents": 1, "absents_essai": 0, "absents_temoin": 0})
+    res = _cache(_serie_cache(100.0, 20.0), _serie_cache(50.0, 10.0), sorties)
+    assert res["detection"]["verdict"] == "retenu"
+    assert res["rendu"]["verdict"] == "écarté"
+    assert res["rendu"]["motif"].startswith("critère 1")
+    assert res["rendu"]["phrase"].startswith("Cache de géométrie, usage rendu : écarté (critère 1")
+
+
+def test_cache_conflits_differents() -> None:
+    sorties = _sorties_cache(clashes_identique=False)
+    res = _cache(_serie_cache(100.0, 20.0), _serie_cache(50.0, 10.0), sorties)
+    for usage in ("detection", "rendu"):
+        assert res[usage]["verdict"] == "écarté"
+        assert res[usage]["motif"].startswith("critère 1")
+
+
+def test_cache_gain_insuffisant() -> None:
+    res = _cache(_serie_cache(100.0, 20.0), _serie_cache(90.0, 10.0), _sorties_cache())
+    assert res["detection"]["verdict"] == "écarté"
+    assert res["detection"]["motif"].startswith("critère 2")
+    assert res["rendu"]["verdict"] == "retenu"
+
+
+def test_cache_surcout_a_froid() -> None:
+    essai = _serie_cache(50.0, 10.0, premiere_det=100.0 * 1.2 + 10.0)
+    res = _cache(_serie_cache(100.0, 20.0), essai, _sorties_cache())
+    assert res["detection"]["verdict"] == "écarté"
+    assert res["detection"]["motif"].startswith("critère 3")
+
+
+def test_cache_pic_memoire() -> None:
+    essai = _serie_cache(50.0, 10.0)
+    essai[LABELS[2]]["peak_job_mb"] = 5000 + 512
+    res = _cache(_serie_cache(100.0, 20.0), essai, _sorties_cache())
+    for usage in ("detection", "rendu"):
+        assert res[usage]["verdict"] == "écarté"
+        assert res[usage]["motif"].startswith("critère 4")
+
+
+def test_cache_indetermine() -> None:
+    temoin, essai = _serie_cache(100.0, 20.0), _serie_cache(50.0, 10.0)
+    res = _cache(temoin, essai, None)
+    for usage in ("detection", "rendu"):
+        assert res[usage]["verdict"] == "indéterminé"
+        assert res[usage]["phrase"].startswith("Cache de géométrie, usage ")
+        assert "indéterminé (critère 1" in res[usage]["phrase"]
+    echec = _serie_cache(100.0, 20.0)
+    for p in echec.values():
+        p["status"] = "échec"
+    res = _cache(echec, essai, _sorties_cache())
+    assert res["detection"]["motif"] == "aucune paire mesurée dans les deux séries"
+    assert res["rendu"]["verdict"] == "indéterminé"

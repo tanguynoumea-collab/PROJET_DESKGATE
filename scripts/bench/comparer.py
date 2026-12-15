@@ -13,7 +13,8 @@ la règle d'anonymat de `anonymat.py` (code 3 si un terme interdit ou un chemin 
         --apres serie-a=docs/mesures/serie-a.json --dest docs/mesures/comparatif-phase-7 \
         [--interdits <interdits.txt>] [--titre "Comparatif par étape"] \
         [--frontiere TEMOIN:ESSAI --sorties <sorties.json>] \
-        [--moteur ESSAI --banc <banc.json>]
+        [--moteur ESSAI --banc <banc.json>] \
+        [--cache TEMOIN:ESSAI --sorties <sorties.json>]
 
 Avec `--frontiere` et `--sorties` (JSON de `sorties.py`), la règle fixe de la frontière de processus
 de détection (phase 8, quatre critères, premier critère en défaut = motif) produit seule la phrase
@@ -23,6 +24,13 @@ Avec `--moteur` et `--banc` (JSON de `banc_rendu.py`), la règle fixe du moteur 
 trois critères : exactitude contre l'oracle, temps de l'étape images, pic du Job ; le premier en
 défaut donne le motif, une valeur absente donne « indéterminé ») produit seule la phrase de
 décision. Le témoin est le rapport `--avant`.
+
+Avec `--cache` et `--sorties` (JSON de `sorties.py`), la règle fixe du cache de géométrie
+(phase 10, EXE-02) rend deux verdicts, un par usage (détection, rendu), chacun sur quatre
+critères évalués dans l'ordre : sorties identiques, gain d'au moins 20 % sur les étapes de
+l'usage, surcoût à froid borné sur la première paire de l'essai, pic du Job. Le premier critère
+en défaut donne le motif, une valeur absente donne « indéterminé ». Les phrases de décision sont
+produites par le générateur. Le témoin est la série sans cache, l'essai la série avec cache.
 
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
@@ -44,6 +52,20 @@ PIC_MARGE_MB = 256
 SEUIL_FRONT_PCT = 40
 TEMPS_MAX_RATIO = 0.5
 PIC_MOTEUR_MARGE_MB = 1024
+CACHE_GAIN_MAX_RATIO = 0.80
+CACHE_FROID_RATIO = 1.05
+CACHE_FROID_MARGE_S = 2.0
+CACHE_PIC_MARGE_MB = 256
+CACHE_ETAPES = {
+    "detection": (
+        "triangulate_a",
+        "triangulate_b",
+        "detect",
+        "geometry_cache_key",
+        "geometry_cache_write",
+    ),
+    "rendu": ("triangulate_conflicts",),
+}
 MESUREE = "mesurée"
 FUSIBLE = "snapshots_budget_exceeded"
 IMAGE_KEYS = ("requested", "rendered", "no_geometry", "failed", "capped", "over_budget")
@@ -453,6 +475,157 @@ def _verdict_moteur(
                 f"({p['label']})"
             )
     return "zbuffer", "3 critères tenus"
+
+
+def _somme_etapes(pair: dict[str, Any] | None, noms: tuple[str, ...]) -> float | None:
+    """Somme des secondes des étapes `noms` d'une paire ; une étape absente compte 0 s."""
+    stages = stage_map(pair)
+    total = 0.0
+    for nom in noms:
+        if nom not in stages:
+            continue
+        s = num(stages[nom].get("seconds"))
+        if s is None:
+            return None
+        total += s
+    return total
+
+
+def cache_geometrie(
+    temoin: dict[str, dict[str, Any]],
+    essai: dict[str, dict[str, Any]],
+    sorties: dict[str, Any] | None,
+    labels: tuple[str, str],
+    memory_mb: float | None,
+    premiere: str | None,
+) -> dict[str, Any]:
+    """Règle fixe du cache de géométrie (EXE-02) : un verdict par usage, quatre critères chacun.
+
+    `premiere` est l'étiquette de la première paire de l'essai (dossier du cache vide).
+    """
+    comp = None
+    for c in (sorties or {}).get("comparaisons") or []:
+        if isinstance(c, dict) and (c.get("temoin"), c.get("essai")) == labels:
+            comp = c
+            break
+    comparees = {
+        str(p.get("label")): p
+        for p in ((comp or {}).get("pairs") or [])
+        if isinstance(p, dict) and p.get("comparee")
+    }
+    res: dict[str, Any] = {
+        "temoin": labels[0],
+        "essai": labels[1],
+        "seuils": {
+            "gain_max_ratio": CACHE_GAIN_MAX_RATIO,
+            "froid_ratio": CACHE_FROID_RATIO,
+            "froid_marge_s": CACHE_FROID_MARGE_S,
+            "pic_marge_mb": CACHE_PIC_MARGE_MB,
+        },
+    }
+    for usage, noms in CACHE_ETAPES.items():
+        paires: list[dict[str, Any]] = []
+        for lab, t in temoin.items():
+            e = essai.get(lab)
+            if not (measured(t) and measured(e)):
+                continue
+            s_t, s_e = _somme_etapes(t, noms), _somme_etapes(e, noms)
+            paires.append(
+                {
+                    "label": lab,
+                    "etapes_temoin_s": s_t,
+                    "etapes_essai_s": s_e,
+                    "ratio": None if s_t is None or s_e is None or s_t <= 0 else s_e / s_t,
+                    "pic_temoin_mb": num(t.get("peak_job_mb")),
+                    "pic_essai_mb": num((e or {}).get("peak_job_mb")),
+                }
+            )
+        verdict, motif = _verdict_cache(usage, paires, comp, comparees, memory_mb, premiere)
+        nom = "détection" if usage == "detection" else "rendu"
+        somme_t = _somme_liste([p["etapes_temoin_s"] for p in paires])
+        somme_e = _somme_liste([p["etapes_essai_s"] for p in paires])
+        res[usage] = {
+            "verdict": verdict,
+            "motif": motif,
+            "phrase": f"Cache de géométrie, usage {nom} : {verdict} ({motif}).",
+            "paires": paires,
+            "somme_temoin_s": somme_t,
+            "somme_essai_s": somme_e,
+        }
+    return res
+
+
+def _somme_liste(valeurs: list[float | None]) -> float | None:
+    if any(v is None for v in valeurs):
+        return None
+    return float(sum(v for v in valeurs if v is not None))
+
+
+def _png_ok(p: dict[str, Any]) -> bool | None:
+    png = p.get("png")
+    if not isinstance(png, dict):
+        return None
+    vals = [png.get("differents"), png.get("absents_essai"), png.get("absents_temoin")]
+    if any(not isinstance(v, int) or isinstance(v, bool) for v in vals):
+        return None
+    return all(v == 0 for v in vals)
+
+
+def _verdict_cache(
+    usage: str,
+    paires: list[dict[str, Any]],
+    comp: dict[str, Any] | None,
+    comparees: dict[str, dict[str, Any]],
+    memory_mb: float | None,
+    premiere: str | None,
+) -> tuple[str, str]:
+    ind = "indéterminé"
+    if not paires:
+        return ind, "aucune paire mesurée dans les deux séries"
+    if comp is None:
+        return ind, "critère 1 : comparaison des sorties absente"
+    if not comparees:
+        return ind, "critère 1 : aucune paire comparée"
+    for lab, p in comparees.items():
+        oks = [p.get("clashes_identique"), p.get("bcf_input_identique")]
+        if usage == "rendu":
+            oks.append(_png_ok(p))
+        if any(not isinstance(v, bool) for v in oks):
+            return ind, f"critère 1 : valeur absente ({lab})"
+        if not all(oks):
+            quoi = "sorties" if usage == "detection" else "sorties ou PNG"
+            return "écarté", f"critère 1 : {quoi} différents entre témoin et essai ({lab})"
+    if any(p["etapes_temoin_s"] is None or p["etapes_essai_s"] is None for p in paires):
+        return ind, "critère 2 : valeur absente"
+    somme_t = sum(p["etapes_temoin_s"] for p in paires)
+    somme_e = sum(p["etapes_essai_s"] for p in paires)
+    if somme_t <= 0:
+        return ind, "critère 2 : somme du témoin nulle"
+    if somme_e > CACHE_GAIN_MAX_RATIO * somme_t:
+        return "écarté", (
+            "critère 2 : gain inférieur à 20 % "
+            f"(essai {f(somme_e, 1)} s contre témoin {f(somme_t, 1)} s)"
+        )
+    froide = next((p for p in paires if p["label"] == premiere), None)
+    if froide is None:
+        return ind, "critère 3 : première paire de l'essai non mesurée dans les deux séries"
+    limite = froide["etapes_temoin_s"] * CACHE_FROID_RATIO + CACHE_FROID_MARGE_S
+    if froide["etapes_essai_s"] > limite:
+        return "écarté", (
+            "critère 3 : surcoût à froid supérieur à 5 % + 2 s "
+            f"({froide['label']} : {f(froide['etapes_essai_s'], 1)} s "
+            f"contre {f(froide['etapes_temoin_s'], 1)} s)"
+        )
+    for p in paires:
+        if p["pic_temoin_mb"] is None or p["pic_essai_mb"] is None or memory_mb is None:
+            return ind, f"critère 4 : valeur absente ({p['label']})"
+        if p["pic_essai_mb"] > p["pic_temoin_mb"] + CACHE_PIC_MARGE_MB or (
+            p["pic_essai_mb"] >= memory_mb
+        ):
+            return "écarté", (
+                f"critère 4 : pic du Job au-delà du témoin + 256 Mio ou du plafond ({p['label']})"
+            )
+    return "retenu", "4 critères tenus"
 
 
 # --------------------------------------------------------------------------------------- rendu
