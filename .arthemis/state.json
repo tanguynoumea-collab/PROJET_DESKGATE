@@ -45,7 +45,8 @@
     ],
     "quick_ids": [
       "261021-e6p",
-      "261022-iea"
+      "261022-iea",
+      "261214-wex"
     ],
     "config_attendue": {
       "commit_docs": true,
@@ -240,6 +241,6 @@
   },
   "maj": {
     "le": "2026-12-14",
-    "commit": "ccb0187"
+    "commit": "1af22a7"
   }
 }
