@@ -27,7 +27,8 @@ références.
   serveurs MCP sont lancés en stdio ; ils sont déclarés dans la table `[mcp_servers]` de `runner.toml`
   (`src/deskgate/core/config.py:168` (`class McpServer`), `src/deskgate/core/config.py:215` (`mcp_servers:`)).
 - Concurrence réglable : au plus `max_parallel_jobs` tâches `running` (table `[execution]` de `runner.toml`,
-  défaut 1) (`src/deskgate/core/config.py:201` (`max_parallel_jobs`)) ; au-delà d'une, chaque capacité déclare
+  défaut 1) (`src/deskgate/core/config.py:201` (`max_parallel_jobs`)) ; au-delà de 1 : expérimental, non mesuré
+  au-delà de 1 (`docs/mesures/phase-10-parallele.md`) ; au-delà d'une, chaque capacité déclare
   `memory_mb` et une tâche n'est lancée que si la somme des `memory_mb` des tâches en cours plus la sienne tient dans
   `memory_budget_mb`, dans l'ordre d'arrivée strict (`src/deskgate/core/admission.py:12` (`def admissible`)) ; la base
   garde l'invariant (`src/deskgate/store.py:394` (`def claim_job`)). La colonne `resource` est enregistrée mais jamais
@@ -118,7 +119,7 @@ Schéma cible (v0.3). Livré en v0.1 : voir « État livré en v0.1 ».
 │  Deskgate (Python ≥ 3.11)                                                 │
 │   ├─ API HTTP (FastAPI)  : /health /jobs  (/capabilities : cible v0.2)    │
 │   ├─ Interface web       : /ui (cible v0.3)                               │
-│   ├─ File de tâches      : SQLite, une tâche à la fois (v0.1)             │
+│   ├─ File de tâches      : SQLite, défaut 1 tâche (N > 1 expérimental)    │
 │   ├─ Exécuteurs          : python │ mcp ; cli : cible v0.2 (Job Object)    │
 │   ├─ Registre de plugins : plugin.yaml + env. uv (cible v0.2)             │
 │   └─ Sécurité            : jeton haché, audit, chemins (droits : cible v0.2)│
@@ -147,7 +148,7 @@ Schéma cible (v0.3). Livré en v0.1 : voir « État livré en v0.1 ».
   console, pas de `gui-scripts`) ; le journal `logs\runner.log` est ouvert après le mutex.
   `RestartOnFailure` ne couvre que les échecs de démarrage : il ne relance ni un runner tué, ni un runner
   sorti avec un code non nul (constaté en phase 5.2). Dans le processus, un superviseur recrée un thread
-  engine ou sender mort après avoir conclu la tâche courante en `interrupted` ; au-delà de 3 recréations
+  engine ou sender mort après avoir conclu en `interrupted` les tâches en cours ; au-delà de 3 recréations
   effectives en 10 min, ou de 10 échecs consécutifs de la conclusion des tâches (base verrouillée :
   nouvel essai après 2, 4, 8, 16 puis 30 s), le runner sort avec le code 6. Les échecs de démarrage sont écrits dans `logs\startup.log`
   (même sous `pythonw`). Un runner tué reste arrêté jusqu'à `deskgate task run` ou la prochaine ouverture
@@ -167,13 +168,15 @@ reste le plan B.
 
 - Cycle de vie : `queued → running → succeeded | failed | timeout | cancelled | interrupted`.
 - Cible v0.2 : chaque plugin déclare une **ressource** ; chaque ressource a une **concurrence maximale** :
-  `gui-session` = 1, `cpu-heavy` = 1 (défaut), `light` = N. Livré : au plus `max_parallel_jobs` tâches (défaut 1), admises dans l'ordre d'arrivée sous `memory_budget_mb`.
+  `gui-session` = 1, `cpu-heavy` = 1 (défaut), `light` = N. Livré : au plus `max_parallel_jobs` tâches (défaut 1 ; au-delà, expérimental et non mesuré), admises dans
+  l'ordre d'arrivée sous `memory_budget_mb`.
 - **Idempotence** : en v0.1, une clé est refusée (409) tant qu'une tâche `queued`/`running` la porte. Cible v0.2 :
   renvoi du résultat d'une tâche réussie sans recalcul (désactivable par le client).
 - Plafonds : la mémoire d'une tâche est plafonnée par son Job Object (`memory_mb` de la capacité dans
   `runner.toml`) ; le nombre de threads est un réglage du plugin (`settings.threads` de la capacité, lu par
-  `ifc.clash`). Plafond transmis aux plugins par variables d'environnement (`OMP_NUM_THREADS`…) : cible (non
-  planifiée).
+  `ifc.clash`). Livré : la part de cœurs `DESKGATE_CPU_SHARE` est transmise au worker par variable
+  d'environnement (le plugin `ifc.clash` en borne `render_workers` et `threads`). Plafond générique par variables
+  d'environnement (`OMP_NUM_THREADS`…) : cible (non planifiée).
 
 ## 4. Exécution des plugins
 

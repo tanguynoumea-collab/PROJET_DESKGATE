@@ -91,6 +91,7 @@ max_backoff_s = 300
 
 # >>> exemple exécution
 # # Exécution de plusieurs tâches en parallèle. Défaut : une seule à la fois (max_parallel_jobs = 1).
+# # EXPÉRIMENTAL : max_parallel_jobs > 1 n'est pas mesuré au-delà de 1 ; gardez 1 en production.
 # # Au-delà de 1 : memory_budget_mb est obligatoire, chaque capacité déclare memory_mb, et une tâche
 # # n'est lancée que si la somme des memory_mb des tâches en cours plus la sienne tient dans le budget
 # # (ordre d'arrivée strict). Réglez le budget sous la mémoire physique réellement libre en usage normal.

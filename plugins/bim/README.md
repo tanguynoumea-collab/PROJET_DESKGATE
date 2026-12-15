@@ -131,7 +131,8 @@ Un réglage invalide donne l'erreur `invalid_settings`.
 - Artefacts : `clashes.json` (`kind: clashes`, toujours) et `conflits.bcf` (`kind: bcf`, si `bcf: true`
   et au moins un conflit) et `snapshots-skipped.json` (`kind: snapshots_skipped`, seulement si des sujets
   sont sans image). Sans conflit, l'avertissement `bcf_skipped_no_clash` est ajouté.
-- `summary.timings` (schéma 1) : mesure par étape, ajoutée au résumé ; jamais dans `data` ni dans
+- `summary.timings` (schéma 1) : **Diagnostic, sans garantie de stabilité** : noms d'étapes, compteurs, champs et
+  valeurs peuvent changer d'une version à l'autre ; aucun workflow ne doit en dépendre. Mesure par étape, ajoutée au résumé ; jamais dans `data` ni dans
   `clashes.json`. `stages` liste dans l'ordre réel les étapes exécutées (`open`, `tree_init`, `select_a`,
   `triangulate_a`, `select_b`, `triangulate_b`, `detect`, `release_detection`, `prepare`, `write_clashes`,
   `titles`, `bcf_doc`, `triangulate_conflicts`, `release_ifc`, `images`, `bcf_write`, `finalize`) en mode `inline` ; en mode
@@ -269,13 +270,13 @@ Déclarer aussi `required_files = ["bcf_executable"]` dans la capacité : `deskg
 
 ## Compatibilité v0.1.0 → v0.2
 
-Aucun champ de `summary`, `data`, `clashes.json` ni du rappel n'est retiré ni renommé ; le corps du rappel est inchangé
+Aucun champ de `summary` (hors `summary.timings`, diagnostic sans garantie de stabilité, exclu de cette règle), `data`, `clashes.json` ni du rappel n'est retiré ni renommé ; le corps du rappel est inchangé
 (`job_id`, `capability`, `status`, `duration_s`, `summary`, `data`, `artifacts`, `error`). Seuls des champs sont
 ajoutés ; les changements de comportement sont listés ici.
 
 | Surface | Changement | Nature |
 |---|---|---|
-| `summary` | `timings` ajouté (schéma 1 : `stages`, `counters`, `derived`) | ajout |
+| `summary` | `timings` ajouté (schéma 1 : `stages`, `counters`, `derived`) | ajout (diagnostic, hors contrat) |
 | `summary` | `snapshots` ajouté (`requested`, `rendered`, `no_geometry`, `failed`, `capped`, `over_budget`) | ajout |
 | `summary.warnings` | codes ajoutés : `snapshots_capped`, `snapshots_budget_exceeded`, `snapshots_aborted`, `params_obsolete` ; `snapshots_unavailable` couvre aussi une erreur d'image non fatale | ajout de valeurs |
 | `summary.warnings` | `context_unavailable` n'est plus produit (plus de point de vue « contexte ») ; le code reste réservé | retrait d'un cas |
