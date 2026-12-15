@@ -21,7 +21,7 @@
     "roadmap_projet": "docs/passation/04-FEUILLE-DE-ROUTE.md"
   },
   "route": "full",
-  "phase": "IMPLEMENTATION",
+  "phase": "AUDIT_COUNCIL",
   "phase_status": "en_cours",
   "cycle": {
     "numero": 2,
@@ -46,7 +46,8 @@
     "quick_ids": [
       "261021-e6p",
       "261022-iea",
-      "261214-wex"
+      "261214-wex",
+      "261215-ebj"
     ],
     "config_attendue": {
       "commit_docs": true,
@@ -241,6 +242,6 @@
   },
   "maj": {
     "le": "2026-12-15",
-    "commit": "2d4903a"
+    "commit": "5fa4497"
   }
 }

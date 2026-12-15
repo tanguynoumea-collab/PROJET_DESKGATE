@@ -101,3 +101,6 @@
 {"ts":"2026-12-14T12:30","type":"rapport","ref":".arthemis/reports/llm-council-2.md","commit":"8476167","note":"llm-council cycle 2 : architecture retenue, 5 ajustements du decoupage et 2 contestations remontes a l'auteur"}
 {"ts":"2026-12-14T13:00","type":"transition","ref":"COUNCIL_APPROCHE -> IMPLEMENTATION","commit":"6fdd22b","note":"roadmap revisee apres conseil (6fdd22b) ; UX_DESIGN sautee, cycle sans impact UI"}
 {"ts":"2026-12-15T10:25:00+01:00","type":"renonciation","ref":"maquettes-san-spk-ele","commit":"2d4903a","note":"Fichiers du testeur indisponibles ; preuve PERF-06 sur le jeu de l auteur (cas B)"}
+{"ts": "2026-12-15T10:17:39+01:00", "type": "gate", "ref": ".arthemis/reports/gate-2-12.log", "commit": "e60be64", "note": "gate cycle 2 rouge : numpy et Pillow absents de l environnement du lock (pyright, collecte)"}
+{"ts": "2026-12-15T10:41:50+01:00", "type": "gate", "ref": ".arthemis/reports/gate-2-12.log", "commit": "e731d9b", "note": "gate cycle 2 vert apres quick 261215-ebj : 7/7, 1597+35 tests, 2 skips symlink"}
+{"ts": "2026-12-15T10:45:00+01:00", "type": "transition", "ref": "GATE->AUDIT_COUNCIL", "commit": "5fa4497", "note": "gate vert, impact_ui false : DESIGN_REVIEW sautee"}

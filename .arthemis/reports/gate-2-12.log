@@ -1,0 +1,76 @@
+# ARTHEMIS GATE
+cycle: 2
+phase: 12
+profil: web_saas
+commit: e731d9b
+date: 2026-12-15T10:22:57+01:00
+verdict: vert
+
+## Porte 1 : installation figée
+commande: uv sync --locked
+resolution: profil.gate
+code_sortie: 0
+duree: 1s
+extrait:
+  Resolved 69 packages in 1ms
+  Checked 51 packages in 6ms
+
+## Porte 2 : lint
+commande: uv run ruff check
+resolution: profil.gate
+code_sortie: 0
+duree: 0s
+extrait:
+  All checks passed!
+
+## Porte 3 : format
+commande: uv run ruff format --check
+resolution: profil.gate
+code_sortie: 0
+duree: 0s
+extrait:
+  264 files already formatted
+
+## Porte 4 : types
+commande: uv run pyright
+resolution: profil.gate
+code_sortie: 0
+duree: 7s
+extrait:
+  0 errors, 0 warnings, 0 informations
+
+## Porte 5 : tests unitaires et d'intégration
+commande: uv run pytest -m "not e2e"
+resolution: profil.gate
+code_sortie: 0
+duree: 858s
+extrait:
+  SKIPPED [1] tests\proc\test_mcp_paths_real.py:97: Privilège de lien symbolique absent (mode développeur désactivé)
+  1597 passed, 2 skipped, 35 deselected in 856.68s (0:14:16)
+
+## Porte 6 : build
+commande: uv build --all-packages
+resolution: profil.gate
+code_sortie: 0
+duree: 6s
+extrait:
+  Successfully built dist\deskgate_bim-0.1.0.tar.gz
+  Successfully built dist\deskgate_bim-0.1.0-py3-none-any.whl
+
+## Porte 7 : E2E
+commande: uv run pytest -m e2e
+resolution: profil.gate
+code_sortie: 0
+duree: 262s
+extrait:
+  ...................................                                      [100%]
+  35 passed, 1599 deselected in 259.67s (0:04:19)
+
+## Porte migrations
+statut: couverte (aucune migration au cycle 2, SCHEMA_VERSION 2 inchangé)
+
+## Bilan
+vertes: installation, lint, format, types, tests, build, E2E, migrations
+rouges: aucune
+non_couvertes: aucune
+note: premier passage rouge (environnement du dépôt sans numpy ni Pillow déclarés) corrigé par quick 261215-ebj ; 2 tests de lien symbolique sautés localement (privilège absent), comme au cycle 1
