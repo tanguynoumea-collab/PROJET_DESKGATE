@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import shutil
+import stat
 import sys
 import threading
 import time
@@ -38,6 +39,7 @@ from deskgate.core.health import (
     stale_threshold,
     thread_state,
 )
+from deskgate.core.jobspec import JOB_ID_RE
 from deskgate.core.outcome import (
     ENGINE_ERROR,
     MEMORY_LIMIT,
@@ -408,6 +410,8 @@ class Engine:
             # Dossier de contrôle hors du partage : une jonction ou un reste à cet emplacement
             # lève FileExistsError (spawn_failed), on n'écrit jamais à travers.
             self._control_root.mkdir(parents=True, exist_ok=True)
+            if _is_reparse_point(self._control_root):
+                raise OSError("racine des dossiers de contrôle : point d'analyse refusé")
             control = self._control_root / row.id
             control.mkdir(exist_ok=False)
             created = control
@@ -788,15 +792,41 @@ def _remove_tree(path: Path) -> bool:
         return False
 
 
+_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+
+
+def _is_reparse_point(path: Path) -> bool:
+    """Jonction, lien symbolique ou autre point d'analyse NTFS ; refus prudent si illisible."""
+    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12+
+    if isjunction is not None and isjunction(path):
+        return True
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & _REPARSE_POINT)
+
+
 def purge_control_root(root: Path) -> int:
     """Efface les restes d'un arrêt brutal ; renvoie le nombre d'entrées retirées.
 
     Appelée une fois au démarrage, après recover_interrupted : aucune tâche ne tourne.
+    Seules les entrées nommées comme un identifiant de tâche sont effacées ; une racine
+    jonction ou lien est refusée (sa cible n'est pas touchée).
     """
     if not root.is_dir():
         return 0
+    if _is_reparse_point(root):
+        logger.warning(
+            "Racine des dossiers de contrôle refusée : jonction ou lien (%s).", root.name
+        )
+        return 0
     removed = 0
     for entry in root.iterdir():
+        if not JOB_ID_RE.match(entry.name):
+            continue
         if entry.is_file() and not entry.is_symlink():
             try:
                 entry.unlink()

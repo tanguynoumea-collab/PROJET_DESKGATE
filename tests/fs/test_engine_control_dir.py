@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from _support.jobs import FakeLauncher, get, make_config, submit, worker_input_p
 from deskgate import store
 from deskgate.core.paths import is_under
 from deskgate.core.worker_protocol import WorkerInput
-from deskgate.engine import Engine, LaunchSpec, purge_control_root
+from deskgate.engine import Engine, LaunchSpec, _is_reparse_point, purge_control_root
 
 pytestmark = pytest.mark.fs
 
@@ -131,3 +132,60 @@ def test_purge_au_demarrage(tmp_path: Path, junction: Callable[[Path, Path], Pat
     assert list(root.iterdir()) == []
     assert (outside / "garde.txt").read_text(encoding="utf-8") == "x"
     assert purge_control_root(tmp_path / "absent") == 0
+
+
+def test_racine_jonction_purge_refusee(
+    tmp_path: Path, junction: Callable[[Path, Path], Path]
+) -> None:
+    outside = tmp_path / "exterieur"
+    (outside / "aaaaaaaaaaaa").mkdir(parents=True)
+    (outside / "aaaaaaaaaaaa" / "temoin.txt").write_text("x", encoding="utf-8")
+    (outside / "garde.txt").write_text("x", encoding="utf-8")
+    root = tmp_path / "control"
+    junction(root, outside)
+    assert purge_control_root(root) == 0
+    assert (outside / "aaaaaaaaaaaa" / "temoin.txt").read_text(encoding="utf-8") == "x"
+    assert (outside / "garde.txt").read_text(encoding="utf-8") == "x"
+
+
+def test_racine_jonction_lancement_refuse(
+    tmp_path: Path, junction: Callable[[Path, Path], Path]
+) -> None:
+    env = Env(tmp_path)
+    job = env.submit()
+    env.control_root.parent.mkdir(parents=True)
+    outside = tmp_path / "exterieur"
+    outside.mkdir()
+    junction(env.control_root, outside)
+    env.engine.tick()
+    row = get(env.db, job)
+    assert row.status == "failed"
+    assert row.error_code == "spawn_failed"
+    assert env.launcher.specs == []
+    assert list(outside.iterdir()) == []
+
+
+def test_purge_ignore_les_entrees_hors_identifiant(tmp_path: Path) -> None:
+    root = tmp_path / "control"
+    (root / "aaaaaaaaaaaa").mkdir(parents=True)
+    (root / "notes.txt").write_text("x", encoding="utf-8")
+    (root / "Divers").mkdir()
+    (root / "ABCDEF012345").mkdir()
+    assert purge_control_root(root) == 1
+    assert sorted(p.name for p in root.iterdir()) == ["ABCDEF012345", "Divers", "notes.txt"]
+
+
+def test_point_d_analyse_detecte(
+    tmp_path: Path, junction: Callable[[Path, Path], Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outside = tmp_path / "exterieur"
+    outside.mkdir()
+    link = junction(tmp_path / "lien", outside)
+    normal = tmp_path / "normal"
+    normal.mkdir()
+    assert _is_reparse_point(link)
+    assert not _is_reparse_point(normal)
+    assert not _is_reparse_point(tmp_path / "absent")
+    monkeypatch.delattr(os.path, "isjunction", raising=False)
+    assert _is_reparse_point(link)
+    assert not _is_reparse_point(normal)
