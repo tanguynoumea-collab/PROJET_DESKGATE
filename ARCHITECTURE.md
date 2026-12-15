@@ -33,9 +33,9 @@ références.
   garde l'invariant (`src/deskgate/store.py:394` (`def claim_job`)). La colonne `resource` est enregistrée mais jamais
   lue pour ordonnancer (`src/deskgate/store.py:90` (`resource TEXT NOT NULL`)).
 - Part de cœurs : chaque worker reçoit `DESKGATE_CPU_SHARE` = cœurs logiques divisés par `max_parallel_jobs`
-  (`src/deskgate/engine.py:85` (`DESKGATE_CPU_SHARE`)) ; le plugin `ifc.clash` borne par elle ses processus de
+  (`src/deskgate/engine.py:86` (`DESKGATE_CPU_SHARE`)) ; le plugin `ifc.clash` borne par elle ses processus de
   rendu et l'itérateur. `deskgate doctor` avertit si `memory_budget_mb` dépasse la mémoire physique
-  (`src/deskgate/doctor.py:114` (`def check_execution`)).
+  (`src/deskgate/doctor.py:115` (`def check_execution`)).
 - Idempotence : une clé est refusée (409) tant qu'une tâche `queued` ou `running` la porte
   (`src/deskgate/store.py:96-97` (`jobs_idem`)) ; le résultat d'une tâche réussie n'est pas réutilisé.
 - Base SQLite : tables `jobs`, `callbacks` et `audit` ; l'audit est en ajout seul
@@ -43,15 +43,21 @@ références.
   (`src/deskgate/store.py:481` (`def recover_interrupted`)).
 - Isolation : le sous-processus du plugin est créé suspendu dans un Job Object
   (`src/deskgate/jobobject.py:195` (`CREATE_SUSPENDED`)). L'annulation est d'abord coopérative
-  (`src/deskgate/engine.py:483` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
+  (`src/deskgate/engine.py:505` (`cancel.flag`)), puis `TerminateJobObject` tue l'arbre
   (`src/deskgate/jobobject.py:120` (`TerminateJobObject`)).
+- Dossier de contrôle privé : `input.json` (module à importer, paramètres validés, échéance `deadline_unix`) est écrit
+  hors du partage, dans `control/<job_id>/` du dossier de données du runner
+  (`src/deskgate/locations.py:38` (`def control_dir`), `src/deskgate/engine.py:426` (`input.json`)), effacé à la
+  conclusion de la tâche et purgé au démarrage (`src/deskgate/engine.py:791` (`def purge_control_root`)) ;
+  `deskgate doctor` avertit s'il est sous une racine autorisée
+  (`src/deskgate/doctor.py:130` (`def check_control_dir`)).
 - Frontière worker en JSON strict : `NaN`, `Infinity` et `1e999` sont refusés, la tâche finit
-  `failed/invalid_result` (`src/deskgate/core/worker_protocol.py:82` (`def _loads_strict`)).
+  `failed/invalid_result` (`src/deskgate/core/worker_protocol.py:88` (`def _loads_strict`)).
 - Rappel : le corps porte `job_id`, `capability`, `status`, `duration_s`, `summary`, `data`, `artifacts` et `error`
   (`src/deskgate/core/payload.py:38` (`def result_parts`),
   `src/deskgate/core/payload.py:67` (`def build_callback`)). Plafond de 1 Mio (`src/deskgate/core/payload.py:18` (`CALLBACK_MAX_BYTES`)) : au-delà,
   `data` puis `summary` sont déportés dans `data.json` puis `summary.json` du dossier de la tâche, la clé valant
-  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:587` (`def _cap_result`)). Après un 413, le renvoi minimal
+  `{"path": "…", "truncated": true}` (`src/deskgate/engine.py:609` (`def _cap_result`)). Après un 413, le renvoi minimal
   remplace `summary` et `data` par `{"truncated": true}`, sauf une valeur déjà réduite à un marqueur de repli, transmise
   telle quelle avec son chemin (`src/deskgate/core/payload.py:62` (`def minimal`)). `mcp.call` déporte une réponse
   > 900 000 octets dans `mcp-result.json` ; `data` vaut alors `{"truncated": true, "artifact": "mcp_result"}` et le
@@ -187,11 +193,14 @@ reste le plan B.
   les petits-enfants orphelins que `psutil` ne voit pas.
 - Limite connue : un logiciel lancé via COM (Revit, Excel) n'appartient pas au job. Un plugin qui
   pilote un logiciel par COM doit le fermer lui-même et le déclarer dans son manifeste.
-- Chaque tâche a un `work_dir` : `C:/BIM/travail/<job_id>/`.
+- Chaque tâche a un `work_dir` : `C:/BIM/travail/<job_id>/`, et un dossier de contrôle privé hors du partage
+  (`%LOCALAPPDATA%\Deskgate\control\<job_id>\`) qui porte `input.json`. `result.json`, `events.jsonl`,
+  `cancel.flag` et `job.log` restent dans le dossier de travail : leur altération ne donne au conteneur que ce que
+  l'API lui donne déjà (résultat et progression de sa tâche, chemins d'artefacts revalidés, annulation).
 
 ### Contexte passé au plugin (`ctx`)
 
-`job_id`, `work_dir`, `log(msg)`, `progress(pct, msg)`, `artifact(path, kind)`, `cancelled()`.
+`job_id`, `work_dir`, `control_dir` (dossier privé de la tâche, hors du partage, effacé en fin de tâche : fichiers de dialogue internes au plugin, jamais de sortie destinée à n8n), `deadline` (échéance de la tâche en secondes Unix, ou `None`), `log(msg)`, `progress(pct, msg)`, `artifact(path, kind)`, `cancelled()`.
 Les chemins déclarés (`path_params` d'une capacité python, `path_arguments` d'un outil MCP) sont
 déjà convertis au format Windows et validés contre les racines autorisées.
 

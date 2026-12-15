@@ -310,3 +310,22 @@ def test_execution_budget_au_dessus_de_la_ram(tmp_path: Path) -> None:
 
 def test_execution_ram_illisible(tmp_path: Path) -> None:
     assert doctor.check_execution(_exec_cfg(tmp_path, 2, 65536), None).level == "ok"
+
+
+def test_controle_hors_partage_ok(tmp_path: Path) -> None:
+    home, _ = _setup(tmp_path)
+    _, cfg = doctor.check_config(config_path(home))
+    assert cfg is not None
+    check = doctor.check_control_dir(cfg, home)
+    assert check.name == "Dossier de contrôle"
+    assert check.level == "ok"
+
+
+def test_controle_sous_une_racine_avertit(tmp_path: Path) -> None:
+    home, root = _setup(tmp_path)
+    _, cfg = doctor.check_config(config_path(home))
+    assert cfg is not None
+    check = doctor.check_control_dir(cfg, root / "deskgate")
+    assert check.level == "avertissement"
+    assert "DESKGATE_HOME" in check.message
+    assert "token" not in check.message.lower()

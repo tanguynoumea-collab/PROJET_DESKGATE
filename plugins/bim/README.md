@@ -171,7 +171,7 @@ Les objets en conflit sont triangulés une seule fois, puis écrits dans le doss
 (format `docs/contrats/deskgate-meshes-v1.md`). Le magasin n'est jamais un artefact : il est effacé en fin
 de job, sauf avec `keep_meshes`. Le mode `child` laisse aussi des fichiers de travail `detect-*.json` (non
 déclarés). Le rendu par lots écrit aussi `render-subjects.json` (fichier de travail non déclaré, effacé en
-fin d'étape).
+fin d'étape). Depuis 12.1, `input.json` vit dans le dossier de contrôle privé du runner : passer `--input <fichier>` à `replay_post.py` et `render_bench.py` pour une tâche du runner ; les séries de `run_in_job.py` gardent `work/input.json`.
 
 ## Cache de géométrie
 

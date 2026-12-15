@@ -58,6 +58,8 @@ uv run python scripts/bench/rapport.py --check docs/mesures/<nom>.md --interdits
 - `inventaire` ne retient que les paires **rejouables sur ce PC** (la maquette lourde et ses fichiers
   compagnons) ; leurs paramètres sont relus dans les `input.json` des dossiers de tâches existants,
   jamais inventés. Étiquettes `paire-01`, `paire-02`, … ; sortie standard : comptes seulement.
+  Depuis la phase 12.1, `input.json` n'est plus écrit dans le dossier de la tâche (dossier de contrôle privé du
+  runner) : `--travail` ne retrouve que les tâches antérieures ; utiliser `--source` pour les autres.
 - Une tâche sans `ifc_b` (paire interne à une maquette, auto-détection du plugin) est rejouable, avec
   `kind` `un_fichier` : un seul fichier, aucune clé `ifc_b`. Avant 11-07, elle était comptée non
   rejouable (écart voulu). Les paires d'évidement (`include_openings`) ne sont pas confondues avec les
@@ -98,8 +100,10 @@ uv run python scripts/bench/campagne.py inventaire --source <fichiers de tâche>
 ```
 uv run python scripts/bench/run_in_job.py script --python <python du plugin bim> --out <dossier> -- \
     plugins/bim/bench/replay_post.py --task-dir <dossier de tâche> --out <dossier>/sortie \
-    [--bcf-exe <deskgate-bcf.exe>] [--group-radius R]
+    [--bcf-exe <deskgate-bcf.exe>] [--group-radius R] [--input <fichier>]
 ```
+
+Depuis 12.1, `input.json` vit dans le dossier de contrôle privé du runner : passer `--input <fichier>` à `replay_post.py` et `render_bench.py` pour une tâche du runner ; les séries de `run_in_job.py` gardent `work/input.json`.
 
 La campagne lance 3 passes puis une passe `--group-radius 0` (un sujet par conflit).
 
@@ -219,6 +223,7 @@ uv run python scripts/bench/run_in_job.py script --python <python du plugin bim>
 uv run python scripts/bench/run_in_job.py script --python <python du plugin bim> --out <banc>/references \
     --memory-mb 8192 --timeout-s 3600 -- plugins/bim/bench/render_bench.py --serie <serie-d> \
     --out <banc>/references/sortie --references 10 --echantillons 2000
+# pour une tâche du runner, ajouter --input <fichier> (voir la note de replay_post ci-dessus)
 uv run python scripts/bench/banc_rendu.py --banc <banc> --dest docs/mesures/phase-9-banc-rendu \
     --interdits <banc>/../interdits.txt --titre "Banc de rendu de la phase 9 (magasins de la série D)"
 # série E : défaut de render_workers

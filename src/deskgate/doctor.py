@@ -18,8 +18,9 @@ from typing import Literal
 
 from deskgate import scheduler
 from deskgate.core.config import ConfigError, RunnerConfig, load_config
+from deskgate.core.paths import PathDenied, is_under, normalize_host_path
 from deskgate.installer import SHARE_DIRS, ZERO_HASH
-from deskgate.locations import config_path
+from deskgate.locations import config_path, control_dir
 from deskgate.scheduler import (
     SERVE_ARGUMENTS,
     TASK_NAME,
@@ -124,6 +125,25 @@ def check_execution(cfg: RunnerConfig, total_mb: int | None) -> Check:
             "réglez-le sous la mémoire réellement libre en usage normal",
         )
     return Check("Exécution", "ok", f"{n} tâches en parallèle au plus, budget {budget} Mio")
+
+
+def check_control_dir(cfg: RunnerConfig, home: Path) -> Check:
+    """Le dossier de contrôle (input.json des tâches) ne doit pas être dans le partage (SEC-013)."""
+    ctrl = control_dir(home)
+    try:
+        norm = normalize_host_path(str(ctrl))
+    except PathDenied:
+        return Check(
+            "Dossier de contrôle", "avertissement", "chemin du dossier de contrôle illisible"
+        )
+    if any(is_under(norm, root) for root in cfg.paths.allowed_roots):
+        return Check(
+            "Dossier de contrôle",
+            "avertissement",
+            f"{ctrl} est sous une racine autorisée, donc dans le partage vu par n8n : "
+            "placez DESKGATE_HOME hors du partage (SEC-013)",
+        )
+    return Check("Dossier de contrôle", "ok", f"{ctrl} hors du partage")
 
 
 def check_port(cfg: RunnerConfig, *, timeout: float = 2.0) -> Check:
@@ -250,6 +270,7 @@ def run_all(
     if cfg is None:
         return checks
     checks += check_dirs(cfg, home)
+    checks.append(check_control_dir(cfg, home))
     checks.append(check_token(cfg))
     checks.append(check_execution(cfg, physical_memory_mb()))
     if with_task:
