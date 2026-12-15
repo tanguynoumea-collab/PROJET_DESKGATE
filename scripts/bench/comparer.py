@@ -44,6 +44,18 @@ plafonds 8 192 Mio et 3 600 s dans la série, puis pour chaque paire : mesurée,
 Job < 8 192 Mio, durée < 3 600 s. Un échec, un délai ou un dépassement donne « non tenu » avant
 toute paire non mesurée ou non rejouable (« indéterminé »).
 
+Avec `--final` (phase 11, MES-03), une section « Bilan final » par série de `--apres` : durées,
+pics et sujets par paire avant/après, sommes par étape, plafonds différents signalés, phrase
+produite par le générateur. `--sorties` (JSON de `sorties.py`) est alors recopié (égalité des
+sorties, phrases de contrat). La ligne de parallélisme dit « non mesuré … ; preuve valable pour
+max_parallel_jobs = 1 », complétée par la recommandation de la phase 10 si `--parallele`
+(JSON de `parallele.py rapport`) est fourni. Appel de la phase 11 (gabarit) :
+
+    uv run python scripts/bench/comparer.py --avant docs/mesures/reference-v0.1.0.json \
+        --apres serie-a=<serie-a.json> --dest docs/mesures/phase-11-comparatif \
+        --echelle serie-a --preuve serie-a --final --sorties <sorties.json> \
+        --parallele <parallele.json>
+
 Codes de retour : 0 réussi, 2 entrée illisible ou sans liste `pairs`, 3 écriture refusée.
 """
 
@@ -865,6 +877,139 @@ def _verdict_preuve(
     )
 
 
+def _gain_pct(avant: float | None, apres: float | None) -> float | None:
+    if avant is None or apres is None or avant <= 0:
+        return None
+    return (avant - apres) / avant * 100.0
+
+
+def _plafonds(rep: dict[str, Any]) -> dict[str, float | None]:
+    limites = (rep.get("environment") or {}).get("limits") or {}
+    return {"memory_mb": num(limites.get("memory_mb")), "timeout_s": num(limites.get("timeout_s"))}
+
+
+def _bornes(pairs: list[dict[str, Any]]) -> list[float | None]:
+    sujets = [v for p in pairs if (v := num(p.get("bcf_topics"))) is not None]
+    return [min(sujets), max(sujets)] if sujets else [None, None]
+
+
+def bilan_final(avant: dict[str, Any], rep: dict[str, Any], serie: str) -> dict[str, Any]:
+    """Bilan final MES-03 (phase 11) : durées, pics et sujets par paire, sommes par étape."""
+    ref, cur = by_label(avant), by_label(rep)
+    mes_a = [p for p in ref.values() if measured(p)]
+    mes_b = [p for p in cur.values() if measured(p)]
+    communes = [lab for lab in ref if measured(ref[lab]) and measured(cur.get(lab))]
+    paires: list[dict[str, Any]] = []
+    for lab in communes:
+        a, b = ref[lab], cur[lab]
+        da, db = num(a.get("total_s")), num(b.get("total_s"))
+        paires.append(
+            {
+                "label": lab,
+                "duree_avant_s": da,
+                "duree_apres_s": db,
+                "gain_pct": _gain_pct(da, db),
+                "pic_avant_mb": num(a.get("peak_job_mb")),
+                "pic_apres_mb": num(b.get("peak_job_mb")),
+                "sujets_avant": a.get("bcf_topics"),
+                "sujets_apres": b.get("bcf_topics"),
+            }
+        )
+    somme_a = _somme_liste([p["duree_avant_s"] for p in paires]) if paires else None
+    somme_b = _somme_liste([p["duree_apres_s"] for p in paires]) if paires else None
+    pics_a = [v for p in mes_a if (v := num(p.get("peak_job_mb"))) is not None]
+    pics_b = [v for p in mes_b if (v := num(p.get("peak_job_mb"))) is not None]
+    au_a = sum(1 for v in pics_a if v >= PREUVE_MEMOIRE_MB)
+    au_b = sum(1 for v in pics_b if v >= PREUVE_MEMOIRE_MB)
+    noms: list[str] = []
+    for lab in communes:
+        for pair in (ref[lab], cur[lab]):
+            for nom in stage_map(pair):
+                if nom not in noms:
+                    noms.append(nom)
+    etapes: list[dict[str, Any]] = []
+    for nom in noms:
+        dans_a = any(nom in stage_map(ref[lab]) for lab in communes)
+        dans_b = any(nom in stage_map(cur[lab]) for lab in communes)
+        statut = (
+            "supprimée" if dans_a and not dans_b else "ajoutée" if dans_b and not dans_a else ""
+        )
+        etapes.append(
+            {
+                "nom": nom,
+                "statut": statut,
+                "somme_avant_s": _somme_nom(ref, communes, nom),
+                "somme_apres_s": _somme_nom(cur, communes, nom),
+            }
+        )
+    pa, pb = _plafonds(avant), _plafonds(rep)
+    pic_a = max(pics_a) if pics_a else None
+    pic_b = max(pics_b) if pics_b else None
+    gain = _gain_pct(somme_a, somme_b)
+    phrase = (
+        f"Bilan final ({serie}) : durée du jeu {f(somme_a, 1)} s → {f(somme_b, 1)} s "
+        f"({f(gain, 1)} %), pic maximal {f(pic_a, 0)} → {f(pic_b, 0)} Mio, "
+        f"paires au-delà de 8 192 Mio : {au_a} avant, {au_b} après."
+    )
+    return {
+        "serie": serie,
+        "phrase": phrase,
+        "plafonds": {"avant": pa, "apres": pb, "differents": pa != pb},
+        "sujets": {"avant": _bornes(mes_a), "apres": _bornes(mes_b)},
+        "paires": paires,
+        "somme_avant_s": somme_a,
+        "somme_apres_s": somme_b,
+        "gain_pct": gain,
+        "pic_max_avant_mb": pic_a,
+        "pic_max_apres_mb": pic_b,
+        "au_dela_avant": au_a,
+        "au_dela_apres": au_b,
+        "etapes": etapes,
+    }
+
+
+def _somme_nom(pairs: dict[str, dict[str, Any]], labels: list[str], nom: str) -> float | None:
+    valeurs = [
+        s
+        for lab in labels
+        if nom in (m := stage_map(pairs[lab])) and (s := num(m[nom].get("seconds"))) is not None
+    ]
+    return float(sum(valeurs)) if valeurs else None
+
+
+def parallelisme(parallele: dict[str, Any] | None) -> dict[str, Any]:
+    """Ligne de parallélisme du bilan : non mesuré ici, recommandation de la phase 10 si fournie."""
+    base = "Parallélisme : non mesuré dans cette mesure ; preuve valable pour max_parallel_jobs = 1"
+    verdict = (parallele or {}).get("verdict")
+    recommande = (parallele or {}).get("recommande")
+    if parallele is None:
+        ligne = f"{base}."
+    elif verdict == "fixé":
+        ligne = f"{base}; nombre recommandé par la mesure de la phase 10 : {recommande}."
+    else:
+        ligne = f"{base}; recommandation de la phase 10 : indéterminée."
+    return {
+        "mesure": False,
+        "verdict_phase_10": verdict,
+        "recommande_phase_10": recommande,
+        "ligne": ligne,
+    }
+
+
+def _sorties_citees(sorties: dict[str, Any]) -> dict[str, Any]:
+    comps = [
+        {k: c.get(k) for k in ("temoin", "essai", "identique", "paires_comparees")}
+        for c in sorties.get("comparaisons") or []
+        if isinstance(c, dict)
+    ]
+    contrats = [
+        {k: c.get(k) for k in ("etiquette", "verdict", "phrase")}
+        for c in sorties.get("contrats") or []
+        if isinstance(c, dict)
+    ]
+    return {"comparaisons": comps, "contrats": contrats}
+
+
 # --------------------------------------------------------------------------------------- rendu
 
 
@@ -1136,6 +1281,73 @@ def render_md(
             "Seuils : plafonds 8 192 Mio et 3 600 s exigés ; chaque paire mesurée, sans erreur, "
             "pic < 8 192 Mio, durée < 3 600 s ; aucune paire non mesurée ni non rejouable.",
         ]
+    fin = d.get("final")
+    if fin:
+        md += ["", "## Bilan final", ""]
+        for b in fin:
+            pl_a, pl_b = b["plafonds"]["avant"], b["plafonds"]["apres"]
+            ligne = (
+                f"Plafonds : référence {f(pl_a['memory_mb'], 0)} Mio / "
+                f"{f(pl_a['timeout_s'], 0)} s ; "
+                f"{b['serie']} {f(pl_b['memory_mb'], 0)} Mio / {f(pl_b['timeout_s'], 0)} s"
+            )
+            if b["plafonds"]["differents"]:
+                ligne += (
+                    " (plafonds différents : les durées et pics ne se comparent qu'à titre "
+                    "indicatif)."
+                )
+            else:
+                ligne += "."
+            sa, sb = b["sujets"]["avant"], b["sujets"]["apres"]
+            md += [f"### {b['serie']}", "", ligne, ""]
+            md += [
+                f"Sujets BCF par paire : référence {f(sa[0], 0)} à {f(sa[1], 0)} ; "
+                f"{b['serie']} {f(sb[0], 0)} à {f(sb[1], 0)}.",
+                "",
+            ]
+            rows = [
+                [
+                    p["label"],
+                    f(p["duree_avant_s"], 1),
+                    f(p["duree_apres_s"], 1),
+                    f(p["gain_pct"], 1),
+                    f(p["pic_avant_mb"], 0),
+                    f(p["pic_apres_mb"], 0),
+                    p["sujets_avant"],
+                    p["sujets_apres"],
+                ]
+                for p in b["paires"]
+            ]
+            head = [
+                "paire",
+                "durée avant (s)",
+                "durée après (s)",
+                "gain (%)",
+                "pic avant (Mio)",
+                "pic après (Mio)",
+                "sujets avant",
+                "sujets après",
+            ]
+            md += [table(head, rows), ""]
+            rows = [
+                [e["nom"], f(e["somme_avant_s"], 2), f(e["somme_apres_s"], 2), e["statut"]]
+                for e in b["etapes"]
+            ]
+            md += [table(["étape", "somme avant (s)", "somme après (s)", "statut"], rows), ""]
+            md += [b["phrase"], ""]
+        so = d.get("sorties")
+        if so:
+            md += ["### Sorties et contrat du pipeline", ""]
+            for c in so["comparaisons"]:
+                oui = "oui" if c["identique"] else "non"
+                md.append(
+                    f"{c['temoin']} -> {c['essai']} : Sorties identiques : {oui} "
+                    f"({c['paires_comparees'] if c['paires_comparees'] is not None else '-'} "
+                    "paire(s) comparée(s))"
+                )
+            md += [str(c["phrase"]) for c in so["contrats"] if c.get("phrase")]
+            md.append("")
+        md.append(d["parallelisme"]["ligne"])
     md.append("")
     return "\n".join(md)
 
@@ -1188,6 +1400,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--banc")
     ap.add_argument("--echelle", metavar="SERIE")
     ap.add_argument("--preuve", action="append", default=[], metavar="SERIE")
+    ap.add_argument("--final", action="store_true")
+    ap.add_argument("--parallele", metavar="JSON")
     args = ap.parse_args(argv)
     avant = load_report(args.avant)
     if avant is None:
@@ -1215,8 +1429,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         front = frontiere(by_label(series[t_lab]), by_label(series[e_lab]), sorties, (t_lab, e_lab))
-    elif args.sorties and not args.cache:
-        print("--sorties n'a de sens qu'avec --frontiere ou --cache", file=sys.stderr)
+    elif args.sorties and not args.cache and not args.final:
+        print("--sorties n'a de sens qu'avec --frontiere ou --cache, ou --final", file=sys.stderr)
         return 2
     cach: dict[str, Any] | None = None
     if args.cache:
@@ -1264,8 +1478,32 @@ def main(argv: list[str] | None = None) -> int:
             print("--preuve SERIE exige une étiquette de --apres", file=sys.stderr)
             return 2
         preuves.append(preuve(series[nom], nom))
+    finals: list[dict[str, Any]] = []
+    sorties_finales: dict[str, Any] | None = None
+    para: dict[str, Any] | None = None
+    if args.parallele and not args.final:
+        print("--parallele n'a de sens qu'avec --final", file=sys.stderr)
+        return 2
+    if args.final:
+        if args.sorties:
+            lues = _load_json(args.sorties)
+            if lues is None:
+                print("--sorties illisible", file=sys.stderr)
+                return 2
+            sorties_finales = _sorties_citees(lues)
+        lu_para = _load_json(args.parallele) if args.parallele else None
+        if args.parallele and lu_para is None:
+            print("--parallele illisible", file=sys.stderr)
+            return 2
+        para = parallelisme(lu_para)
+        finals = [bilan_final(avant, rep, nom) for nom, rep in series.items()]
     terms = anonymat.load_terms(args.interdits) if args.interdits else set()
     cmp = compare(avant, series)
+    if args.final:
+        cmp["decisions"]["final"] = finals
+        cmp["decisions"]["parallelisme"] = para
+        if sorties_finales is not None:
+            cmp["decisions"]["sorties"] = sorties_finales
     if ech is not None:
         cmp["decisions"]["echelle"] = ech
     if preuves:

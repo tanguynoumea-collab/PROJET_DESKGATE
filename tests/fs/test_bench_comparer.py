@@ -956,3 +956,194 @@ def test_preuve_plusieurs_series(tmp_path: Path) -> None:
     assert "Preuve PERF-06 (a) : tenu (" in md
     assert "Preuve PERF-06 (b) : non tenu (" in md
     assert [e["serie"] for e in _decisions(dest)["preuve"]] == ["a", "b"]
+
+
+# ------------------------------------------------------------------ bilan final MES-03 (11-01)
+
+PARALLELISME = (
+    "Parallélisme : non mesuré dans cette mesure ; preuve valable pour max_parallel_jobs = 1"
+)
+
+
+def _rapport_paires(
+    pics: list[int], total: float, limits: tuple[int, int] = (8192, 3600)
+) -> dict[str, Any]:
+    pairs = [
+        _pair(
+            f"paire-{i:02d}",
+            10,
+            [_stage("detect", 10.0, 4000), _stage("images", 20.0, 4000)],
+            peak_job_mb=pic,
+            total_s=total,
+            bcf_topics=100 * i,
+        )
+        for i, pic in enumerate(pics, start=1)
+    ]
+    rep = _report(pairs)
+    rep["environment"]["limits"] = {"memory_mb": limits[0], "timeout_s": limits[1]}
+    return rep
+
+
+def _run_final(
+    tmp_path: Path, avant: Any, apres: Any, *extra: str
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", avant)),
+        "--apres",
+        f"serie-x={_write(tmp_path / 'apres.json', apres)}",
+        "--dest",
+        str(dest),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), dest
+
+
+def _sorties_json(tmp_path: Path) -> Path:
+    return _write(
+        tmp_path / "s.json",
+        {
+            "comparaisons": [
+                {"temoin": "t", "essai": "e", "identique": True, "paires_comparees": 4}
+            ],
+            "contrats": [{"etiquette": "e", "verdict": "ok", "phrase": "Contrat tenu sur e."}],
+        },
+    )
+
+
+def test_final_gains_par_paire(tmp_path: Path) -> None:
+    r, dest = _run_final(
+        tmp_path, _rapport_paires([8300], 1000.0), _rapport_paires([6000], 200.0), "--final"
+    )
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "Bilan final (serie-x) : durée du jeu" in md
+    assert "| paire-01 | 1000 | 200 | 80 | 8300 | 6000 | 100 | 100 |" in md
+    assert _decisions(dest)["final"][0]["gain_pct"] == 80
+
+
+def test_final_paires_au_dela_du_plafond(tmp_path: Path) -> None:
+    r, dest = _run_final(
+        tmp_path,
+        _rapport_paires([8300, 8400, 8500], 100.0),
+        _rapport_paires([6000, 6000, 6000], 90.0),
+        "--final",
+    )
+    assert r.returncode == 0, r.stderr
+    assert "3 avant, 0 après" in _md(dest)
+
+
+def test_final_plafonds_differents(tmp_path: Path) -> None:
+    r, dest = _run_final(
+        tmp_path,
+        _rapport_paires([8300], 100.0, (24576, 10800)),
+        _rapport_paires([6000], 90.0),
+        "--final",
+    )
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "plafonds différents" in md
+    assert _decisions(dest)["final"][0]["plafonds"]["differents"] is True
+
+
+def test_final_etapes_supprimees_et_ajoutees(tmp_path: Path) -> None:
+    r, dest = _run_final(tmp_path, _avant(), _apres(), "--final")
+    assert r.returncode == 0, r.stderr
+    etapes = {e["nom"]: e["statut"] for e in _decisions(dest)["final"][0]["etapes"]}
+    assert etapes["context"] == "supprimée"
+    assert etapes["release_detection"] == "ajoutée"
+    assert "| context | 10 | - | supprimée |" in _md(dest)
+
+
+def test_final_sorties_citees(tmp_path: Path) -> None:
+    r, dest = _run_final(
+        tmp_path, _avant(), _apres(), "--final", "--sorties", str(_sorties_json(tmp_path))
+    )
+    assert r.returncode == 0, r.stderr
+    md = _md(dest)
+    assert "Contrat tenu sur e." in md
+    assert "Sorties identiques : oui (4 paire(s) comparée(s))" in md
+    r, dest = _run_final(tmp_path, _avant(), _apres(), "--sorties", str(_sorties_json(tmp_path)))
+    assert r.returncode == 2
+
+
+def test_final_sorties_accepte(tmp_path: Path) -> None:
+    r, _ = _run_final(
+        tmp_path, _avant(), _apres(), "--final", "--sorties", str(_sorties_json(tmp_path))
+    )
+    assert r.returncode == 0, r.stderr
+    r, _ = _run_final(tmp_path, _avant(), _apres(), "--sorties", str(_sorties_json(tmp_path)))
+    assert r.returncode == 2
+    assert "--sorties n'a de sens qu'avec --frontiere ou --cache" in r.stderr
+
+
+def test_final_parallelisme_non_mesure(tmp_path: Path) -> None:
+    r, dest = _run_final(tmp_path, _avant(), _apres(), "--final")
+    assert r.returncode == 0, r.stderr
+    assert f"{PARALLELISME}." in _md(dest)
+
+
+def test_final_parallelisme_phase_10(tmp_path: Path) -> None:
+    p = _write(tmp_path / "p.json", {"verdict": "fixé", "recommande": 1})
+    r, dest = _run_final(tmp_path, _avant(), _apres(), "--final", "--parallele", str(p))
+    assert r.returncode == 0, r.stderr
+    assert f"{PARALLELISME}; nombre recommandé par la mesure de la phase 10 : 1." in _md(dest)
+    p = _write(tmp_path / "p2.json", {"verdict": "indéterminé", "recommande": None})
+    r, dest = _run_final(tmp_path, _avant(), _apres(), "--final", "--parallele", str(p))
+    assert r.returncode == 0, r.stderr
+    assert "; recommandation de la phase 10 : indéterminée." in _md(dest)
+    r, _ = _run_final(
+        tmp_path, _avant(), _apres(), "--final", "--parallele", str(tmp_path / "absent.json")
+    )
+    assert r.returncode == 2
+    r, _ = _run_final(tmp_path, _avant(), _apres(), "--parallele", str(p))
+    assert r.returncode == 2
+
+
+def test_final_anonymat(tmp_path: Path) -> None:
+    interdits = tmp_path / "interdits.txt"
+    interdits.write_text("zorglub\n", encoding="utf-8")
+    dest = tmp_path / "cmp"
+    cmd = [
+        sys.executable,
+        str(COMPARER),
+        "--avant",
+        str(_write(tmp_path / "avant.json", _avant())),
+        "--apres",
+        f"zorglub={_write(tmp_path / 'apres.json', _apres())}",
+        "--dest",
+        str(dest),
+        "--final",
+        "--interdits",
+        str(interdits),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert r.returncode == 3
+    assert not Path(f"{dest}.md").exists()
+    assert not Path(f"{dest}.json").exists()
+
+
+@pytest.mark.skipif(not REFERENCE.is_file(), reason="reference-v0.1.0.json absent")
+def test_final_sur_la_reference(tmp_path: Path) -> None:
+    dest = tmp_path / "cmp"
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(COMPARER),
+            "--avant",
+            str(REFERENCE),
+            "--apres",
+            f"serie-x={REFERENCE}",
+            "--dest",
+            str(dest),
+            "--final",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr
+    assert _decisions(dest)["final"][0]["gain_pct"] == 0
