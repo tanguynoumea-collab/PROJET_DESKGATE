@@ -22,7 +22,7 @@
   },
   "route": "full",
   "phase": "IMPLEMENTATION",
-  "phase_status": "attente_humaine",
+  "phase_status": "en_cours",
   "cycle": {
     "numero": 2,
     "demarre_le": "2026-12-14",
@@ -152,12 +152,12 @@
       "type": "action_humaine",
       "titre": "Obtenir du testeur les maquettes SAN, SPK et ELE du projet 001-BAJ pour la mesure finale (SAN x SAN)",
       "gravite": "majeur",
-      "statut": "ouvert",
+      "statut": "renonce",
       "proprietaire": "humain",
       "ouvert_le": "2026-12-14",
       "source": "cadrage cycle 2",
       "ref": ".arthemis/reports/cadrage-2.md",
-      "condition_levee": "fichiers deposes dans C:\\BIM\\depot avant la phase 10"
+      "condition_levee": "renonce le 2026-12-15 : preuve sur le jeu de l'auteur (cas B), lots absents en 11-D2"
     }
   ],
   "livraisons": [
@@ -197,23 +197,8 @@
       "cycle": 2
     }
   ],
-  "horizon": {
-    "phase": "11",
-    "wave_bloquante": 3,
-    "plan": "11-07",
-    "kind": "human-action",
-    "raison": "B3 : maquettes et input.json des 18 paires du run terrain, détenus par le testeur"
-  },
-  "pending_bloquant": {
-    "plan": "11-07",
-    "task": 1,
-    "kind": "human-action",
-    "resume_signal": "déposé ou indisponible",
-    "completed_tasks": [],
-    "current_task": "Tâche 1 : dépôt des fichiers du testeur (checkpoint B3)",
-    "checkpoint_details": "Maquettes IFC des 18 paires dans terrain/maquettes, 18 input.json dans terrain/taches (recherche-11)",
-    "reponse": null
-  },
+  "horizon": null,
+  "pending_bloquant": null,
   "extension": {
     "web_saas": {
       "contexte_saas": {
@@ -256,6 +241,6 @@
   },
   "maj": {
     "le": "2026-12-15",
-    "commit": "93a552a"
+    "commit": "2d4903a"
   }
 }

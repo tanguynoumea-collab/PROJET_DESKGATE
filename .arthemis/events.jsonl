@@ -100,3 +100,4 @@
 {"ts":"2026-12-14T11:20","type":"checkpoint","ref":"cadrage","commit":"4825ad6","note":"cadrage cycle 2 valide par Tanguy ; jeu de reference CVC locale + SAN SPK ELE du testeur ; passage COUNCIL_APPROCHE"}
 {"ts":"2026-12-14T12:30","type":"rapport","ref":".arthemis/reports/llm-council-2.md","commit":"8476167","note":"llm-council cycle 2 : architecture retenue, 5 ajustements du decoupage et 2 contestations remontes a l'auteur"}
 {"ts":"2026-12-14T13:00","type":"transition","ref":"COUNCIL_APPROCHE -> IMPLEMENTATION","commit":"6fdd22b","note":"roadmap revisee apres conseil (6fdd22b) ; UX_DESIGN sautee, cycle sans impact UI"}
+{"ts":"2026-12-15T10:25:00+01:00","type":"renonciation","ref":"maquettes-san-spk-ele","commit":"2d4903a","note":"Fichiers du testeur indisponibles ; preuve PERF-06 sur le jeu de l auteur (cas B)"}
