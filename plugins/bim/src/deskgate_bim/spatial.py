@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -102,11 +103,16 @@ def topic_titles(
     groups: list[dict[str, Any]],
     template: str,
     mappings: Mapping[str, Mapping[str, str] | None],
+    *,
+    on_spatial: Callable[[float], None] | None = None,
 ) -> tuple[dict[str, str], list[str], list[str]]:
     """(titre par id de groupe, entrées absentes des tables, champs introuvables)."""
     fa = files[ifc_a]
     fb = files[ifc_b or ifc_a]
+    spatial_s = 0.0
+    t0 = time.perf_counter()
     levels = storey_levels(fa) or storey_levels(fb)
+    spatial_s += time.perf_counter() - t0
     used = set(template_fields(template))
     tables = {TABLE_OF[f] for f in used}
     missing: list[str] = []
@@ -162,7 +168,9 @@ def topic_titles(
             storey_shown, absent = resolve(mappings.get("storey"), [storey], storey)
             note("storey", storey, absent)
         element = cache.get(("a", a_guid), (None, None))[1]
+        t0 = time.perf_counter()
         name = building_name(element) if element is not None else None
+        spatial_s += time.perf_counter() - t0
         if name is None:
             building_shown = "?"
             if "building" in used:
@@ -181,6 +189,8 @@ def topic_titles(
                 "type_b": lib_b,
             },
         )
+    if on_spatial is not None:
+        on_spatial(spatial_s)
     return titles, missing, incomplete
 
 

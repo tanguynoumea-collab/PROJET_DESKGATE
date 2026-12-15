@@ -843,6 +843,7 @@ def prepare_post(
     """Titres des sujets puis document BCF (tout ce qui a besoin des IFC avant les images)."""
     progress(92, "titres", force=True)
     with rec.stage("titles"):
+        rec.add("titles_spatial_s", 0.0)
         titles: dict[str, str] = {}
         try:
             titles, missing, incomplete = topic_titles(
@@ -852,6 +853,7 @@ def prepare_post(
                 groups,
                 p.title_template or DEFAULT_TEMPLATE,
                 p.mappings.model_dump(),
+                on_spatial=lambda s: rec.add("titles_spatial_s", s),
             )
             if missing:
                 warn("mapping_missing", missing_message(missing))
@@ -863,7 +865,9 @@ def prepare_post(
             titles = {}
             warn("naming_unavailable", f"Nommage des sujets indisponible : {exc}")
         names = [Path(f).stem for f in dict.fromkeys(f for f in (p.ifc_a, p.ifc_b) if f)]
+        t_refs = time.perf_counter()
         refs = project_refs(opened, [p.ifc_a, *([p.ifc_b] if p.ifc_b else [])])
+        rec.add("titles_spatial_s", time.perf_counter() - t_refs)
     with rec.stage("bcf_doc"):
         doc = build_doc(
             groups,

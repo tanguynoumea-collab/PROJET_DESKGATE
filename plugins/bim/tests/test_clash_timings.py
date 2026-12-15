@@ -236,6 +236,9 @@ def test_compteurs(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
         assert c[k] >= 0
     assert t["derived"]["image_ms"] > 0
     assert t["derived"]["bcf_ms_per_topic"] > 0
+    spatial = c["titles_spatial_s"]
+    titles = next(x for x in t["stages"] if x["name"] == "titles")
+    assert isinstance(spatial, float) and 0 <= spatial <= titles["seconds"] + 0.01
     assert c["conflict_elements"] == c["meshes"]
     assert c["mesh_duplicates"] == 0
     assert c["triangulate_iterators"] >= 1
@@ -303,3 +306,25 @@ def test_compteurs_rendu(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
     assert c["images_workers"] == 1
     for k in ("images", "bcf_topics", "meshes", "images_project_s", "conflict_elements"):
         assert k in c
+
+
+def test_compteur_spatial_enfant(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run(
+        {**BASE, "ifc_a": "/data/depot/mur_gaine.ifc"},
+        settings={**settings, "detection_process": "child"},
+    )
+    assert row.status == "succeeded", row.error_message
+    valeur = res["summary"]["timings"]["counters"]["titles_spatial_s"]
+    assert isinstance(valeur, float) and valeur >= 0
+
+
+def test_compteur_spatial_sans_bcf(clash_env: ClashEnv, settings: dict[str, Any]) -> None:
+    clash_env.place("mur_gaine.ifc")
+    row, res = clash_env.run(
+        {**BASE, "bcf": False, "ifc_a": "/data/depot/mur_gaine.ifc"}, settings=settings
+    )
+    assert row.status == "succeeded", row.error_message
+    t = res["summary"]["timings"]
+    assert "titles" not in names(t)
+    assert "titles_spatial_s" not in t["counters"]
