@@ -12,7 +12,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 - [x] **MES-01**: Le résumé d'un job `ifc.clash` donne la durée de chaque étape (ouverture, triangulation A et B, détection, préparation, triangulation des objets en conflit, images, titres, écriture du BCF)
 - [x] **MES-02**: Le résumé d'un job `ifc.clash` donne le pic mémoire de chaque étape
-- [ ] **MES-03**: Une mesure de référence (avant optimisation) et une mesure finale sur un jeu lourd réel (CVC d'exécution de l'ordre de 25 000 éléments) sont consignées dans un rapport comparatif par étape
+- [x] **MES-03**: Une mesure de référence (avant optimisation) et une mesure finale sur un jeu lourd réel (CVC d'exécution de l'ordre de 25 000 éléments) sont consignées dans un rapport comparatif par étape
 
 ### BCF allégé
 
@@ -26,7 +26,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 - [x] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
 - [x] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
 - [x] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
-- [ ] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
+- [x] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
 - [ ] **PERF-06**: Sur le jeu de référence, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s
 
 ### Garde-fous
@@ -42,7 +42,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 ### Compatibilité
 
-- [ ] **COMP-01**: `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, aucun n'est retiré ni renommé sans être documenté
+- [x] **COMP-01**: `clashes.json`, le résumé et le rappel restent lisibles par n8n et par le pipeline de coordination existant : seuls des champs sont ajoutés, aucun n'est retiré ni renommé sans être documenté
 
 ### Socle
 
@@ -84,7 +84,7 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 |-------------|-------|--------|
 | MES-01 | Phase 6 | Complete |
 | MES-02 | Phase 6 | Complete |
-| MES-03 | Phase 11 | Pending |
+| MES-03 | Phase 11 | Complete |
 | BCF-01 | Phase 7 | Complete |
 | BCF-02 | Phase 7 | Complete |
 | BCF-03 | Phase 7 | Complete |
@@ -92,14 +92,14 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 | PERF-02 | Phase 7 | Complete |
 | PERF-03 | Phase 9 | Complete |
 | PERF-04 | Phase 9 | Complete |
-| PERF-05 | Phase 11 | Pending |
+| PERF-05 | Phase 11 | Complete |
 | PERF-06 | Phase 11 | Pending |
 | GARD-01 | Phase 7 | Complete |
 | GARD-02 | Phase 7 | Complete |
 | GARD-03 | Phase 7 | Complete |
 | EXE-01 | Phase 10 | Complete |
 | EXE-02 | Phase 10 | Complete |
-| COMP-01 | Phase 11 | Pending |
+| COMP-01 | Phase 11 | Complete |
 | SOC-01 | Phase 12 | Pending |
 | SOC-02 | Phase 12 | Pending |
 | SOC-03 | Phase 12 | Pending |
