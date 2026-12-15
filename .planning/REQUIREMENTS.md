@@ -24,8 +24,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 
 - [x] **PERF-01**: Après la détection, la géométrie n'est triangulée qu'une fois, pour les seuls objets en conflit, dédoublonnés
 - [x] **PERF-02**: L'arbre de détection et les fichiers IFC sont libérés dès que le post-traitement n'en a plus besoin
-- [ ] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
-- [ ] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
+- [x] **PERF-03**: Le rendu écarte, avant de dessiner, les objets et les triangles hors du cadre et ceux qui ne couvrent aucun pixel ; un réseau fin vu de loin reste visible (aucun triangle visible n'est perdu)
+- [x] **PERF-04**: Les images sont rendues par lots vectorisés et réparties sur plusieurs cœurs (nombre réglable) ; une même entrée donne les mêmes images
 - [ ] **PERF-05**: Titres, références spatiales et écriture du BCF tiennent plusieurs milliers de sujets sans devenir l'étape la plus longue du post-traitement (mesuré)
 - [ ] **PERF-06**: Sur le jeu de référence, aucune paire n'échoue sous `memory_mb = 8192` et aucune n'atteint le délai de 3 600 s
 
@@ -90,8 +90,8 @@ Source : premier run réel (projet 001-BAJ, 2026-12-09) et décisions de l'auteu
 | BCF-03 | Phase 7 | Complete |
 | PERF-01 | Phase 8 | Complete |
 | PERF-02 | Phase 7 | Complete |
-| PERF-03 | Phase 9 | Pending |
-| PERF-04 | Phase 9 | Pending |
+| PERF-03 | Phase 9 | Complete |
+| PERF-04 | Phase 9 | Complete |
 | PERF-05 | Phase 11 | Pending |
 | PERF-06 | Phase 11 | Pending |
 | GARD-01 | Phase 7 | Complete |
