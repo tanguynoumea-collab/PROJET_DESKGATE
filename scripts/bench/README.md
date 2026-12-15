@@ -44,6 +44,8 @@ le sont.
 ```
 uv run python scripts/bench/campagne.py inventaire --travail <dossier des tâches> --depot <dépôt IFC> \
     --out <campagne> [--min-mo 400] [--bcf-exe <deskgate-bcf.exe>]
+# ou, avec des fichiers de tâche d'un autre PC : --source <fichiers de tâche> [--toutes-paires]
+# (--travail ou --source, jamais les deux ; --depot est répétable, l'ordre donne la priorité)
 uv run python scripts/bench/campagne.py mesurer --out <campagne> --python <python du plugin bim> \
     [--memory-mb 24576] [--timeout-s 10800] [--passes 1] [--budget-h 6]
 uv run python scripts/bench/campagne.py banc --out <campagne> --python <python du plugin bim> \
@@ -62,6 +64,27 @@ uv run python scripts/bench/rapport.py --check docs/mesures/<nom>.md --interdits
 - `rapport.py` refuse d'écrire (code 3) si un terme de `interdits.txt` (mot entier, sans la casse), un
   chemin ou un nom de fichier IFC apparaît. La règle est dans `anonymat.py`.
 - Garde permanente : `tests/fs/test_mesures_anonymes.py` parcourt `docs/mesures/`.
+
+### Inventaire depuis des fichiers de tâche d'un autre PC (--source)
+
+```
+uv run python scripts/bench/campagne.py inventaire --source <fichiers de tâche> --toutes-paires \
+    --depot <dépôt prioritaire> --depot <dépôt> --out <campagne> --bcf-exe <deskgate-bcf.exe>
+```
+
+- `--source` lit tous les `*.json` du dossier, à toute profondeur, et ne garde que les tâches `ifc.clash` ;
+  les fichiers illisibles ou d'une autre capacité sont ignorés.
+- Chaque maquette est rattachée **par son nom de fichier** (sans la casse) : le premier `--depot` qui
+  contient le nom l'emporte. Deux copies de tailles différentes dans ce dépôt = nom **ambigu**, jamais
+  deviné ; deux copies de même taille : la première dans l'ordre lexical.
+- Une paire dont une maquette est introuvable ou ambiguë n'est pas écrite : elle est comptée « non
+  rejouable » (et « ambiguë » le cas échéant). `--toutes-paires` supprime le filtre sur la maquette la
+  plus lourde.
+- `--bcf-exe` est obligatoire (l'exécutable d'origine n'existe pas ici). Les réglages d'origine
+  (`snapshot_size`, `threads`, …) sont conservés.
+- La sortie standard ne porte que des comptes (`paires`, `non_rejouables`, `ambigues`). `interdits.txt`
+  contient aussi les noms et les dossiers des chemins d'origine ; `jeu.json` garde ces chemins sous
+  `chemins_origine` et reste hors dépôt.
 
 ## Rejeu du post-traitement
 
