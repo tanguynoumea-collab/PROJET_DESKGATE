@@ -10,7 +10,7 @@ from typing import Any
 import deskgate_sdk.run as sdk_run
 from _support.jobs import make_config, run_until_terminal, submit
 from deskgate import store
-from deskgate.engine import Engine
+from deskgate.engine import Engine, Launcher, default_launcher
 
 
 class ClashEnv:
@@ -41,6 +41,7 @@ class ClashEnv:
         settings: dict[str, Any] | None = None,
         memory_mb: int | None = None,
         timeout_s: int = 120,
+        launcher: Launcher | None = None,
     ) -> tuple[store.JobRow, dict[str, Any]]:
         caps: dict[str, dict[str, object]] = {
             "ifc.clash": {
@@ -61,6 +62,7 @@ class ClashEnv:
             worker_script=Path(sdk_run.__file__).resolve(),
             poll=0.05,
             grace=1.0,
+            launcher=launcher or default_launcher,
             keep_control_dirs=True,
         )
         try:

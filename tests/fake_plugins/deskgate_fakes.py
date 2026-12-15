@@ -39,6 +39,15 @@ def spawn_orphan(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
     return {"summary": {}}
 
 
+def spawn_child(params: dict[str, Any], ctx: Any) -> dict[str, Any]:
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        child = pool.submit(os.getcwd).result(timeout=60)
+    return {"summary": {"worker_cwd": os.getcwd(), "child_cwd": child}}
+
+
 def bad_result(params: dict[str, Any], ctx: Any) -> Any:
     mode = params.get("mode", "not_dict")
     path = os.path.join(ctx.work_dir, "result.json")

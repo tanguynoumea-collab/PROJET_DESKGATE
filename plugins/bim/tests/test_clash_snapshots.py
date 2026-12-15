@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from _support.clash_env import ClashEnv
+from _support.planted import planting_launcher
 
 pytestmark = [pytest.mark.bim, pytest.mark.proc]
 
@@ -192,3 +193,22 @@ def test_processus_pool_casse(clash_env: ClashEnv, settings: dict[str, Any]) -> 
     assert c["requested"] == sum(c[k] for k in COUNTS[1:])
     _detail(s, "snapshots_unavailable")
     assert s["timings"]["counters"]["images_pool_broken"] == 2
+
+
+def test_paquet_plante_ignore_par_le_pool(
+    clash_env: ClashEnv, settings: dict[str, Any], tmp_path: Path
+) -> None:
+    marker = tmp_path / "temoin-pool.txt"
+    clash_env.place("cinq_gaines.ifc")
+    row, res = clash_env.run(
+        {**BASE},
+        settings={**settings, "render_engine": "zbuffer", "render_workers": 2},
+        launcher=planting_launcher(marker),
+    )
+    assert row.status == "succeeded", row.error_message
+    assert not marker.exists()
+    s = res["summary"]
+    counters = s["timings"]["counters"]
+    assert counters["images_workers"] == 2
+    assert counters.get("images_pool_broken", 0) == 0
+    assert s["snapshots"]["rendered"] == s["snapshots"]["requested"] > 0
