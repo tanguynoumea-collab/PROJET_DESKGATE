@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: executing
-stopped_at: "Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1"
-last_updated: "2026-12-15T12:49:56.420Z"
-last_activity: 2026-12-15 -- Phase 12.1 execution started
+stopped_at: Completed 12.1-01-PLAN.md
+last_updated: "2026-12-15T13:10:46.911Z"
+last_activity: 2026-12-15
 progress:
   total_phases: 18
   completed_phases: 6
   total_plans: 56
-  completed_plans: 50
+  completed_plans: 51
   percent: 0
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 ## Current Position
 
 Phase: 12.1 (Corrections d'audit du cycle 2) — EXECUTING
-Plan: 1 of 6
-Status: Executing Phase 12.1
-Last activity: 2026-12-15 -- Phase 12.1 execution started
+Plan: 2 of 6
+Status: Ready to execute
+Last activity: 2026-12-15
 
 Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 
@@ -167,6 +167,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 11 P05 | 25min | 2 tasks | 3 files |
 | Phase 11 P06 | 70min | 3 tasks | 9 files |
 | Phase 11 P07 | n/a | 4 tasks | 12 files |
+| Phase 12.1 P01 | 60min | 3 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -268,6 +269,7 @@ Recent decisions affecting current work:
 - [Phase 11]: parallélisme non rejoué (mémoire libre insuffisante, 10-D1) ; preuve valable pour max_parallel_jobs = 1
 - [Phase 11]: Fichiers du testeur indisponibles (15/12) : la preuve PERF-06 de 11-07 porte sur le jeu de l'auteur (maquettes réelles disponibles : CVC multi-lots, ARC, façade), paires du pipeline dont les paires internes à la CVC par lot — Décision de l'auteur : tester avec ses propres maquettes faute des fichiers du testeur
 - [Phase 12.1]: Historique git public non réécrit (15/12) : les noms réels déjà publiés sur main restent dans l'historique ; la phase 12.1 nettoie l'état courant et ajoute une garde d'anonymat. Exception tolérée : prénom de l'auteur dans la copie gérée .claude/skills/gsd-file-manuelle/SKILL.md (empreinte contrôlée par ARTHEMIS). Décision de l'auteur.
+- [Phase 12.1]: input.json hors du partage (control/<job_id>/) ; result/events/cancel/log restent dans le dossier de travail ; échéance par le contrat
 
 ### Roadmap Evolution
 
@@ -299,6 +301,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T11:10:12.225Z
-Stopped at: Phase 12.1 planifiée (5 plans, non vérifiés par le checker) ; prochaine étape : gsd-plan-checker puis execute-phase 12.1
-Resume file: .planning/phases/12.1-corrections-d-audit-du-cycle-2-fichiers-de-contr-le-hors-du-partage-images-jamais-fatales-anonymisation/12.1-01-PLAN.md
+Last session: 2026-12-15T13:10:46.902Z
+Stopped at: Completed 12.1-01-PLAN.md
+Resume file: None
