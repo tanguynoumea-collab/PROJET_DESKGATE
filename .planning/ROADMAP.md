@@ -199,7 +199,7 @@ Plans:
 **Goal:** Plus aucun fichier de contrôle lu par un processus Deskgate ne vit dans un dossier que n8n peut écrire (input.json et fichiers de dialogue du plugin dans un dossier privé du runner, PNG et document de sujets sous garde, travail en lecture seule dans le compose) ; aucune erreur d'image ne fait échouer une tâche ifc.clash ni ne lui fait dépasser son échéance ; la documentation ne promet ni parallélisme mesuré ni stabilité de summary.timings ; aucun nom, chemin ni identifiant réel dans les fichiers suivis (audit du 2026-12-15 : SEC-013, TEN-005, TEN-006, XC-001, FIAB-04, FIAB-05, XC-003, TEST-003, PER-011, PER-012, SEC-012).
 **Requirements**: TBD
 **Depends on:** Phase 12
-**Plans:** 7/8 plans complete
+**Plans:** 8/8 plans complete
 
 Plans:
 - [x] 12.1-01-PLAN.md — Cœur : input.json dans un dossier de contrôle privé, échéance dans le contrat worker, nettoyage, purge, doctor, bancs du plugin avec --input
@@ -209,7 +209,7 @@ Plans:
 - [x] 12.1-05-PLAN.md — Anonymisation de tous les fichiers suivis (noms, chemins et identifiants réels), garde permanente
 - [x] 12.1-06-PLAN.md — Gate complet du profil (7 commandes) et garde d'anonymat
 - [x] 12.1-07-PLAN.md — Fermeture d'écart : dossier courant du worker hors du partage (SEC-015), racine de contrôle jonction refusée et purge filtrée (SEC-014), gate
-- [ ] 12.1-08-PLAN.md — Fermeture d'écart : serveur MCP stdio lancé dans le dossier de contrôle privé (SEC-016), doc et gate
+- [x] 12.1-08-PLAN.md — Fermeture d'écart : serveur MCP stdio lancé dans le dossier de contrôle privé (SEC-016), doc et gate
 
 ### Phase 999.1: Rappel : source unique des etats, plafond 1 Mio unique, index des rappels dus (MNT-002, ARC-005, DON-002) (BACKLOG)
 

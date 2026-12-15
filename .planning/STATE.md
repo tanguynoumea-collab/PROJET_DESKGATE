@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v0.2
 milestone_name: Optimisation du post-traitement ifc.clash
 status: verifying
-stopped_at: Completed 12.1-07-PLAN.md
-last_updated: "2026-12-15T15:13:36.911Z"
+stopped_at: Completed 12.1-08-PLAN.md
+last_updated: "2026-12-15T15:37:31.679Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 18
   completed_phases: 7
-  total_plans: 57
-  completed_plans: 57
+  total_plans: 58
+  completed_plans: 58
   percent: 0
 ---
 
@@ -174,6 +174,7 @@ Progress: [░░░░░░░░░░] 0% (milestone v0.2)
 | Phase 12.1 P05 | 55min | 3 tasks | 16 files |
 | Phase 12.1 P06 | 20min | 2 tasks | 0 files |
 | Phase 12.1 P07 | 1h30 | 3 tasks | 13 files |
+| Phase 12.1 P08 | 1h | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -278,6 +279,7 @@ Recent decisions affecting current work:
 - [Phase 12.1]: input.json hors du partage (control/<job_id>/) ; result/events/cancel/log restent dans le dossier de travail ; échéance par le contrat
 - [Phase 12.1]: Réserve BCF = max(60 s, 0,02 s par sujet) ; budget d'images borné par l'échéance ; snapshots_aborted pour le repli global
 - [Phase 12.1]: SEC-015 : cwd du worker = dossier de contrôle privé (option A), racine control jonction refusée, purge filtrée par JOB_ID_RE
+- [Phase 12.1]: SEC-016 : serveur MCP stdio lancé avec cwd = dossier de contrôle privé (repli work_dir)
 
 ### Roadmap Evolution
 
@@ -309,6 +311,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-15T15:13:36.905Z
-Stopped at: Completed 12.1-07-PLAN.md
+Last session: 2026-12-15T15:37:31.673Z
+Stopped at: Completed 12.1-08-PLAN.md
 Resume file: None
